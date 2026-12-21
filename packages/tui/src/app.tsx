@@ -92,7 +92,7 @@ import { openUrl } from "@opencode/util/open"
 import { PromptRefProvider, usePromptRef } from "./context/prompt"
 import { Config, ConfigProvider, useConfig } from "./config"
 import { newSessionLocation } from "./config/new-session-location"
-import { UpdateNotificationProvider, type UpdateSource } from "./context/update-notification"
+import { UpdateNotificationProvider, useUpdateNotification, type UpdateSource } from "./context/update-notification"
 import { PluginProvider, usePlugin, type PackageSource } from "./plugin/context"
 import { localPluginDirectories } from "./plugin/discovery"
 import { PluginRoute, Slot } from "./plugin/render"
@@ -420,7 +420,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                                                                       <EditorContextProvider>
                                                                         <AttentionProvider>
                                                                           <UpdateNotificationProvider
-                                                                            updater={undefined}
+                                                                            updater={input.updater}
                                                                           >
                                                                             <PanelProvider>
                                                                               <MediaProvider directory={mediaDirectory}>
@@ -497,6 +497,7 @@ function App() {
   const media = useMedia()
   const panels = usePanel()
   const keymap = Keymap.use()
+  const updates = useUpdateNotification()
   const event = useEvent()
   const client = useClient()
   const toast = useToast()
@@ -1035,6 +1036,15 @@ function App() {
         },
         category: "System",
       },
+      ...(updates.open
+        ? [{
+            name: "valimart.update",
+            title: "检查 Valimart Harness 更新",
+            slash: { name: "update" },
+            run: () => updates.open?.("manual"),
+            category: "System",
+          }]
+        : []),
       {
         name: "opencode.status",
         title: "View status",

@@ -81,7 +81,9 @@ impl Platform for LocalizedPlatform {
                 match win.hand_off_child(true) {
                     Ok(Some(_child)) => crate::host::mark_quit_install_handed_off(),
                     Ok(None) => {}
-                    Err(e) => opencode_kernel::diag_eprintln!("updater: couldn't install and relaunch on quit: {e}"),
+                    Err(e) => opencode_kernel::diag_eprintln!(
+                        "updater: couldn't install and relaunch on quit: {e}"
+                    ),
                 }
                 return;
             }
@@ -91,7 +93,9 @@ impl Platform for LocalizedPlatform {
                         crate::host::mark_quit_install_handed_off();
                     }
                 }
-                Err(e) => opencode_kernel::diag_eprintln!("updater: couldn't install and relaunch on quit: {e}"),
+                Err(e) => opencode_kernel::diag_eprintln!(
+                    "updater: couldn't install and relaunch on quit: {e}"
+                ),
             }
             return;
         }
@@ -131,7 +135,9 @@ impl Platform for LocalizedPlatform {
     }
 
     fn peek_last_apply_failure(&self) -> Option<LastApplyFailure> {
-        self.inner.peek_last_apply_failure().map(localize_apply_failure)
+        self.inner
+            .peek_last_apply_failure()
+            .map(localize_apply_failure)
     }
 
     fn clear_last_apply_failure(&self) {
@@ -139,7 +145,9 @@ impl Platform for LocalizedPlatform {
     }
 
     fn take_last_apply_failure(&self) -> Option<LastApplyFailure> {
-        self.inner.take_last_apply_failure().map(localize_apply_failure)
+        self.inner
+            .take_last_apply_failure()
+            .map(localize_apply_failure)
     }
 
     fn pending_version_digest(&self) -> Option<(String, Option<String>)> {
@@ -200,7 +208,7 @@ pub(crate) fn macos_supervisor_options() -> rune_update::macos::SupervisorOption
 #[cfg(target_os = "linux")]
 pub(crate) fn linux_package_name() -> &'static str {
     match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-        Some("stable") => "opencode",
+        Some("stable") => "valimart-harness",
         Some("dev") => "opencode-dev",
         Some("beta") => "opencode-rune",
         _ => "opencode-dev-local",
@@ -294,13 +302,13 @@ pub(crate) fn linux_apply_config() -> rune_update::linux::LinuxUpdateConfig {
 pub(crate) fn make_platform() -> Option<Arc<dyn Platform>> {
     let (exe, updates) = (std::env::current_exe().ok()?, crate::updates_dir()?);
     let service = active_service_url();
-    if !allowed_update_url(&service) {
+    if !service.is_empty() && !allowed_update_url(&service) {
         opencode_kernel::diag_eprintln!("updater: off: refusing insecure feed URL {service}");
         return None;
     }
     let mut cfg = build_updater_config();
     cfg.updates_dir = Some(updates);
-    let feed = build_feed(&service, &cfg.feed_channel);
+    let feed = build_feed();
     let transport: Arc<dyn Transport> = Arc::new(NetTrustTransport::new());
     let store: Arc<dyn UpdateStore> = Arc::new(OpenCodeUpdateStore);
     let hooks: Arc<dyn UpdateHooks> = Arc::new(OpenCodeUpdateHooks);
@@ -345,7 +353,11 @@ pub(crate) fn make_platform() -> Option<Arc<dyn Platform>> {
                     auto_install_env: Some("OPENCODE_RUNE_AUTO_INSTALL_ON_READY".to_owned()),
                     allow_any_bundle_id: false,
                     allowed_bundle_ids: Vec::new(),
-                    preferred_targets: Vec::new(),
+                    preferred_targets: if cfg!(target_arch = "aarch64") {
+                        vec!["macos-arm64".to_owned()]
+                    } else {
+                        Vec::new()
+                    },
                     external_target_suffix: rune_update::macos::DEFAULT_EXTERNAL_TARGET_SUFFIX
                         .to_owned(),
                     version_key: rune_update::macos::DEFAULT_VERSION_KEY.to_owned(),

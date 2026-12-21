@@ -10,9 +10,11 @@ use std::sync::{Arc, Mutex};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, S_FALSE, S_OK, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::{
-    TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDCBF_CANCEL_BUTTON, TDCBF_CLOSE_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_CALLBACK_TIMER,
-    TDF_SHOW_MARQUEE_PROGRESS_BAR, TDF_VERIFICATION_FLAG_CHECKED, TDM_ENABLE_BUTTON, TDM_NAVIGATE_PAGE, TDM_SET_PROGRESS_BAR_MARQUEE,
-    TDN_BUTTON_CLICKED, TDN_CREATED, TDN_NAVIGATED, TDN_TIMER, TDN_VERIFICATION_CLICKED, TD_ERROR_ICON, TaskDialogIndirect,
+    TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TD_ERROR_ICON, TDCBF_CANCEL_BUTTON, TDCBF_CLOSE_BUTTON,
+    TDF_ALLOW_DIALOG_CANCELLATION, TDF_CALLBACK_TIMER, TDF_SHOW_MARQUEE_PROGRESS_BAR,
+    TDF_VERIFICATION_FLAG_CHECKED, TDM_ENABLE_BUTTON, TDM_NAVIGATE_PAGE,
+    TDM_SET_PROGRESS_BAR_MARQUEE, TDN_BUTTON_CLICKED, TDN_CREATED, TDN_NAVIGATED, TDN_TIMER,
+    TDN_VERIFICATION_CLICKED, TaskDialogIndirect,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{IDCANCEL, SendMessageW};
 use windows_sys::core::{BOOL, HRESULT, PCWSTR};
@@ -21,6 +23,7 @@ use win_install::{InstallLocation, Product};
 
 use crate::install::{self, Args};
 
+const CHOOSE: i32 = 103;
 const INSTALL: i32 = 100;
 const CLOSE_AND_INSTALL: i32 = 101;
 const FINISH: i32 = 102;
@@ -48,7 +51,14 @@ struct Text<'a> {
     verification: &'a str,
 }
 
-fn page(p: &Product, text: Text, buttons: &[(i32, &str)], common: i32, flags: i32, error: bool) -> Page {
+fn page(
+    p: &Product,
+    text: Text,
+    buttons: &[(i32, &str)],
+    common: i32,
+    flags: i32,
+    error: bool,
+) -> Page {
     // The title, the four texts and one label per button.
     let mut strings = Vec::with_capacity(5 + buttons.len());
     let mut keep = |s: &str| -> PCWSTR {
@@ -63,9 +73,20 @@ fn page(p: &Product, text: Text, buttons: &[(i32, &str)], common: i32, flags: i3
         strings.push(wide);
         ptr
     };
-    let title = keep(&format!("{} Setup", p.name()));
-    let (instruction, content, footer, verification) = (keep(text.instruction), keep(text.content), keep(text.footer), keep(text.verification));
-    let buttons: Vec<TASKDIALOG_BUTTON> = buttons.iter().map(|&(id, label)| TASKDIALOG_BUTTON { nButtonID: id, pszButtonText: keep(label) }).collect();
+    let title = keep(&format!("安装 {}", p.name()));
+    let (instruction, content, footer, verification) = (
+        keep(text.instruction),
+        keep(text.content),
+        keep(text.footer),
+        keep(text.verification),
+    );
+    let buttons: Vec<TASKDIALOG_BUTTON> = buttons
+        .iter()
+        .map(|&(id, label)| TASKDIALOG_BUTTON {
+            nButtonID: id,
+            pszButtonText: keep(label),
+        })
+        .collect();
     // SAFETY: a zeroed config is the documented default for every field not set below.
     let mut config: TASKDIALOGCONFIG = unsafe { std::mem::zeroed() };
     config.cbSize = std::mem::size_of::<TASKDIALOGCONFIG>() as u32;
@@ -75,7 +96,11 @@ fn page(p: &Product, text: Text, buttons: &[(i32, &str)], common: i32, flags: i3
     config.dwCommonButtons = common;
     config.pszWindowTitle = title;
     // MAKEINTRESOURCE(1): the exe's icon.
-    config.Anonymous1.pszMainIcon = if error { TD_ERROR_ICON } else { std::ptr::without_provenance(1) };
+    config.Anonymous1.pszMainIcon = if error {
+        TD_ERROR_ICON
+    } else {
+        std::ptr::without_provenance(1)
+    };
     config.pszMainInstruction = instruction;
     config.pszContent = content;
     config.pszFooter = footer;
@@ -84,7 +109,11 @@ fn page(p: &Product, text: Text, buttons: &[(i32, &str)], common: i32, flags: i3
     config.pButtons = buttons.as_ptr();
     config.nDefaultButton = buttons.first().map_or(0, |b| b.nButtonID);
     config.pfCallback = Some(callback);
-    Page { config, _strings: strings, _buttons: buttons }
+    Page {
+        config,
+        _strings: strings,
+        _buttons: buttons,
+    }
 }
 
 struct Wizard<'a> {
@@ -102,19 +131,36 @@ impl Wizard<'_> {
     fn go(&mut self, hwnd: HWND, stage: Stage) {
         self.stage = stage;
         let me = self as *mut Wizard as isize;
-        let Some((_, page)) = self.pages.iter_mut().find(|(s, _)| *s == stage) else { return };
+        let Some((_, page)) = self.pages.iter_mut().find(|(s, _)| *s == stage) else {
+            return;
+        };
         page.config.lpCallbackData = me;
         // SAFETY: the page's config, and everything it points at, lives in `self.pages` for the
         // rest of the dialog.
-        unsafe { SendMessageW(hwnd, TDM_NAVIGATE_PAGE as u32, 0, &page.config as *const TASKDIALOGCONFIG as LPARAM) };
+        unsafe {
+            SendMessageW(
+                hwnd,
+                TDM_NAVIGATE_PAGE as u32,
+                0,
+                &page.config as *const TASKDIALOGCONFIG as LPARAM,
+            )
+        };
     }
 
     /// Installs on a thread of its own; the page's timer picks up the result.
     fn start(&self) {
-        let (p, location, desktop, result) = (self.p.clone(), self.location.clone(), self.desktop, self.result.clone());
+        let (p, location, desktop, result) = (
+            self.p.clone(),
+            self.location.clone(),
+            self.desktop,
+            self.result.clone(),
+        );
         let log = self.args.log.clone();
         std::thread::spawn(move || {
-            let args = Args { log, ..Args::default() };
+            let args = Args {
+                log,
+                ..Args::default()
+            };
             let done = install::install(&p, &location, desktop, false, &|line| args.log(line));
             if let Err(e) = &done {
                 args.log(&format!("couldn't install: {e}"));
@@ -124,21 +170,42 @@ impl Wizard<'_> {
     }
 
     fn failed(&mut self, error: &str) {
-        let text = Text { instruction: &format!("Couldn't install {}", self.p.name()), content: error, footer: "", verification: "" };
-        let failed = page(self.p, text, &[], TDCBF_CLOSE_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, true);
+        let text = Text {
+            instruction: &format!("无法安装 {}", self.p.name()),
+            content: error,
+            footer: "",
+            verification: "",
+        };
+        let failed = page(
+            self.p,
+            text,
+            &[],
+            TDCBF_CLOSE_BUTTON,
+            TDF_ALLOW_DIALOG_CANCELLATION,
+            true,
+        );
         self.pages.retain(|(s, _)| *s != Stage::Failed);
         self.pages.push((Stage::Failed, failed));
     }
 }
 
-unsafe extern "system" fn callback(hwnd: HWND, msg: u32, wparam: WPARAM, _: LPARAM, data: isize) -> HRESULT {
+unsafe extern "system" fn callback(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    _: LPARAM,
+    data: isize,
+) -> HRESULT {
     if data == 0 {
         return S_OK;
     }
     // SAFETY: `data` is the `Wizard` `run` passed, alive while its modal dialog runs.
     let w = unsafe { &mut *(data as *mut Wizard) };
     match msg as i32 {
-        TDN_CREATED => w.args.log(&format!("window created {} µs after the process started", since_start_us())),
+        TDN_CREATED => w.args.log(&format!(
+            "window created {} µs after the process started",
+            since_start_us()
+        )),
         TDN_VERIFICATION_CLICKED => match w.stage {
             Stage::Welcome => w.desktop = wparam != 0,
             Stage::Done => w.launch = wparam != 0,
@@ -146,7 +213,11 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, wparam: WPARAM, _: LPAR
         },
         TDN_BUTTON_CLICKED => match (w.stage, wparam as i32) {
             (Stage::Welcome, INSTALL) => {
-                let next = if w.location.running() { Stage::Running } else { Stage::Installing };
+                let next = if w.location.running() {
+                    Stage::Running
+                } else {
+                    Stage::Installing
+                };
                 w.go(hwnd, next);
                 return S_FALSE;
             }
@@ -189,77 +260,163 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, wparam: WPARAM, _: LPAR
 
 /// Runs the pages; the exit code is 0 once installed, 1 when it failed, 2 when cancelled.
 pub fn run(p: &Product, location: &InstallLocation, args: &Args) -> i32 {
-    let root = location.root();
-    let name = p.name();
-    let footer = format!("Installs in {}", root.display());
-    let welcome = page(
-        p,
-        Text {
-            instruction: &format!("Install {name}"),
-            content: &format!("Version {}, for your Windows account only. No administrator rights needed.", p.version()),
-            footer: &footer,
-            verification: "Create a desktop shortcut",
-        },
-        &[(INSTALL, "Install")],
-        TDCBF_CANCEL_BUTTON,
-        TDF_ALLOW_DIALOG_CANCELLATION | TDF_VERIFICATION_FLAG_CHECKED,
-        false,
-    );
-    let running = page(
-        p,
-        Text {
-            instruction: &format!("{name} is running"),
-            content: "Setup closes it to install this version. Your windows open where they were the next time you start it.",
-            footer: "",
-            verification: "",
-        },
-        &[(CLOSE_AND_INSTALL, "Close and install")],
-        TDCBF_CANCEL_BUTTON,
-        TDF_ALLOW_DIALOG_CANCELLATION,
-        false,
-    );
-    let installing = page(
-        p,
-        Text { instruction: &format!("Installing {name}…"), content: "This takes a few seconds.", footer: "", verification: "" },
-        &[],
-        TDCBF_CANCEL_BUTTON,
-        TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CALLBACK_TIMER,
-        false,
-    );
-    let done = page(
-        p,
-        Text {
-            instruction: &format!("{name} is installed"),
-            content: "Find it in the Start menu.",
-            footer: "",
-            verification: &format!("Launch {name}"),
-        },
-        &[(FINISH, "Finish")],
-        0,
-        TDF_ALLOW_DIALOG_CANCELLATION | TDF_VERIFICATION_FLAG_CHECKED,
-        false,
-    );
-    let mut wizard = Wizard {
-        p,
-        location,
-        args,
-        stage: Stage::Welcome,
-        desktop: true,
-        launch: false,
-        result: Arc::default(),
-        pages: vec![(Stage::Welcome, welcome), (Stage::Running, running), (Stage::Installing, installing), (Stage::Done, done)],
+    let mut destination = location.clone();
+    let mut desktop = true;
+    loop {
+        let location = &destination;
+        let root = location.root();
+        let name = p.name();
+        let footer = format!("安装位置　{}", root.display());
+        let welcome = page(
+            p,
+            Text {
+                instruction: &format!("安装 {name}"),
+                content: &format!("版本 {}　·　仅为当前 Windows 用户安装", p.version()),
+                footer: &footer,
+                verification: "创建桌面快捷方式",
+            },
+            &[(INSTALL, "安装"), (CHOOSE, "更改位置…")],
+            TDCBF_CANCEL_BUTTON,
+            TDF_ALLOW_DIALOG_CANCELLATION
+                | if desktop {
+                    TDF_VERIFICATION_FLAG_CHECKED
+                } else {
+                    0
+                },
+            false,
+        );
+        let running = page(
+            p,
+            Text {
+                instruction: &format!("{name} 正在运行"),
+                content: "请先保存工作。继续安装将关闭正在运行的客户端。",
+                footer: "",
+                verification: "",
+            },
+            &[(CLOSE_AND_INSTALL, "关闭并安装")],
+            TDCBF_CANCEL_BUTTON,
+            TDF_ALLOW_DIALOG_CANCELLATION,
+            false,
+        );
+        let installing = page(
+            p,
+            Text {
+                instruction: &format!("正在安装 {name}…"),
+                content: "正在解压和配置应用，请稍候。",
+                footer: "",
+                verification: "",
+            },
+            &[],
+            TDCBF_CANCEL_BUTTON,
+            TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CALLBACK_TIMER,
+            false,
+        );
+        let done = page(
+            p,
+            Text {
+                instruction: &format!("已安装 {name}"),
+                content: "可从开始菜单打开应用。",
+                footer: "",
+                verification: &format!("启动 {name}"),
+            },
+            &[(FINISH, "完成")],
+            0,
+            TDF_ALLOW_DIALOG_CANCELLATION | TDF_VERIFICATION_FLAG_CHECKED,
+            false,
+        );
+        let mut wizard = Wizard {
+            p,
+            location,
+            args,
+            stage: Stage::Welcome,
+            desktop,
+            launch: false,
+            result: Arc::default(),
+            pages: vec![
+                (Stage::Welcome, welcome),
+                (Stage::Running, running),
+                (Stage::Installing, installing),
+                (Stage::Done, done),
+            ],
+        };
+        let me = &mut wizard as *mut Wizard as isize;
+        let mut first = wizard.pages[0].1.config;
+        first.lpCallbackData = me;
+        let mut button = 0;
+        let mut verified: BOOL = 0;
+        // SAFETY: the config and the wizard it hands the callback outlive the modal call.
+        unsafe { TaskDialogIndirect(&first, &mut button, std::ptr::null_mut(), &mut verified) };
+        if button == CHOOSE && wizard.stage == Stage::Welcome {
+            desktop = wizard.desktop;
+            if let Some(selected) = choose(p, None) {
+                destination = selected;
+            }
+            continue;
+        }
+        return match wizard.stage {
+            Stage::Done if wizard.launch => install::launch(root, args),
+            Stage::Done => 0,
+            Stage::Failed => 1,
+            _ => 2,
+        };
+    }
+}
+
+pub(super) fn choose(p: &Product, warning: Option<&str>) -> Option<InstallLocation> {
+    use std::os::windows::ffi::OsStringExt;
+    use std::path::PathBuf;
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        CoTaskMemFree, CoUninitialize,
     };
-    let me = &mut wizard as *mut Wizard as isize;
-    let mut first = wizard.pages[0].1.config;
-    first.lpCallbackData = me;
-    let mut verified: BOOL = 0;
-    // SAFETY: the config and the wizard it hands the callback outlive the modal call.
-    unsafe { TaskDialogIndirect(&first, std::ptr::null_mut(), std::ptr::null_mut(), &mut verified) };
-    match wizard.stage {
-        Stage::Done if wizard.launch => install::launch(root, args),
-        Stage::Done => 0,
-        Stage::Failed => 1,
-        _ => 2,
+    use windows::Win32::UI::Shell::{
+        FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MessageBoxW};
+    use windows::core::{HSTRING, w};
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: constructed only after successful initialization on this UI thread.
+            unsafe { CoUninitialize() }
+        }
+    }
+    let mut error = warning.map(str::to_owned);
+    // SAFETY: modal COM objects stay on this thread and drop before Apartment.
+    unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().ok()?;
+        let _apartment = Apartment;
+        loop {
+            if let Some(reason) = error.take() {
+                MessageBoxW(None, &HSTRING::from(reason), w!("安装位置"), MB_ICONWARNING);
+            }
+            let picker: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            picker
+                .SetTitle(w!("选择安装位置，将自动创建应用子目录"))
+                .ok()?;
+            picker
+                .SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
+                .ok()?;
+            picker.Show(None).ok()?;
+            let path = picker
+                .GetResult()
+                .ok()?
+                .GetDisplayName(SIGDN_FILESYSPATH)
+                .ok()?;
+            let mut root = PathBuf::from(std::ffi::OsString::from_wide(path.as_wide()));
+            CoTaskMemFree(Some(path.0.cast()));
+            if !root
+                .file_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case(p.name()))
+            {
+                root.push(p.name());
+            }
+            match InstallLocation::resolve(p, Some(&root), false) {
+                Ok(location) => return location,
+                Err(reason) => error = Some(reason),
+            }
+        }
     }
 }
 
@@ -269,10 +426,22 @@ fn since_start_us() -> u64 {
     use windows_sys::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
     let ticks = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
-    let (mut created, mut exited, mut kernel, mut user, mut now) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+    let (mut created, mut exited, mut kernel, mut user, mut now) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
     // SAFETY: the pseudo handle needs no closing; every out-pointer is ours.
     unsafe {
-        GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user);
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &mut created,
+            &mut exited,
+            &mut kernel,
+            &mut user,
+        );
         GetSystemTimePreciseAsFileTime(&mut now);
     }
     ticks(now).saturating_sub(ticks(created)) / 10

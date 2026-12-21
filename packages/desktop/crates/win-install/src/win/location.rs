@@ -1,6 +1,8 @@
 //! OpenCode install destination resolution and Electron / legacy-Rune channel ownership checks,
 //! delegating core path-safety validation to `rune_update::win_install::checked_path_for`.
 
+mod valimart;
+
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -37,6 +39,9 @@ pub struct InstallLocation {
 impl InstallLocation {
     /// `None` means Electron launched a queued update after the user uninstalled the app.
     pub fn resolve(p: &Product, dir: Option<&Path>, updated: bool) -> Result<Option<Self>, String> {
+        if p.id() == "net.valimart.harness" {
+            return valimart::resolve(p, dir, updated);
+        }
         let default = default_root(p);
         let pspec = p.to_spec();
         let Some(spec) = electron::ChannelSpec::for_id(p.id()) else {
@@ -180,6 +185,9 @@ fn validate_location(
     root: &Path,
     mode: &InstallMode,
 ) -> Result<(), String> {
+    if p.id() == "net.valimart.harness" {
+        valimart::validate(p, root)?;
+    }
     if root.ancestors().any(electron::is_shared) {
         return Err(if matches!(mode, InstallMode::SideBySide) {
             "Cannot install into the shared Electron directory.".into()

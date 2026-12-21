@@ -290,6 +290,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify update protocol
+        run: node --test company/gateway/test/managed-updates.test.mjs
       - uses: actions/download-artifact@v4
         with:
           name: valimart-production
@@ -302,6 +307,12 @@ jobs:
         with:
           name: valimart-production-macos
           path: out
+      - name: Sign desktop and terminal updates
+        working-directory: out
+        env:
+          VALIMART_UPDATE_SIGNING_KEY: ${{ secrets.VALIMART_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: node ../script/sign-valimart.mjs
       - name: Verify all packages and publish one release
         working-directory: out
         env:

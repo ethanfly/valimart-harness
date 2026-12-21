@@ -11,7 +11,8 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { validateIndex } from "./managed-updates.mjs";
+import { dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 
@@ -89,6 +90,29 @@ export async function prepareClientRelease(build, output, privateKey) {
   ) {
     throw new Error("Expected an electron-builder Windows x64 installer");
   }
+  return stageRelease(build, output, privateKey, metadata, source);
+}
+
+// 旧 Electron 只识别原发布公钥和 SHA-512。仅在本地验证新版签名、大小和哈希后，才允许用旧钥生成过渡清单。
+export async function prepareBridge(indexPath, output, privateKey, releaseKey) {
+  const index = validateIndex(JSON.parse(await readFile(indexPath, "utf8")), releaseKey);
+  const entry = index.desktop.release.targets["windows-setup"];
+  const build = dirname(indexPath);
+  const digest = createHash("sha256");
+  const legacy = createHash("sha512");
+  let size = 0;
+  for await (const chunk of createReadStream(join(build, entry.url))) {
+    size += chunk.length;
+    if (size > entry.size) throw new Error("Windows installer oversized");
+    digest.update(chunk);
+    legacy.update(chunk);
+  }
+  if (size !== entry.size || digest.digest("hex") !== entry.sha256)
+    throw new Error("Windows installer verification failed");
+  return stageRelease(build, output, privateKey, index, { url: entry.url, size, sha512: legacy.digest("base64") });
+}
+
+async function stageRelease(build, output, privateKey, metadata, source) {
   const manifest = JSON.stringify({
     version: metadata.version,
     files: [{ url: installerName(metadata.version), sha512: source.sha512, size: source.size }],
@@ -194,15 +218,17 @@ export async function serveClientRelease(home, req, res, name) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const [command, source, destination, keyFile] = process.argv.slice(2);
-  if (!["prepare", "publish"].includes(command) || !source || !destination || !keyFile) {
+  if (!["prepare", "bridge", "publish"].includes(command) || !source || !destination || !keyFile) {
     throw new Error(
-      "Usage: client-releases.mjs prepare <builder-output> <staging> <private-key-file> or publish <staging> <gateway-home> <public-key-file>",
+      "Usage: client-releases.mjs prepare <builder-output> <staging> <private-key-file> or bridge <signed-5.x-index> <staging> <4.x-private-key-file> or publish <staging> <gateway-home> <public-key-file>",
     );
   }
   const key = await readFile(keyFile, "utf8");
   const version =
     command === "prepare"
       ? await prepareClientRelease(source, destination, key)
-      : await publishClientRelease(destination, source, key);
+      : command === "bridge"
+        ? await prepareBridge(source, destination, key)
+        : await publishClientRelease(destination, source, key);
   console.log(`${command}: Windows x64 ${version}`);
 }

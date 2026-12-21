@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use rune::time::Instant;
-use rune_update::feed::{allowed_update_url, requires_https};
+use rune_update::feed::requires_https;
 use rune_update::transport::{HttpRequest, HttpResponse, Transport, TransportError};
 
 #[cfg(debug_assertions)]
@@ -181,7 +181,8 @@ fn resolve_https_redirect(current_url: &str, location: &str) -> Result<String, T
     if resolved.scheme() != "https"
         || !resolved.username().is_empty()
         || resolved.password().is_some()
-        || !allowed_update_url(resolved.as_str())
+        || resolved.origin() != base.origin()
+        || !crate::config::gateway_url(resolved.as_str())
     {
         return Err(TransportError::RedirectRefused(format!(
             "refusing redirect from HTTPS to disallowed target: {resolved}"
@@ -192,7 +193,7 @@ fn resolve_https_redirect(current_url: &str, location: &str) -> Result<String, T
 
 impl Transport for NetTrustTransport {
     fn get(&self, req: &HttpRequest) -> Result<HttpResponse, TransportError> {
-        if !allowed_update_url(&req.url) {
+        if !crate::config::gateway_url(&req.url) {
             return Err(TransportError::Policy(format!(
                 "refusing disallowed update URL: {}",
                 req.url

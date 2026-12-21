@@ -66,7 +66,7 @@ impl Args {
                 }
                 "--desktop-shortcut" => a.desktop_shortcut = true,
                 "--launch" => a.launch = true,
-                "--dir" => a.dir = it.next().map(PathBuf::from),
+                "--dir" => a.dir = Some(it.next().map(PathBuf::from).unwrap_or_default()),
                 "--log" => a.log = it.next().map(PathBuf::from),
                 s if s.eq_ignore_ascii_case("/NCRC") => {}
                 s if s.starts_with("--package-file=") => {}
@@ -144,6 +144,11 @@ pub fn run() -> i32 {
             args.log("update skipped: no installed copy remains");
             return 0;
         }
+        Err(e) if !args.silent && p.id() == "net.valimart.harness" => {
+            args.log(&e);
+            let Some(location) = crate::pages::choose(&p, Some(&e)) else { return 2 };
+            location
+        }
         Err(e) => {
             args.log(&e);
             return 1;
@@ -217,7 +222,7 @@ pub fn install(p: &Product, location: &InstallLocation, desktop_shortcut: bool, 
         }
         return Err(format!("{} is still running. Close it and try again.", p.name()));
     }
-    let replaces_electron = location.atomic_receipt();
+    let replaces_electron = location.atomic_receipt() || p.id() == "net.valimart.harness";
     let (preloaded, unpacked_app) = match prepared {
         Prepared::Preloaded(stage) => (swap(root, Source::Preloaded(stage), replaces_electron, log)?, None),
         Prepared::Unpacked(app) => (false, Some(app)),

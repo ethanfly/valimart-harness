@@ -7,6 +7,8 @@ import { Context, Effect, FileSystem, Option, Queue, Schedule, Semaphore } from 
 import { CliError } from "effect/cli"
 import { ServerConnection } from "../../services/server-connection"
 import { ServiceConfig } from "../../services/service-config"
+import { Valimart } from "@opencode/schema/valimart"
+import { managedUpdater } from "../../services/managed-update"
 import { Updater } from "../../services/updater"
 import { UpdatePreflight } from "../../services/update-preflight"
 import { Npm } from "@opencode/util/npm"
@@ -70,10 +72,22 @@ export default Runtime.handler(Commands, (input) =>
       session !== undefined &&
       (yield* Effect.tryPromise({
         try: () =>
-          findSession(OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }), session),
+          findSession(
+            OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) }),
+            session,
+          ),
         catch: (cause) => new Error(errorMessage(cause)),
       })) !== undefined
-    const updater = yield* Updater.Service
+    const portable = yield* Updater.Service
+    // 远程服务不能指定本机的可执行文件更新源。
+    const updater =
+      server.service || server.standalone
+        ? managedUpdater(portable, async () => {
+            const client = OpenCode.make({ baseUrl: server.endpoint.url, headers: Service.headers(server.endpoint) })
+            const state = await client.rpc(Valimart.Definition).status({})
+            return state.phase === "ready" ? state.gatewayOrigin : undefined
+          })
+        : portable
     let installing: string | undefined
     let latest: Updater.RunResult | undefined
     const installListeners = new Set<(version: string) => void>()

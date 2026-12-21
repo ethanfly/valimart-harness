@@ -445,6 +445,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
         },
       );
       console.info("Company gateway ready:", gateway.origin);
+      if (!local && process.env.VALIMART_UPDATE_SYNC === "1") {
+        const { scheduleSync } = await import("./managed-updates.mjs");
+        scheduleSync(home, startup.signal);
+      }
       if (local)
         console.info(
           "Gateway administration:",

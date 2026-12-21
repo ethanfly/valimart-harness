@@ -41,6 +41,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Commands = ctx.GetService("Commands")
     const App = ctx.GetService("App")
     const invite = ctx.GetService("Store").Value("gatewayInvite", false)
+    const updateOrigin = ctx.GetService("Store").Value("updateOrigin", "")
 
     const changed = ctx.CreateSignal()
     const editors = {
@@ -212,6 +213,10 @@ module.exports = plugin.defineWindow((ctx) => {
             clearEmployeeProjection()
         }
         state.status = next
+        if (Server.IsLocal() && next.phase !== "discovering") {
+            const origin = next.phase === "ready" && next.gatewayOrigin?.startsWith("https://") ? next.gatewayOrigin : ""
+            if (updateOrigin.Get() !== origin) updateOrigin.Set(origin)
+        }
         state.statusRequest = "ready"
         if (state.pending !== "login") syncLogin()
         if (typeof next.lastError === "string" && next.lastError) {

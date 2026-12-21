@@ -230,7 +230,8 @@ fn eval_host_gate(decision: Decision) -> HostGate {
         return HostGate::Policy(decision);
     }
     // 公司客户端不接收公共发行渠道的更新，避免被覆盖成其他产品。
-    if config::debug_feed().is_none() || config::env_autoupdate_disabled() {
+    let stable = crate::build_channel() == "stable" && crate::build_version().starts_with("5.");
+    if (!stable && config::debug_feed().is_none()) || config::env_autoupdate_disabled() {
         return HostGate::EnvDisabled;
     }
     if config::is_nix_install() {

@@ -418,9 +418,9 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
 /// The built-ins: the copies built into the binary, after (in a debug build) the repository's
 /// folders, so saving one reloads it. A release build reads no file here.
 pub fn builtins() -> Vec<Found> {
-    // 上游用量和发布公告插件只适用于公共服务，员工用量由公司工作台提供。
+    // 员工用量由公司工作台提供，更新插件使用公司网关。
     let mut plugins = bundled_plugins();
-    plugins.retain(|plugin| !matches!(plugin.manifest.id.as_str(), "usage" | "updater"));
+    plugins.retain(|plugin| plugin.manifest.id.as_str() != "usage");
     plugins
 }
 
@@ -455,7 +455,7 @@ fn bundled_plugins() -> Vec<Found> {
 /// Looks up a single built-in plugin by manifest `id`, preferring the repository folder in debug
 /// builds and cloning only the matched cached embedded manifest otherwise.
 pub fn builtin_by_id(id: &str) -> Option<Found> {
-    if matches!(id, "usage" | "updater") { return None; }
+    if id == "usage" { return None; }
     #[cfg(disk_builtins)]
     {
         read_dir_builtin(disk::root(), id).or_else(|| {

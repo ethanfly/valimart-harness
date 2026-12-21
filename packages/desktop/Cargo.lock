@@ -1944,6 +1944,7 @@ version = "0.0.1"
 dependencies = [
  "tar-zst",
  "win-install",
+ "windows",
  "windows-sys 0.61.2",
 ]
 
@@ -2634,6 +2635,11 @@ source = "git+https://github.com/anomalyco/rune?rev=ecd0e849d6b55ca6038f1f6815f2
 
 [[package]]
 name = "rune-avif-parse"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=ecd0e849d6b55ca6038f1f6815f299af0cf7ade8#ecd0e849d6b55ca6038f1f6815f299af0cf7ade8"
+
+[[package]]
+name = "rune-base64"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=ecd0e849d6b55ca6038f1f6815f299af0cf7ade8#ecd0e849d6b55ca6038f1f6815f299af0cf7ade8"
 
@@ -3455,6 +3461,7 @@ source = "git+https://github.com/anomalyco/rune?rev=ecd0e849d6b55ca6038f1f6815f2
 dependencies = [
  "bidiff",
  "libc",
+ "rune-base64",
  "rune-core",
  "rune-deflate",
  "rune-json",

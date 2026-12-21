@@ -209,6 +209,13 @@ impl Product {
                 "OpenCode Dev.exe".to_owned(),
             ])
             .with_protected_data_dirs(protected_data_dirs);
+        if self.id == "net.valimart.harness" {
+            // 新安装回执与签名清单使用同一产品身份，避免把其他渠道当成公司版。
+            spec = spec
+                .with_app_artifact("valimart-harness", "desktop")
+                .with_family(&self.id, Vec::new())
+                .with_accepted_artifacts(vec!["desktop".to_owned()]);
+        }
         if self.id == LOCAL_ID {
             spec = spec.with_shortcut_basename(format!("{} (Local)", self.name));
         }

@@ -23,6 +23,7 @@ import { createModelSubscriptions } from "./model-subscriptions.mjs";
 import { parseVertexImport } from "./model-subscriptions-import.mjs";
 import { subscriptionsPage, vertexImportErrorPage } from "./model-subscriptions-page.mjs";
 import { clientReleasePath, serveClientRelease } from "./client-releases.mjs";
+import { updatePath, serveUpdate } from "./managed-updates.mjs";
 
 const brandIcon = await readFile(new URL("./valimart-petal.png", import.meta.url));
 
@@ -286,6 +287,9 @@ export function portalHandler({
       if (url.origin !== u.origin) reject(400, "网关地址不符");
       const { pathname, searchParams } = url;
       const method = req.method;
+      if (clientReleaseHome && pathname.startsWith(updatePath)) {
+        return await serveUpdate(clientReleaseHome, req, res, pathname.slice(updatePath.length));
+      }
       if (clientReleaseHome && pathname.startsWith(clientReleasePath)) {
         return await serveClientRelease(
           clientReleaseHome,

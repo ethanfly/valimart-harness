@@ -39,12 +39,18 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 - Linux 桌面端可给 AppImage 添加执行权限（`chmod +x <文件名>.AppImage`）后直接启动。使用 tar.zst 包时，解压到独立目录，保留 `bin` 和 `share` 的相对位置，运行 `./bin/valimart-harness`。
 - macOS 13 或更新版本的 Apple Silicon 设备解压后将 `Valimart Harness.app` 放入“应用程序”。请遵守设备的应用签名策略。
 
+### 安装位置与更新
+
+Windows 首次安装优先使用 `D:\Valimart Harness`，其次尝试其他可写的非系统固定盘。点“更改位置…”选择父目录，确认向导中显示的完整路径后再安装。静默部署使用 `--silent --dir "E:\应用\Valimart Harness"`，目标须为独立目录。已安装 5.x 的自动更新保留原位置，换目录安装不会删除先前的程序文件。
+
+从 5.0.6 起，连接启用了更新分发的 HTTPS 公司网关后，桌面版可在“设置 → 通用 → 更新”检查新版，选择重启安装或开启“退出时安装”。5.0.1 至 5.0.5 需先手动安装一次。macOS 仍受 Gatekeeper 与公证要求限制，必要时请手动安装。4.x 的 Windows 更新通道由管理员单独发布，升级保留旧程序和数据，需在新版重新登录。参见[更新管理与回退说明](specs/valimart-harness/30-managed-updates.md)。
+
 ### 在终端使用 valimart
 
 1. 下载对应平台的 TUI 压缩包。Windows 解压后将 `valimart.exe` 所在目录加入用户 `PATH`。Linux 和 macOS 解压后可用 `mkdir -p ~/.local/bin` 和 `install -m 755 ./valimart ~/.local/bin/valimart` 安装，确保 `~/.local/bin` 已在 `PATH` 中。
 2. 重新打开终端，运行 `valimart --version` 检查版本。在项目目录执行 `valimart` 即可启动。也可以执行 `valimart <项目路径>`。
 3. 输入 `/valimart` 打开公司工作台。在概览按 `g` 配置网关地址，按 `l` 登录，按 `r` 刷新。可以查看公司模型、记忆、任务、通知、共享内容与用量。Windows 原生电脑操作需要桌面客户端。
-4. 更新时下载新版本对应平台的 TUI 包，核对校验值并退出程序后替换原文件。便携版不会更新或卸载其他同类工具。
+4. 终端版会提示网关提供的新版本。输入 `/update` 检查并确认安装，退出后重新运行 `valimart`。安装目录不可写或缺少系统 tar 时，下载对应平台的 TUI 包，核对校验值后手动替换原文件。
 
 ### 员工首次使用
 

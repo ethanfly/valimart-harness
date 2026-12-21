@@ -1,17 +1,15 @@
-//! OpenCode-specific `rune_update` configuration: dual-protocol `AnomalyFeed`
-//! (`anoma.ly/release` and `opencode.ai/update`), trust policies, and host hooks.
-
-use std::sync::Arc;
+//! Valimart stable updates from the connected enterprise gateway.
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use rune_update::config::{
     DEFAULT_CHECK_INTERVAL, DEFAULT_INITIAL_DELAY, DEFAULT_MANIFEST_TIMEOUT,
     UpdaterConfig as RuneUpdaterConfig,
 };
-const DEFAULT_SERVICE_URL: &str = "https://opencode.ai/update";
-use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
+use rune_update::feed::{CheckCtx, Feed, FeedOutcome, StaticJsonFeed, allowed_update_url};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;
+use rune_update::model::UpdateError;
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy, WindowsPublisherPolicy};
 
 #[cfg(target_os = "linux")]
@@ -19,16 +17,16 @@ use crate::config_os::{linux_package_name, linux_wm_class};
 
 /// Channel bundle IDs eligible for macOS team updates (`packages/desktop/src/main/identity.ts`).
 pub const TEAM_BUNDLE_ID: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-    Some(ch) if matches!(ch.as_bytes(), b"stable") => "ai.opencode.desktop",
+    Some(ch) if matches!(ch.as_bytes(), b"stable") => "net.valimart.harness",
     Some(ch) if matches!(ch.as_bytes(), b"beta") => "anomaly.opencode-rune.beta",
     _ => "ai.opencode.desktop.dev",
 };
 
-const MAC_SIGNING_TEAM: &str = "5NZ4Q7NXJ4";
 pub(crate) const LEGACY_ENV_PREFIX: &str = "OPENCODE_UPDATE";
 const HELPER_PREFIX: &str = "opencode-update-helper-";
 
 pub(crate) const GUI_EXE_NAMES: &[&str] = &[
+    "Valimart Harness",
     "OpenCode",
     "OpenCode Dev",
     "opencode-desktop",
@@ -125,7 +123,11 @@ fn has_nix_macos_bundle_id(exe: &std::path::Path) -> bool {
         return false;
     };
     let mut buf = Vec::new();
-    if file.take(INFO_PLIST_MAX_BYTES).read_to_end(&mut buf).is_err() {
+    if file
+        .take(INFO_PLIST_MAX_BYTES)
+        .read_to_end(&mut buf)
+        .is_err()
+    {
         return false;
     }
     buf.windows(NIX_MACOS_BUNDLE_ID_TAG.len())
@@ -163,56 +165,43 @@ pub(crate) fn is_nix_install() -> bool {
     }
 }
 
+static GATEWAY: RwLock<Option<String>> = RwLock::new(None);
+const FEED_PATH: &str = "/client-releases/v5/";
+
+// 首次连接晚于更新器初始化，且允许在运行时切换网关。这里只缓存 HTTPS 源，不传员工凭证。
+pub fn set_gateway(origin: Option<&str>) {
+    let trusted = origin
+        .and_then(|s| url::Url::parse(s).ok())
+        .filter(|u| {
+            u.scheme() == "https"
+                && u.username().is_empty()
+                && u.password().is_none()
+                && u.path() == "/"
+                && u.query().is_none()
+                && u.fragment().is_none()
+        })
+        .map(|u| u.origin().ascii_serialization());
+    *GATEWAY.write().unwrap_or_else(|e| e.into_inner()) = trusted;
+}
+
 pub(crate) fn active_service_url() -> String {
-    debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
+    debug_feed().unwrap_or_else(|| {
+        GATEWAY
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .unwrap_or_default()
+    })
 }
 
-fn is_unified_service(service_base: &str) -> bool {
-    let Some((_, rest)) = service_base.split_once("://") else {
-        return false;
-    };
-    let without_qf = rest.split(['?', '#']).next().unwrap_or_default();
-    let (authority, path) = match without_qf.find('/') {
-        Some(idx) => (&without_qf[..idx], &without_qf[idx..]),
-        None => (without_qf, ""),
-    };
-    let host = authority
-        .strip_prefix('[')
-        .and_then(|s| s.split_once(']').map(|(h, _)| h))
-        .unwrap_or_else(|| authority.split(':').next().unwrap_or_default());
-    let is_opencode_host = host.eq_ignore_ascii_case("opencode.ai")
-        || (host.len() > ".opencode.ai".len()
-            && host.as_bytes()[host.len() - ".opencode.ai".len()..]
-                .eq_ignore_ascii_case(b".opencode.ai"));
-    let trimmed_path = path.trim_end_matches('/');
-    is_opencode_host || trimmed_path.ends_with("/update") || trimmed_path.ends_with("/api")
-}
-
-fn effective_build_channel() -> &'static str {
-    let ch = crate::build_channel();
-    if ch == "local" {
-        option_env!("OPENCODE_RUNE_BUILD_CHANNEL")
-            .filter(|s| !s.is_empty())
-            .unwrap_or(ch)
-    } else {
-        ch
+pub(crate) fn gateway_url(url: &str) -> bool {
+    if debug_feed().is_some() {
+        return allowed_update_url(url);
     }
-}
-
-pub(crate) fn feed_channel_for(service_base: &str, build_channel: &str) -> String {
-    match (is_unified_service(service_base), build_channel) {
-        (_, "stable") => "stable".to_owned(),
-        (true, "beta") => "beta".to_owned(),
-        _ => "dev".to_owned(),
-    }
-}
-
-fn wire_channel_for<'a>(service_base: &str, feed_channel: &'a str) -> &'a str {
-    if is_unified_service(service_base) && feed_channel == "stable" {
-        "latest"
-    } else {
-        feed_channel
-    }
+    let origin = active_service_url();
+    !origin.is_empty()
+        && url.starts_with(&format!("{origin}{FEED_PATH}"))
+        && allowed_update_url(url)
 }
 
 fn initial_delay() -> Duration {
@@ -255,16 +244,10 @@ fn bundle_id_for_os() -> String {
 
 /// Builds OpenCode's `rune_update::config::UpdaterConfig`.
 pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
-    let service = active_service_url();
     let build_ch = BuildChannel::parse(crate::build_channel());
-    let feed_ch = feed_channel_for(&service, effective_build_channel());
     let version = crate::build_version();
-    let user_agent = format!(
-        "opencode/{}/{version}/desktop",
-        wire_channel_for(&service, &feed_ch)
-    );
-    let loopback_debug = cfg!(debug_assertions) && is_loopback_http(&service);
-
+    let feed_ch = "stable";
+    let user_agent = format!("Valimart-Harness/{version}/desktop");
     let mut cfg = RuneUpdaterConfig::new(crate::build_info().product_name, version)
         .with_channels(build_ch, feed_ch)
         .with_legacy_env_prefix(LEGACY_ENV_PREFIX)
@@ -272,7 +255,7 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         .with_user_agent(user_agent)
         .with_manifest_timeout(manifest_timeout());
 
-    cfg.app_slug = "opencode-rune".to_owned();
+    cfg.app_slug = "valimart-harness".to_owned();
     cfg.bundle_id = bundle_id_for_os();
     cfg.initial_delay = initial_delay();
     cfg.check_interval = DEFAULT_CHECK_INTERVAL;
@@ -299,63 +282,40 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         cfg.extra_warm_binaries = vec![format!("share/{}/opencode-cli", linux_package_name())];
     }
 
-    let mac_team = {
-        #[cfg(target_os = "macos")]
-        {
-            if loopback_debug && debug_skip_gatekeeper() {
-                MacTeamPolicy::Disabled
-            } else {
-                MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = loopback_debug;
-            MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
-        }
-    };
-
-    let windows_publisher = {
-        #[cfg(windows)]
-        {
-            if loopback_debug {
-                WindowsPublisherPolicy::Disabled
-            } else {
-                WindowsPublisherPolicy::AnyOf(
-                    crate::windows::ACCEPTED_PUBLISHERS
-                        .iter()
-                        .map(|s| (*s).to_owned())
-                        .collect(),
-                )
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
-        }
-    };
-
-    // Keep Ed25519 verification disabled until Anomaly embeds a real verifying public key so
-    // enabling manifest signing server-side never bricks installed clients.
+    // 发布包由公司独立的 Ed25519 发布密钥签名。Windows 没有上游的代码签名证书。
     cfg.trust = TrustPolicy {
-        ed25519_public_keys: Vec::new(),
-        signature_mode: SignatureMode::Disabled,
-        enforce_monotonic_sequence: false,
-        mac_team,
-        windows_publisher,
+        ed25519_public_keys: vec![[
+            92, 11, 204, 161, 195, 101, 77, 2, 96, 167, 13, 234, 191, 117, 176, 35, 28, 16, 48, 35,
+            227, 47, 200, 239, 146, 8, 241, 70, 107, 25, 105, 56,
+        ]],
+        signature_mode: SignatureMode::Required,
+        enforce_monotonic_sequence: true,
+        mac_team: MacTeamPolicy::Disabled,
+        windows_publisher: WindowsPublisherPolicy::Disabled,
     };
     cfg
 }
 
-pub(crate) fn build_feed(service: &str, feed_channel: &str) -> Arc<dyn Feed> {
-    let unified = is_unified_service(service);
-    let artifact = if unified { "desktop" } else { "desktop-rune" };
-    let protocol = if unified {
-        AnomalyProtocol::UnifiedApi
-    } else {
-        AnomalyProtocol::Auto
-    };
-    Arc::new(AnomalyFeed::new(service, "opencode", artifact, feed_channel).with_protocol(protocol))
+struct GatewayFeed;
+impl Feed for GatewayFeed {
+    fn id(&self) -> &str {
+        "valimart-stable"
+    }
+    fn check(&self, ctx: &CheckCtx<'_>) -> Result<FeedOutcome, UpdateError> {
+        let url = debug_feed()
+            .unwrap_or_else(|| format!("{}{FEED_PATH}desktop.json", active_service_url()));
+        if !gateway_url(&url) {
+            return Err(UpdateError::io("请先连接公司的 HTTPS 网关。"));
+        }
+        StaticJsonFeed::new(url)
+            .with_expected_identity("valimart-harness", "desktop", "stable")
+            .with_require_rollout_percent(true)
+            .check(ctx)
+    }
+}
+
+pub(crate) fn build_feed() -> Arc<dyn Feed> {
+    Arc::new(GatewayFeed)
 }
 
 /// Parses a raw `rune-update` apply-failure string (`"Could not install <ver>: <why>"` on
@@ -395,7 +355,7 @@ impl UpdateHooks for OpenCodeUpdateHooks {
     }
 
     fn preflight_external_url(&self, url: &str) -> Result<(), String> {
-        if !browser_policy::is_safe_os_external_url(url) || !allowed_update_url(url) {
+        if !browser_policy::is_safe_os_external_url(url) || !gateway_url(url) {
             return Err(format!("refusing unsafe external download URL: {url}"));
         }
         Ok(())
