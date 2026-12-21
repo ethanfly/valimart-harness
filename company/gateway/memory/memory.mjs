@@ -1,0 +1,239 @@
+import { createHash } from "node:crypto";
+import { redactMemory } from "./automatic-store.mjs";
+
+const fields = new Map([
+  ["company", null],
+  ["role", "roleId"],
+  ["personal", "employeeId"],
+]);
+const validId = (value) =>
+  typeof value === "string" && value.length > 0 && value.length <= 160 && value === value.trim();
+
+// All identifiers originate in the gateway session/directory, never in the request payload.
+export function bankFor(principal, scope) {
+  if (!fields.has(scope) || !validId(principal?.tenantId) || !validId(principal.employeeId)) {
+    throw new Error("Invalid memory scope or principal");
+  }
+  const field = fields.get(scope);
+  if (field && !validId(principal[field])) throw new Error("Missing membership");
+  const key = JSON.stringify([principal.tenantId, scope, field ? principal[field] : null]);
+  return `${scope}-${createHash("sha256").update(key).digest("hex")}`;
+}
+
+const MAX_REPLY = 1024 * 1024;
+async function readReply(response) {
+  if (!response.body) throw new Error("Empty KRouter response");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_REPLY) {
+        await reader.cancel();
+        throw new Error("Oversize KRouter response");
+      }
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks, length).toString("utf8"));
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function validateBase(base) {
+  const local = ["127.0.0.1", "[::1]"].includes(base.hostname);
+  if (
+    !(base.protocol === "https:" || (local && base.protocol === "http:")) ||
+    base.pathname !== "/" ||
+    base.search ||
+    base.hash ||
+    base.username ||
+    base.password
+  ) {
+    throw new Error("Invalid KRouter service configuration");
+  }
+  return base;
+}
+
+// origin 为固定服务地址；resolveOrigin 为内嵌模式下的动态解析器
+// （首次访问才拉起引擎，重启后端口沿同一持久化地址）。二选一。
+export function companyMemory({ origin, tokenFor, resolveOrigin }) {
+  if (typeof tokenFor !== "function") throw new Error("Invalid KRouter service configuration");
+  if (origin !== undefined && resolveOrigin)
+    throw new Error("origin and resolveOrigin are exclusive");
+  const fixedBase = origin !== undefined ? validateBase(new URL(origin)) : undefined;
+  if (!fixedBase && typeof resolveOrigin !== "function")
+    throw new Error("Invalid KRouter service configuration");
+  async function currentBase() {
+    if (fixedBase) return fixedBase;
+    const resolved = await resolveOrigin();
+    if (typeof resolved !== "string" || !resolved) throw new Error("KRouter service unavailable");
+    return validateBase(new URL(resolved));
+  }
+  let healthResult = false;
+  let healthExpires = -Infinity;
+  let healthInFlight;
+  async function probe() {
+    try {
+      const base = await currentBase();
+      const response = await fetch(new URL("/healthz", base), {
+        redirect: "error",
+        signal: AbortSignal.timeout(1500),
+      });
+      await response.body?.cancel();
+      return response.status === 200;
+    } catch {
+      return false;
+    }
+  }
+  function ready() {
+    if (performance.now() < healthExpires) return Promise.resolve(healthResult);
+    healthInFlight ??= probe().then((result) => {
+      healthResult = result;
+      healthExpires = performance.now() + 2000;
+      healthInFlight = undefined;
+      return result;
+    });
+    return healthInFlight;
+  }
+  async function connect(principal, scope, signal) {
+    const bank = bankFor(principal, scope);
+    // 先解析服务地址：内嵌模式下这一步才 provision 员工并生成其 token、拉起引擎。
+    // 顺序不能反——token 文件由解析阶段的 provision 创建，先取 token 会读到不存在的文件。
+    const base = await currentBase();
+    const token = await tokenFor(principal, signal);
+    if (!token || typeof token !== "string") throw new Error("KRouter credential unavailable");
+    const endpoint = new URL(`/mcp/${bank}`, base);
+    // 独立网关先提供账号与登录，第一次读写记忆时再加载已配置的 KRouter SDK。
+    const { KRouter } = await import("../../upstream/krouter/sdk/js/index.js");
+    const transport = {
+      async send(message) {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          redirect: "error",
+          signal,
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2025-06-18",
+          },
+          body: JSON.stringify(message),
+        });
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw new Error(`KRouter HTTP ${response.status}`);
+        }
+        if (!("id" in message)) {
+          await response.body?.cancel();
+          return null;
+        }
+        const reply = await readReply(response);
+        if (
+          reply?.jsonrpc !== "2.0" ||
+          reply.id !== message.id ||
+          reply.error ||
+          !reply.result ||
+          reply.result.isError
+        )
+          throw new Error("KRouter rejected operation");
+        return reply;
+      },
+    };
+    return { client: new KRouter(transport), transport, token };
+  }
+  function deadline(signal) {
+    const limit = AbortSignal.timeout(15000);
+    return signal ? AbortSignal.any([signal, limit]) : limit;
+  }
+  return {
+    ready,
+    async overview(principal, scope, signal) {
+      const { client, transport, token } = await connect(principal, scope, deadline(signal));
+      // topics 是 KRouter 的真实索引；外部服务未开启时不能用猜测查询代替。
+      if (!(await client.tools()).includes("krouter_topics"))
+        throw new Error("KRouter topics unavailable");
+      const reply = await transport.send({
+        jsonrpc: "2.0",
+        id: "scope-overview",
+        method: "tools/call",
+        params: { name: "krouter_topics", arguments: {} },
+      });
+      const content = reply.result.content;
+      if (
+        !Array.isArray(content) ||
+        !content.length ||
+        content.some((item) => item?.type !== "text" || typeof item.text !== "string")
+      )
+        throw new Error("Invalid KRouter overview");
+      const text = content.map((item) => item.text).join("\n");
+      if (!/^topics: \d+ in \d+ groups(?:\r?\n|$)/.test(text))
+        throw new Error("Invalid KRouter topic index");
+      // 主题别名可能含宿主路径或凭据；只下发索引文本，不透传运行环境信息。
+      const overview = text
+        .replaceAll(token, "[已隐藏]")
+        .replace(/\bBearer\s+\S+/gi, "Bearer [已隐藏]")
+        .replace(/(\bhttps?:\/\/)[^/\s@]+:[^/\s@]+@/gi, "$1[凭据已隐藏]@")
+        .replace(
+          /\b(?:authorization|api[-_ ]?key|access[-_ ]?token|token|password|secret)\s*[:=]\s*[^\r\n]*/gi,
+          "[凭据已隐藏]",
+        )
+        .replace(
+          /(?:file:\/\/|[a-z]:[\\/]|\\\\|(?<![\p{L}\p{N}_.~:/\\-])\/)[^\r\n]*/giu,
+          "[路径已隐藏]",
+        );
+      return { scope, overview };
+    },
+    async recall(principal, scope, query, signal) {
+      if (typeof query !== "string" || !query.trim() || query.length > 2048)
+        throw new Error("Invalid memory query");
+      const bank = bankFor(principal, scope);
+      const { client } = await connect(principal, scope, deadline(signal));
+      const result = await client.ask(query);
+      if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
+      return {
+        scope,
+        refused: result.refused,
+        page: result.page,
+        how: result.how,
+        confidence: result.confidence,
+      };
+    },
+    async recallContext(principal, scope, query, signal) {
+      if (typeof query !== "string" || !query.trim() || query.length > 2048)
+        throw new Error("Invalid memory query");
+      const bank = bankFor(principal, scope);
+      const { client, token } = await connect(principal, scope, deadline(signal));
+      const result = await client.ask(query);
+      if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
+      // SDK 的 page 是来源路径；自动召回还需注入 how 和实际命中行，不能把文件名当记忆正文。
+      const excerpt = redactMemory(result.text.replaceAll(token, "[已隐藏]"))
+        .split("\n")
+        .filter((line) => !line.startsWith("vault_label:"))
+        .join("\n")
+        .replace(/(?:file:\/\/|[a-z]:[\\/]|\\\\)[^\r\n]*/gi, "[路径已隐藏]")
+        .slice(0, 6000);
+      return {
+        scope,
+        refused: result.refused,
+        page: result.page,
+        how: result.how,
+        confidence: result.confidence,
+        excerpt,
+      };
+    },
+    async remember(principal, scope, text, signal) {
+      if (!principal?.writableScopes?.includes(scope)) throw new Error("Memory write forbidden");
+      if (typeof text !== "string" || !text.trim() || [...text].length > 500)
+        throw new Error("Invalid memory note");
+      const { client } = await connect(principal, scope, deadline(signal));
+      const receipt = await client.note(text);
+      const run = /^run: (\S+)$/m.exec(receipt)?.[1];
+      if (!run) throw new Error("Missing KRouter write receipt");
+      return { scope, run }; // do not return upstream's local filesystem/undo commands
+    },
+  };
+}

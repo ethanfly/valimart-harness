@@ -1,95 +1,233 @@
-# AGENTS.md
+- After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client` (it also regenerates the Rust client's API files in `packages/cli-rs`, which needs `rustfmt`). Do not edit generated client files directly.
+- Keep `@opencode/ai` (`packages/ai`) and `opencode-ai` (`packages/ai-rs`) in sync at all times; see `packages/ai/AGENTS.md` and `packages/ai-rs/AGENTS.md`.
+- Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
+- This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
+- The default branch is `dev`. Base branches and worktrees on `origin/dev`, target PRs at `dev`, and diff against `origin/dev` unless told otherwise.
 
-企业交付工作台 **valimart harness**（npm 包名仍是 `company-desk`）。公司网关 + Electron 桌面客户端 + pi CLI 包 + VS Code 插件，内核是外部依赖 `@deepseek-ai/dsh`（由本仓库安装并打公司补丁，不需要克隆上游）。
+## Live TUI Testing
 
-- 需求与运行方式见 `README.md`（详尽，中文）。
-- **交接状态、当前在哪、下次该干嘛、以及大量「关键决定 / 别轻易推翻」的清单在 `docs/HANDOFF.md`**——改代码前先读它，尤其是顶部最近的日期段。
-- 过程记录按会话落在 `docs/sessions/`；设计与计划在 `docs/superpowers/{specs,plans}/`。
+- Run `bun run dev:live` from a development worktree to test its TUI against the currently elected `opencode` background server and live sessions.
+- Pass a directory after the script when needed, for example `bun run dev:live /path/to/project`.
+- The script discovers the server with `opencode service status`, injects its private local credential from `opencode service get password`, and uses the `dev` TUI storage channel so tabs and other client-local state match the installed client.
+- Prefer `dev:live` over plain `bun run dev` for this workflow. An implicit managed-service connection may replace the live server when the worktree client version differs; explicit `--server` warns and continues without replacing it.
 
-## 环境与命令
+## Desktop (OpenCode Rune)
 
-Node.js ≥ 22（建议 25.x）。安装脚本与内核补丁大量使用 Node 内置能力（`node:sqlite`、`node --test`），无运行时第三方依赖。
+- `packages/desktop` is a self-contained Rust/Rune Cargo workspace (native desktop app, WebGPU browser app, Windows installer, and shared Rune crates) with its own `Cargo.toml`, `Cargo.lock`, `AGENTS.md`, `ARCHITECTURE.md`, and `scripts/guardrails.sh` / `scripts/guardrails.ps1`.
+- Always run Cargo commands and Rune scripts with working directory set to `packages/desktop` (for example, `cd packages/desktop && cargo run -p opencode-desktop` or `cd packages/desktop && pwsh scripts/guardrails.ps1`). Never pass `--manifest-path packages/desktop/Cargo.toml` from the monorepo root: Rune's `.cargo/config.toml` and workspace scripts expect `packages/desktop` as the current working directory.
+- Read `packages/desktop/AGENTS.md` before making changes inside `packages/desktop`.
+- Compiling `packages/cli` (`bun run build` / `bun run build:node`) embeds the Rune Web bundle from `packages/desktop/target/web`: build it first with `cd packages/desktop && pwsh scripts/web.ps1 -NoServe`, set `OPENCODE_WEB_DIR` to a prebuilt bundle, or pass `--skip-web-ui` for a headless CLI build.
 
-**Shell 是 Windows PowerShell 5.1**：不支持 `&&`，用 `;`。含中文的提交信息用 `git commit -F <UTF-8 无 BOM 文件>`，不要直接 `-m`。
+## TUI Stories
 
-```powershell
-npm install                       # esbuild / playwright / mdast
-npm run setup                     # 装锁定内核到 ~/.company-desk/kernel 并打补丁
-npm run dev                       # 网关 :8790 + 客户端 :3470 + 桌面窗口
-npm run server                    # 只起网关 http://127.0.0.1:8790（管理页 /admin）
-npm run client                    # 只起内核 Web（浏览器 http://127.0.0.1:3470）
-npm run build                     # 打包 desk-ui 浏览器 bundle（改 src/ 后必须重打）
-npm test                          # node --test 服务端 + 脚本 + pi 包
-npm run test:e2e                  # Playwright（默认用本机 Edge）
+- When a user asks for a TUI story, add a fixture-driven story under `packages/tui/src/feature-plugins/system/storybook` and register it in `index.tsx`.
+- Render the real production component rather than a visual copy. Keep submissions and other side effects local to the story so it is safe to explore repeatedly.
+- Expose the meaningful state dimensions through story keybindings and list them in `StoryFooter`; include a reset command when combinations can leave the fixture in a confusing state.
+- Run a specific story with `OPENCODE_STORY=<story-id> bun run dev:live` from the development worktree, and exercise narrow and wide terminal sizes when layout is relevant.
+
+## TUI Theme Tokens
+
+- Choose theme tokens by semantic role, not by their current color. Do not use raw `theme.hue` values or borrow an unrelated semantic token to achieve a preferred appearance.
+- Use `text.feedback` and `background.feedback` only for outcome or status feedback such as errors, warnings, success messages, and informational messages. Use `formfield` states for form-control text, ordinals, and selection markers, and `action` states for actions.
+- If the theme does not expose a token for the required semantic role, extend the theme schema, defaults, resolution, and types with that role before using it in a component. Do not repurpose the nearest-looking existing token.
+- When changing the public theme token surface, verify the built-in light and dark defaults and the custom-theme fallback path in addition to the affected TUI component.
+
+## Branch Names
+
+Use a short branch name of at most three words, separated by hyphens. Do not use slashes or type prefixes such as `feat/` or `fix/`.
+
+Examples: `session-recovery`, `fix-scroll-state`, `regenerate-sdk`.
+
+## Commits and PR Titles
+
+Use conventional commit-style messages and PR titles: `type(scope): summary`.
+
+Valid types are `feat`, `fix`, `docs`, `chore`, `refactor`, and `test`. Scopes are optional and must be a single `[a-zA-Z0-9-]+` package or area name (for example `core`, `opencode`, `tui`, `desktop`, `ui`, `sdk`, or `plugin`). Do not use comma-separated or multi-package scopes such as `feat(tui,desktop):` — pick the primary package or omit the scope.
+
+Examples: `fix(tui): simplify thinking toggle styling`, `docs: update contributing guide`, `chore(sdk): regenerate types`.
+
+## Pull Requests
+
+- Before opening or updating a PR, load the `pull-request` skill in `.opencode/skills/pull-request`.
+- Always use `.github/pull_request_template.md` verbatim, keeping all five required `###` headings (`### Issue for this PR`, `### Type of change`, `### What does this PR do?`, `### How did you verify your code works?`, `### Checklist`), checking at least one `Type of change` box and both `Checklist` boxes. Keep the write-up brief.
+- `fix`, `chore`, and `test` PRs must reference an existing issue (`Closes #<number>` or `Fixes #<number>`) under `### Issue for this PR`; `feat`, `docs`, and `refactor` PRs are exempt.
+- Keep each PR focused on one logical change. Split large or multi-feature diffs before opening; review automation closes oversized multi-feature PRs.
+- For UI changes, include before/after screenshots or a short recording when practical.
+
+## Style Guide
+
+### General Principles
+
+- Keep things in one function unless composable or reusable
+- Validate unknown values once at the boundary that owns them. Pass typed values inward instead of repeating `typeof value === "object"` and property-existence checks. Do not defensively revalidate values already guaranteed by a schema, constructor, or internal type.
+- Do not extract single-use helpers preemptively. Inline the logic at the call site unless the helper is reused, hides a genuinely complex boundary, or has a clear independent name that improves the caller.
+- Before adding complexity for a speculative or vanishingly unlikely race or security edge case, explain the concrete failure mode, likelihood, and complexity cost to the user and get their buy-in. Do not silently expand scope for theoretical robustness.
+- Avoid `try`/`catch` where possible
+- Avoid using the `any` type
+- Use Bun APIs when possible, like `Bun.file()`
+- Rely on type inference when possible; avoid explicit type annotations or interfaces unless necessary for exports or clarity
+- Prefer functional array methods (flatMap, filter, map) over for loops; use type guards on filter to maintain type inference downstream
+- In `src/config`, follow the existing self-export pattern at the top of the file (for example `export * as ConfigAgent from "./agent.js"`) when adding a new config module.
+- In Effect generators, bind services to named variables before calling methods. Do not use nested service yields such as `yield* (yield* Foo.Service).bar()`.
+
+Reduce total variable count by inlining when a value is only used once.
+
+```ts
+// Good
+const journal = await Bun.file(path.join(dir, "journal.json")).json()
+
+// Bad
+const journalPath = path.join(dir, "journal.json")
+const journal = await Bun.file(journalPath).json()
 ```
 
-其他常用：`npm run desktop`、`npm run dist:client`、`npm run dist:gateway`、`npm run dist`、`npm run dist:client:mac`、`npm run dist:vscode`、`npm run kernel:check`、`npm run probe:channels`、`npm run backup -- ...`。
+### Destructuring
 
-开发种子账号（仅源码 `server/config.json`，安装版不播种演示用户）：`boss/boss123456`（管理员）、`director/director123`、`emp-a/emp123456`。
+Avoid unnecessary destructuring. Use dot notation to preserve context.
 
-## 架构与数据流
+```ts
+// Good
+obj.a
+obj.b
 
-```
-Electron 壳 (desktop/) / 浏览器 :3470
-   │  登录令牌 · 会话 · 任务 · 公司盘镜像
-   ▼
-公司网关 (server/ Node :8790)  ← 上游密钥、账本、任务卡、公司盘只在这里
-   │
-   ▼
-上游模型 / 生图 / 搜索 (DeepSeek · Grok · ChatGPT · 通义 · AnySearch …)
+// Bad
+const { a, b } = obj
 ```
 
-- `server/src/index.js` 是网关组装入口：`createGateway(overrides)` 构建 `Db`/`Ledger`/`Drive`/`Tasks`/`LlmProxy`/`Channels`/`Knowledge` 等，然后 `registerApi` + `registerAdminPage` 挂路由。测试通过 `overrides` 注入 mock 上游、`port: 0`、临时 `dataDir`。
-- 业务接口在 `server/src/api.js`（`/api/*`，Bearer 令牌），模型代理在 `server/src/llm-proxy.js`（`/v1/*`）。`http.js` 是自写的路由/JSON/错误助手（`HttpError`、`sendJson`、`readBody`）。
-- 持久化默认 SQLite（`node:sqlite`，见 `store.js`），`DESK_GATEWAY_STORE=json` 回退；集合接口统一 `load/save/update/append`。首次打开空库时把同目录遗留 `*.json` 迁入，旧文件不删。
-- 本机 host 插件 `plugins/desk-host`：登录网关、把网关注册成模型路由、`/desk/api/*` 本机接口、公司盘镜像、Agent 工具（`company_memory_*` / `company_task_*`）、Mixed 混合模式、内核/客户端更新。`plugins/desk-ui` 是浏览器外壳；`plugins/desk-image` 走网关生图。
-- dsh profile 补丁层 `profile/cordis.patch.yml`：关官方外壳与直连适配器、插公司三个插件、默认权限预设 `danger-full-access`。`setup-profile.mjs` 会把它复制到 `$DSH_HOME/profiles/desk/cordis.patch.yml`。
-- `scripts/lib/bootstrap.mjs` 是开发启动与安装版首次解压的共用编排库；`scripts/launch.mjs` 是开发启动器；`desktop/main.js` 是 Electron 主进程。两者都调用 bootstrap，改动影响面大。
+### Imports
 
-## 内核（@deepseek-ai/dsh）—— 最高风险区
+- Never alias imports. Do not use `import { foo as bar } from "..."` or renamed imports like `resolve as pathResolve`.
+- Never use type-position `import("...")` references such as `Schema.declare<import("@opencode/plugin/effect/plugin").Plugin["effect"]>`. Only when two imports genuinely collide on a name and no other option exists, an aliased type import (`import type { Plugin as PluginDefinition } from "..."`) is permitted as a last resort — still strongly preferred not to.
+- Never use star imports. Do not use `import * as Foo from "..."` or `import type * as Foo from "..."`.
+- If a namespace-style value is needed, import the module's own exported namespace by name, for example `import { Project } from "@opencode/core/project"`, then reference `Project.ID`.
+- Prefer dynamic imports for heavy modules that are only needed in selected code paths, especially in startup-sensitive entrypoints. Destructure dynamic import bindings near the top of the narrowest scope that needs them so they read like normal imports. Avoid inline chains such as `await import("./module").then((mod) => mod.value())` or `(await import("./module")).value()`. Keep branch-specific imports inside the branch that needs them to preserve lazy loading.
 
-- 锁定版本在 `scripts/kernel/pin.json`（只改这里）。补丁锚点是按该版本源码写的。
-- `scripts/kernel/patches.mjs` **锚点式编辑**，不是整文件覆盖：`from` 片段必须恰好命中 1 次，否则硬失败。升内核时锚点对不上**必须人工重审补丁**，不要用整文件覆盖绕过。补丁幂等（按 mark 跳过）。
-- `npm run kernel:check` 报告缺哪条补丁。`kernel:discover` → `kernel:prepare` → 管理页发布是公司门禁更新流程；客户端下次启动才切换。
-- 补丁里同时保留旧/新 `variants`（如 0.1.5 / 0.1.7 签名），恰好命中一条才套用。
-- 第三方插件（`@anweat/dsh-browser`、`@anysearch/anysearch-dsh`）随内核前缀离线分发，见 `pin.json` 的 `profilePlugins`（带 `prune` 白名单）。内核按 peer 范围跳过不兼容 bundle，豁免写进 profile 本地 `compatibility.json`。
-- 内核 tar 很大（0.1.7 起自带 LibreOffice 包），网关分发件用 gzip；上传限额在 `server/src/api.js`。
+### Variables
 
-## profile 与路径约定
+Prefer `const` over `let`. Use ternaries or early returns instead of reassignment.
 
-两套并存、故意共用登录态：
+```ts
+// Good
+const foo = condition ? 1 : 2
 
-| | 开发版 | 安装版 |
-|---|---|---|
-| profile 名 | `desk` | `desk-app` |
-| 内核前缀 | `~/.company-desk/kernel` | `~/.company-desk/app/kernel` |
+// Bad
+let foo
+if (condition) foo = 1
+else foo = 2
+```
 
-共用 `~/.dsh/desk`（登录令牌、公司盘镜像）与 `~/.dsh/sessions`。安装版 Electron userData 在 `~/.company-desk/app/electron`；网关数据在 `%ProgramData%\valimart harness Gateway\data`（`DESK_GATEWAY_DATA` 注入）。
+### Control Flow
 
-## 关键 gotcha
+Avoid `else` statements. Prefer early returns.
 
-- **改了 `plugins/desk-ui/src/**` 必须 `npm run build`**（bundle `plugins/desk-ui/lib/client.js` 是生成物、不入库）。`launch.mjs` 发现源码更新会自动重打。改 `plugins/desk-host/lib/**` 需重启客户端进程。
-- **`preparePackaged` 用例依赖 `build/payload/kernel.tar`，没有会 skip**——别把 skip 当通过。全量测试的 `TEMP`/`TMP` 要设在仓库外（如 `E:/orcaWorkspace/dsh-test-temp`），否则「非 Git 工作区」测试会误探测到仓库父级 `.git`。
-- `npm test` 用临时数据目录，不碰 `server/data/`。`server/data/`、`server/config.local.json`、`deploy/raspberry-pi/subscriptions.yaml` 含凭据，**绝不入库**。
-- 安装版数据与开发版共用 `~/.dsh/desk`；在开发机测安装版时看到已登录 / 有账号预填是正常的。
-- 网关令牌绑「登录会话 = 一台电脑」，不是一人一枚；管理页登录不签桌面令牌。改动涉及登录/吊销时看 `docs/HANDOFF.md` 的「关键决定」表。
-- 改 `server/src/**` 后已启动的网关进程要重启（`launch.mjs` 不会热重载）。
-- 打安装包：改了 `scripts/lib/bootstrap.mjs`、`scripts/kernel/*`、`plugins/**`、`profile/cordis.patch.yml` 要重跑 `dist:client`；改了 `server/src/**`、`server/config.json`、`installer/**` 要重跑 `dist:gateway`。
-- 装 Electron 用 `npm --prefix desktop install`（**不要**加 `--allow-scripts=electron`，npm 11.19 报 EALLOWSCRIPTS）。
-- `npm run dist:gateway` 依赖 electron-builder 缓存里的 makensis：先跑过一次 `dist:client`，或设 `MAKENSIS`。
-- macOS 包**不要**用 electron-builder `--mac`（Windows 上直接拒绝且 7z 会毁 `.app` 链接/可执行位），走 `npm run dist:client:mac`。
-- 构建机网络打不开 GitHub 时脚本默认走 npmmirror；Electron/electron-builder 二进制镜像同理。
-- 本仓库注释和文档主要是中文；保持与周边一致的中文注释/文案。
+```ts
+// Good
+function foo() {
+  if (condition) return 1
+  return 2
+}
 
-## 测试写法
+// Bad
+function foo() {
+  if (condition) return 1
+  else return 2
+}
+```
 
-- `node --test`，用临时数据目录 + mock 上游，不依赖网络（见 `server/test/gateway.test.js` 的 `createGateway` overrides 模式）。
-- 服务端测试在 `server/test/*.test.js`，脚本在 `scripts/test/*.test.mjs`，pi 包在 `packages/pi-valimart-desk/test/*.test.mjs`，一起被根 `npm test` 跑。
-- e2e 在 `e2e/*.spec.js`（Playwright，`config` 默认本机 `msedge`，workers 1）。完整内核桌面页要先设 `DESK_SMOKE_URL=http://127.0.0.1:3470`。
-- pi 包单测在 `packages/pi-valimart-desk`；Claude Code 插件在 `packages/claude-valimart-desk`（两者都进根 `npm test`）。VS Code 插件测试独立：`npm --prefix packages/vscode test`。
+### Complex Logic
 
-## 改完自检
+When a function has several validation branches or supporting details, make the main function read as the happy path and move supporting details into small helpers below it.
 
-1. 跑相关 `npm test`；涉及 UI/Bundle 时 `npm run build`。
-2. 涉及内核补丁时 `npm run kernel:check`。
-3. 更新 `docs/HANDOFF.md`（活文档，每次会话结束更新）并在 `docs/sessions/` 追加过程记录。
+```ts
+// Good
+export function loadThing(input: unknown) {
+  const config = requireConfig(input)
+  const metadata = readMetadata(input)
+  return createThing({ config, metadata })
+}
+
+function requireConfig(input: unknown) {
+  ...
+}
+```
+
+- Keep helpers close to the code they support, below the main export when that improves readability.
+- Do not over-abstract simple expressions into many single-use helpers; extract only when it names a real concept like `requireConfig` or `readMetadata`.
+- Do not return `Effect` from helpers unless they actually perform effectful work. Synchronous parsing, validation, and option building should stay synchronous.
+- Prefer Effect schema helpers such as `Schema.UnknownFromJsonString` and `Schema.decodeUnknownOption` over manual `JSON.parse` wrapped in `Effect.try` when parsing untrusted JSON strings.
+- Add comments for non-obvious constraints and surprising behavior, not for obvious assignments or control flow.
+
+### Schema Definitions (Drizzle)
+
+Use snake_case for field names so column names don't need to be redefined as strings.
+
+```ts
+// Good
+const table = sqliteTable("session", {
+  id: text().primaryKey(),
+  project_id: text().notNull(),
+  created_at: integer().notNull(),
+})
+
+// Bad
+const table = sqliteTable("session", {
+  id: text("id").primaryKey(),
+  projectID: text("project_id").notNull(),
+  createdAt: integer("created_at").notNull(),
+})
+```
+
+### Experimental API
+
+- An experimental endpoint lives at `/api/experimental/<group>/...`, its OpenAPI identifier is `experimental.<group>.<method>`, and it lands in the SDK as `client.experimental.<group>.<method>`. Its description says "Experimental: may change without compatibility guarantees."
+- `packages/protocol/test/experimental-identifiers.test.ts` enforces the path and identifier match in both directions; the SDK namespace follows from the path.
+- An experimental field or parameter on a stable endpoint goes under an `experimental` key (`experimental.<name>`), the same way config does (`config.experimental.*`).
+- New endpoints and new default behaviors start experimental.
+- To graduate one, move the route out of `/api/experimental`, drop the `experimental.` prefix, and note it in `CHANGELOG.md`.
+- Experimental HTTP routes change without aliases: rename or remove the route, then update the callers.
+- A breaking move of shipped SDK or plugin API (including moving it under `experimental`) keeps the old path and type names as deprecated aliases of the new ones until the next minor, each marked `@deprecated` with the replacement and "Removed in the next minor". Generated SDK moves get them from the codegen (`compile(..., { aliases: true })` in `packages/client/script/generate.ts`), not by hand.
+- Experimental plugin hooks are named `experimental.*` (`experimental.ws.handshake`).
+
+### Feature Flags
+
+- When you open a PR, decide whether the change needs a flag: new user-visible behavior, risky core changes, and anything not ready to release get one; fixes, refactors, docs and tests do not.
+- Gate risky behavior, or behavior that lands over several PRs, with a key and a description in `packages/schema/src/config/flag.ts`, and read it with `Flag.enabled("<key>")` from `@opencode/core/flag`.
+- Flags default to on in local and dev builds and off in releases, except `optInOnly` flags (such as `todo`), which require an explicit `OPENCODE_FLAGS=<key>` or `experimental.<key>: true` in every build.
+- Say in the PR body which flag guards the change. The reserved switches `OPENCODE_FLAGS=all` and `experimental.all_flags: true` skip opt-in-only flags; use `all,-<key>` or `experimental.<key>: false` to opt out within the respective source.
+- Ship a feature by deleting its flag and the checks that read it.
+
+## Testing
+
+- Avoid mocks as much as possible, you shouldn't be using globalThis.\* at all unless it's the only option.
+- Test actual implementation, do not duplicate logic into tests
+- Tests cannot run from repo root (guard: `do-not-run-tests-from-root`); run from package directories such as `packages/core`.
+- Before writing or changing tests, read the matching skill in `.opencode/skills`: `unit-tests` (bun test) or `tui-tests` (OpenTUI renderer tests). They cover what has made tests slow or flaky in CI.
+
+## Checks
+
+- While iterating on a change, don't run compile checks (`cargo check`, `clippy`, `bun typecheck`) or guardrail scripts. The build or run that produces what you're looking at is the only compile needed. Run checks and guardrails once, when preparing a PR.
+- Run `bun run check` from the repository root as the canonical full lint and type-check verification.
+- When changing files in UI packages (`packages/ui`), also run `bun run lint:changed`. `bun run check` does not run it, while CI's `typecheck` job runs `bun run lint:changed HEAD^1` and fails on warn-level `anti-slop` oxlint diagnostics.
+- During focused iteration, run `bun typecheck` from the affected package directory (for example, `packages/core`). Never run `tsc` directly.
+- Local `typecheck` scripts use `bun check`. CI and package publishing run `typecheck:tsc`, which uses the official TypeScript compiler (`@typescript/native`). When the two disagree, `tsc` is the source of truth; reproduce with `bun run typecheck:tsc` from the package directory.
+- `bun check` aims to match TypeScript 7.1, not the `7.0.2` that `process.versions.typescript` reports (oven-sh/bun#46536). When `bun check` and `tsc` from the pinned `@typescript/native` report different errors, file a minimal, dependency-free repro at https://github.com/oven-sh/bun/issues, with the output of both. `bun check` writes no declaration files, so declaration-emit errors such as TS5088 or TS2883 are expected to appear only in `tsc`; do not report those.
+
+## Plugin Loading
+
+- Plugins load asynchronously. Server handlers never wait for them (`Plugin.awaitActivation`), never retry until something appears, and never turn slow plugins into a timeout or 503. This applies to reads and to actions such as `generate.*`, `rpc.call`, `vcs.init` and `websearch.query`.
+- The server answers with what is loaded now: lists may be empty or partial on a cold Location, and an action whose model, provider or RPC hasn't loaded yet fails with not-found. That is expected, not a bug to fix on the server.
+- Clients are responsible for making sure what they need is loaded before they call. Long-lived clients refresh on the matching `*.updated` event (`model.updated`, `agent.updated`, `skill.updated`, `integration.updated`, `plugin.updated`, ...). One-shot clients (CLI commands, ACP, SDK callers) wait on their side, for example by polling `plugin.list` or the entry they need. See `packages/cli/src/services/plugin-startup.ts`.
+- Running the hooks that are registered and waiting for their result is fine (for example `hooks.trigger("session", "http.request", ...)`). What is not allowed is waiting for plugins to load first: if the plugin that adds a hook hasn't loaded yet, the call runs without that hook.
+
+## Session Core
+
+- Keep durable events minimal: record irreducible new facts and do not repeat state derivable by folding the ordered aggregate history. Enrich projections and read models with previous or derived state when consumers need self-contained views.
+- Keep durable prompt admission separate from model execution. `Session.prompt(...)` publishes `session.inbox.enqueued`, whose projection inserts one durable `session_inbox` row, before scheduling advisory `SessionExecution.wake(sessionID)` unless `resume: false` requests admit-only behavior. Delivery publishes `session.inbox.delivered`; its projection consumes the inbox row and inserts the visible message in the same transaction. `session_inbox` stores only unconsumed work.
+- Reusing a Session ID adopts the existing Session. Reusing a user or synthetic inbox item ID is idempotent when Session and type match: the first admission wins and the retried payload, metadata, and delivery mode are ignored, whether the item is still pending or already delivered (reconciled from the projected message without retained enqueue history). Cross-Session or cross-type reuse fails. Control items keep their operation-specific conflict behavior.
+- Keep `SessionExecution` process-global and Session-ID based. Its local implementation owns the process-local Session coordinator and discovers placement through `SessionStore` plus `LocationServiceMap.get(session.location)` only when a drain starts; no layer should take a Session ID. Interruption targets the active process-local ownership chain for that Session; interruption of a known but idle or locally unowned Session is a no-op, while the public API rejects an unknown Session.
+- Keep `SessionRunner`, model resolution, tool registry, permissions, and filesystem Location-scoped. Omitted `Location.workspaceID` means implicit-local placement; explicit workspace identity remains reserved for future placement semantics.
+- Each step is one explicit `llm.stream` call that continues from reloaded history. Do not add an in-memory tool loop.
+- Keep local Session drains process-local until clustering is implemented. `SessionRunCoordinator` joins explicit same-Session resumes, coalesces prompt wakeups, and allows different Sessions to run concurrently. A write-ahead execution claim marks a process-local busy period for restart recovery: terminal completion, failure, or user interruption releases it, while shutdown interruption and process death preserve it. Startup recovery resumes claimed Sessions with durable per-execution attempt accounting. Running subagent Jobs own recovery of the children they represent. The claim is a recovery marker, not clustered ownership, fencing, or an exactly-once guarantee.
+- Keep delivery vocabulary explicit. Prompts steer by default. At safe step boundaries, steered compaction takes priority up to the first steered move control; other steers retain enqueue order. At an idle boundary, steers take priority; otherwise exactly one queued item delivers before the runner reevaluates continuation. Inbox items may be cancelled or changed between queue and steer before delivery. Promoting new user input resets the selected agent's step allowance; a batch of steers resets it once.
+- One step is one logical LLM call; its durable record covers only the model-visible span. Do not write "provider turn", and do not use bare "turn" for a single call: "turn" is reserved for the future assistant-turn unit containing all steps from prompt promotion until the session would go idle.
+- Keep event replay ownership separate from clustered Session execution ownership.

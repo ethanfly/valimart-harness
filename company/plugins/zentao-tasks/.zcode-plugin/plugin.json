@@ -1,0 +1,24 @@
+{
+  "name": "zentao-tasks",
+  "version": "1.1.0",
+  "description": "View company ZenTao tasks through the company gateway, and let the Agent query and operate on tasks with user confirmation.",
+  "skills": "skills",
+  "extension": {
+    "engines": { "zcode": "^1.0.0" },
+    "main": "./scripts/extension.mjs",
+    "activationEvents": ["onAvailable"],
+    "contributes": {
+      "views": [
+        {
+          "id": "tasks",
+          "scope": "app",
+          "title": { "zh-CN": "禅道任务", "en-US": "ZenTao Tasks" },
+          "icon": "layers"
+        }
+      ]
+    }
+  },
+  "slots": {
+    "nav.primary": [{ "id": "tasks", "target": { "view": "tasks" } }]
+  }
+}

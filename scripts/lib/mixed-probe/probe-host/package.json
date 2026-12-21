@@ -1,7 +1,0 @@
-{
-  "name": "@company-desk/mixed-probe-host",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "main": "index.js"
-}

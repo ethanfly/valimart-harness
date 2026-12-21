@@ -1,0 +1,8 @@
+#:schema ../plugin.schema.json
+id = "valimart"
+name = "Valimart Harness"
+version = "5.0.0"
+contract = "1.22"
+description = "Valimart Harness 公司工作台：员工网关、公司模型、岗位记忆、禅道任务、通知、共享技能与 MCP、用量统计"
+entry = "init.js"
+capabilities = ["server-rpc"]

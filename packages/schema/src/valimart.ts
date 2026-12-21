@@ -1,0 +1,155 @@
+export * as Valimart from "./valimart.js"
+
+import { Schema } from "effect"
+import { Rpc } from "./rpc.js"
+import { optional } from "./schema.js"
+
+export const Phase = Schema.Literals(["discovering", "needs-origin", "signed-out", "ready", "degraded"])
+export type Phase = typeof Phase.Type
+
+export const Employee = Schema.Struct({
+  employeeId: Schema.String,
+  displayName: Schema.String,
+  roleId: Schema.String,
+  writableScopes: Schema.Array(Schema.String),
+}).annotate({ identifier: "Valimart.Employee" })
+export type Employee = typeof Employee.Type
+
+export const Status = Schema.Struct({
+  phase: Phase,
+  gatewayOrigin: optional(Schema.String),
+  originSource: optional(Schema.Literals(["environment", "manual", "default", "local", "discovery"])),
+  employee: optional(Employee),
+  expiresAt: optional(Schema.Number),
+  gatewayHealth: optional(Schema.Literals(["ready", "degraded", "unknown"])),
+  modelCount: Schema.Number,
+  defaultModel: optional(Schema.String),
+  noticeCount: Schema.Number,
+  lastError: optional(Schema.String),
+}).annotate({ identifier: "Valimart.Status" })
+export type Status = typeof Status.Type
+
+export const GatewayResult = Schema.Struct({
+  ok: Schema.Boolean,
+  status: Schema.Number,
+  message: optional(Schema.String),
+  data: optional(Schema.Unknown),
+}).annotate({ identifier: "Valimart.GatewayResult" })
+export type GatewayResult = typeof GatewayResult.Type
+
+export const Notice = Schema.Struct({
+  id: Schema.Number,
+  taskId: optional(Schema.Number),
+  title: optional(Schema.String),
+}).annotate({ identifier: "Valimart.Notice" })
+export type Notice = typeof Notice.Type
+
+const Empty = Schema.Struct({})
+const Scope = Schema.Literals(["personal", "role", "company"])
+const ActionField = Schema.Union([Schema.String, Schema.Number])
+const Fields = Schema.Record(Schema.String, ActionField)
+const JsonObject = Schema.Record(Schema.String, Schema.Unknown)
+
+export const Definition = Rpc.define({
+  id: "valimart.harness",
+  methods: {
+    status: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(Status),
+    },
+    configure: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ origin: Schema.String })),
+      output: Schema.toStandardSchemaV1(Status),
+    },
+    discover: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(Status),
+    },
+    login: {
+      input: Schema.toStandardSchemaV1(
+        Schema.Struct({ account: Schema.String, password: Schema.String, expectedOrigin: optional(Schema.String) }),
+      ),
+      output: Schema.toStandardSchemaV1(Status),
+    },
+    logout: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(Status),
+    },
+    models: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memory: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ scope: Scope, query: optional(Schema.String) })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memoryNote: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ scope: Scope, text: Schema.String })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memoryStatus: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memoryRecall: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ payload: JsonObject })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memoryTurn: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ payload: JsonObject })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    memorySeal: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ payload: JsonObject })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    tasks: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ page: optional(Schema.Number) })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    task: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.Number })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    taskAction: {
+      input: Schema.toStandardSchemaV1(
+        Schema.Struct({ id: Schema.Number, action: Schema.String, fields: Fields }),
+      ),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    taskNative: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ id: optional(Schema.Number) })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    taskBinding: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    taskBind: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ account: Schema.String, password: Schema.String })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    notices: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    noticeAck: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.Number })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    shareConfig: {
+      input: Schema.toStandardSchemaV1(Empty),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+    usage: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ range: optional(Schema.Literals(["7d", "30d", "all"])) })),
+      output: Schema.toStandardSchemaV1(GatewayResult),
+    },
+  },
+  events: {
+    changed: { schema: Schema.toStandardSchemaV1(Status) },
+    notices: {
+      schema: Schema.toStandardSchemaV1(Schema.Struct({ items: Schema.Array(Notice) })),
+    },
+  },
+})

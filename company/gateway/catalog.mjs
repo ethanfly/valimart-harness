@@ -1,0 +1,397 @@
+import { readFile } from "node:fs/promises";
+import { endpointRoot, MODEL_PROTOCOL_BY_PATH, MODEL_PROTOCOLS } from "./models.mjs";
+
+const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+const TTL_MS = 10_000;
+const RETRY_AFTER_MS = 1_000;
+const CHAT_PROTOCOLS = ["chat-completions", "responses", "messages"];
+const optionalPositiveInt = (value) =>
+  Number.isSafeInteger(value) && value > 0 ? value : undefined;
+
+function validId(id) {
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    id.length <= 512 &&
+    id === id.trim() &&
+    !/[\p{ASCII}&&\p{Cc}]/v.test(id)
+  );
+}
+
+async function readCatalog(response, field, maxBytes = MAX_CATALOG_BYTES) {
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new Error("Endpoint catalog unavailable");
+  }
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) throw new Error("Invalid endpoint catalog size");
+    chunks.push(chunk);
+  }
+  const entries = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"))?.[field];
+  if (!Array.isArray(entries) || entries.length > 4096) throw new Error("Invalid endpoint catalog");
+  return entries;
+}
+
+function directoryCache(load, clock, ttl) {
+  let cached, inflight;
+  return {
+    async get() {
+      while (!cached || cached.expires <= clock()) {
+        if (!inflight) {
+          const controller = new AbortController();
+          const task = load(controller.signal)
+            .then((directory) => {
+              // 端点停用时撤销旧探测，晚到的目录不能恢复旧的可用模型。
+              if (!controller.signal.aborted)
+                cached = {
+                  ...directory,
+                  expires: clock() + (directory.unavailable ? RETRY_AFTER_MS : ttl),
+                };
+            })
+            .finally(() => {
+              if (inflight?.controller === controller) inflight = undefined;
+            });
+          inflight = { controller, task };
+        }
+        await inflight.task;
+      }
+      return cached;
+    },
+    invalidate() {
+      cached = undefined;
+      inflight?.controller.abort();
+      inflight = undefined;
+    },
+  };
+}
+
+export function modelRegistryCatalog({
+  registry,
+  defaultModelStore,
+  keyFiles = new Map(),
+  cpaOrigin,
+  cpaKeyFile,
+  ttl = TTL_MS,
+  clock = Date.now,
+}) {
+  if (Boolean(cpaOrigin) !== Boolean(cpaKeyFile))
+    throw new Error("Both CPA origin and key file are required");
+  const cpaEndpoint = cpaOrigin && endpointRoot(cpaOrigin);
+
+  function enabled(endpoint, protocol) {
+    const entry = registry.getEndpoint(endpoint);
+    return entry?.enabled && (!protocol || entry.protocols.includes(protocol));
+  }
+
+  function permittedCpaEndpoint(protocol) {
+    const entry = cpaEndpoint && registry.getEndpoint(cpaEndpoint);
+    if (!entry?.enabled) return undefined;
+    // 注册表没有单列的视频、Gemini 等协议，只在完整 CPA 配置下开放。
+    const permitted = protocol
+      ? entry.protocols.includes(protocol)
+      : [...MODEL_PROTOCOLS].every((p) => entry.protocols.includes(p));
+    return permitted ? cpaEndpoint : undefined;
+  }
+
+  async function credential(file, signal) {
+    const key = (await readFile(file, { encoding: "utf8", signal })).trim();
+    if (!key) throw new Error("Missing model service key");
+    return key;
+  }
+
+  async function request(
+    endpoint,
+    path,
+    init,
+    { protocol, messages, probe, authorization, native, authorize, urlRoot = endpoint } = {},
+  ) {
+    const headers = new Headers(init.headers);
+    for (const name of ["authorization", "cookie", "x-api-key"]) headers.delete(name);
+    // 端点内嵌 key（ZCode 原版式接入，specs/huilima/model-endpoints.md）：
+    // 部署 env keyFiles 显式映射优先；否则用端点入库的 apiKey。注入该端点自定义请求头。
+    const entryConfig = endpoint === cpaEndpoint ? null : registry.getEndpoint(endpoint);
+    for (const [name, value] of Object.entries(entryConfig?.headers ?? {}))
+      headers.set(name, value);
+    const file = endpoint === cpaEndpoint ? cpaKeyFile : keyFiles.get(endpoint);
+    if (authorization) headers.set("authorization", authorization);
+    else {
+      const embeddedKey = endpoint === cpaEndpoint ? "" : (entryConfig?.apiKey ?? "");
+      if (file) {
+        const key = await credential(file, init.signal);
+        headers.set("authorization", `Bearer ${key}`);
+        if (messages) headers.set("x-api-key", key);
+      } else if (embeddedKey) {
+        headers.set("authorization", `Bearer ${embeddedKey}`);
+        if (messages) headers.set("x-api-key", embeddedKey);
+      }
+    }
+    // CPA 用 Anthropic-Version 选择 Claude 专属目录，注册表探测需要全量目录。
+    if (messages && !(probe && endpoint === cpaEndpoint))
+      headers.set("anthropic-version", "2023-06-01");
+    if (native ? !permittedCpaEndpoint(protocol) : !enabled(endpoint, protocol))
+      throw new Error("Model endpoint is disabled");
+    authorize?.();
+    return fetch(`${urlRoot}${path}`, { ...init, headers, redirect: "error" });
+  }
+
+  async function probe(entry, signal) {
+    try {
+      const response = await request(
+        entry.endpoint,
+        "/v1/models",
+        {
+          headers: { accept: "application/json" },
+          signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+        },
+        { messages: entry.protocols.includes("messages"), probe: true },
+      );
+      return (await readCatalog(response, "data")).map((item) => {
+        const id = item?.id;
+        if (!validId(id)) throw new Error("Invalid upstream model identifier");
+        return {
+          rawId: id,
+          name:
+            typeof item.display_name === "string" && item.display_name.trim()
+              ? item.display_name.trim().slice(0, 120)
+              : id,
+          contextWindow: optionalPositiveInt(item.context_window),
+          maxOutputTokens: optionalPositiveInt(item.max_output_tokens),
+        };
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  const full = directoryCache(
+    async (signal) => {
+      const endpoints = registry.listEndpoints().filter((entry) => entry.enabled);
+      const results = await Promise.all(endpoints.map((entry) => probe(entry, signal)));
+      const models = new Map();
+      const capacityDefaults = defaultModelStore.getLimits?.() ?? {};
+      let unavailable = 0;
+      if (!signal.aborted) {
+        for (const [i, entry] of endpoints.entries()) {
+          const upstream = results[i];
+          const explicitImages = entry.protocols.length === 1 && entry.protocols[0] === "images" && entry.models?.length;
+          if (!upstream && !explicitImages) {
+            unavailable++;
+            continue;
+          }
+          const offersImages = entry.protocols.includes("images");
+          const chatProtocols = entry.protocols.filter((p) => p !== "images");
+          // 混合端点的模型目录可能没有用途字段。显式标记后，各模型只进入相应的目录。
+          const splitImages = chatProtocols.length > 0 &&
+            Object.values(entry.modelOptions ?? {}).some((options) => options.imageOnly);
+          // 纯生图服务可能只提供生成接口，管理员手填的模型可直接路由。
+          const byId = new Map((upstream ?? []).map((model) => [model.rawId, model]));
+          // 显式列表之前丢失 /models 中的窗口元数据；按原始 ID 合并而非重新生成空条目。
+          const discovered = Array.isArray(entry.models)
+            ? entry.models.filter(validId).map((rawId) => byId.get(rawId) ?? { rawId, name: rawId })
+            : upstream;
+          for (const model of discovered) {
+            const { imageOnly, ...options } = Object.hasOwn(entry.modelOptions ?? {}, model.rawId)
+              ? entry.modelOptions[model.rawId]
+              : {};
+            if (imageOnly && !offersImages) continue;
+            const protocols = imageOnly ? ["images"] : splitImages ? chatProtocols : entry.protocols;
+            const protocol = CHAT_PROTOCOLS.find((p) => protocols.includes(p)) ?? "images";
+            const id = registry.modelId(entry.endpoint, model.rawId);
+            const effective = {
+              ...model,
+              ...capacityDefaults,
+              ...options,
+            };
+            if (effective.contextWindow !== undefined && effective.maxOutputTokens !== undefined)
+              effective.maxOutputTokens = Math.min(
+                effective.contextWindow,
+                effective.maxOutputTokens,
+              );
+            models.set(id, {
+              id,
+              ...effective,
+              protocol,
+              protocols,
+              endpoint: entry.endpoint,
+            });
+          }
+        }
+      }
+      return { models, unavailable, endpointCount: endpoints.length };
+    },
+    clock,
+    ttl,
+  );
+
+  const chat = directoryCache(
+    async (signal) => {
+      const directory = await full.get();
+      let unavailable = directory.unavailable;
+      const candidates = [...directory.models.values()].filter((m) => m.protocol !== "images");
+      let visible;
+      if (candidates.some((m) => m.endpoint === cpaEndpoint)) {
+        visible = new Set();
+        try {
+          const response = await request(cpaEndpoint, "/v1/models?client_version=0.133.0", {
+            headers: { accept: "application/json" },
+            signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+          });
+          for (const item of await readCatalog(response, "models", 4 * MAX_CATALOG_BYTES)) {
+            if (!validId(item?.slug) || typeof item.visibility !== "string")
+              throw new Error("Invalid chat model");
+            if (item.visibility !== "hide") visible.add(item.slug);
+          }
+        } catch {
+          visible.clear();
+          unavailable++;
+        }
+      }
+      const models = new Map(
+        candidates
+          .filter((m) => m.endpoint !== cpaEndpoint || visible.has(m.rawId))
+          .map((m) => [m.id, m]),
+      );
+      return { models, unavailable };
+    },
+    clock,
+    ttl,
+  );
+
+  async function resolveRoute(model, protocol) {
+    const { models } = await full.get();
+    const route = models.get(model);
+    return route?.protocols.includes(protocol) ? route : null;
+  }
+
+  function forward(route, path, init = {}, authorize) {
+    const protocol = MODEL_PROTOCOL_BY_PATH.get(path);
+    if (!protocol || !route.protocols.includes(protocol)) throw new Error("Invalid model protocol");
+    return request(route.endpoint, path, init, {
+      protocol,
+      messages: protocol === "messages",
+      authorize,
+    });
+  }
+
+  return {
+    async entries(view) {
+      const { models, unavailable } = await (view === "chat" ? chat : full).get();
+      const current = defaultModelStore.get();
+      return {
+        models: [...models.values()]
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map(
+            ({
+              id,
+              name,
+              protocol,
+              protocols,
+              supportsImage,
+              contextWindow,
+              maxOutputTokens,
+              reasoningLevels,
+              defaultReasoningLevel,
+              endpoint,
+              rawId,
+            }) => ({
+              id,
+              name,
+              protocol,
+              protocols,
+              // 识图需要管理员逐模型声明，旧配置按未开启处理。
+              ...(protocol === "images" ? {} : { supportsImage: supportsImage === true }),
+              contextWindow,
+              maxOutputTokens,
+              ...(reasoningLevels === undefined ? {} : { reasoningLevels }),
+              ...(defaultReasoningLevel === undefined ? {} : { defaultReasoningLevel }),
+              // 原始服务地址/ID 仅供管理员定向编辑，员工目录绝不增加路由信息。
+              ...(view === "admin" ? { endpoint, rawId } : {}),
+            }),
+          ),
+        default:
+          current && models.has(current) && models.get(current).protocol !== "images"
+            ? current
+            : null,
+        unavailable,
+      };
+    },
+    async ready() {
+      const { endpointCount, unavailable } = await full.get();
+      return endpointCount ? unavailable === 0 : undefined;
+    },
+    /** 一键拉取：对指定端点用其 key/headers 探测 /v1/models，返回模型 ID 清单。
+     * 失败返回 { error } 的固定原因（不含 key 或上游正文）。specs/huilima/model-endpoints.md */
+    async fetchModels(endpoint, signal) {
+      const root = endpointRoot(endpoint);
+      const entry = registry.getEndpoint(root);
+      if (!entry) return { error: "端点未登记" };
+      try {
+        const discovered = await probe(
+          { endpoint: root, protocols: entry.protocols },
+          AbortSignal.any([signal, AbortSignal.timeout(5000)].filter(Boolean)),
+        );
+        if (!discovered) return { error: "连接或鉴权失败" };
+        if (!discovered.length) return { error: "端点未返回模型" };
+        return { models: discovered.map((m) => m.rawId) };
+      } catch {
+        return { error: "连接或鉴权失败" };
+      }
+    },
+    resolveRoute,
+    forward,
+    permittedCpaEndpoint,
+    forwardCpa(path, init, protocol, authorization, authorize) {
+      if (!permittedCpaEndpoint(protocol)) throw new Error("CPA endpoint unavailable");
+      return request(cpaEndpoint, path, init, {
+        native: true,
+        protocol,
+        authorization,
+        authorize,
+        messages: path === "/v1/messages/count_tokens",
+      });
+    },
+    async modelSocketConfig(route, signal) {
+      if (!permittedCpaEndpoint("responses")) throw new Error("CPA endpoint unavailable");
+      const authorization = `Bearer ${await credential(cpaKeyFile, signal)}`;
+      if (!permittedCpaEndpoint("responses")) throw new Error("CPA endpoint unavailable");
+      const url = new URL(
+        cpaEndpoint +
+          (route.path ?? (route.kind === "realtime" ? "/v1/realtime" : "/v1/responses")),
+      );
+      if (route.model) url.searchParams.set("model", route.model);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      return { url, authorization };
+    },
+    async forwardImage(path, init, modelId) {
+      const route = await resolveRoute(modelId, "images");
+      if (!route) throw new Error("Image model is unavailable");
+      const payload = JSON.parse(init.body);
+      const endpoint = new URL(route.endpoint);
+      // 百炼公共域名的兼容 Images 路径返回 404。Qwen Image 3.0 原生同步接口直接返回 PNG。
+      if (endpoint.protocol === "https:" && !endpoint.port &&
+          ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(endpoint.hostname) &&
+          ["/", "/compatible-mode"].includes(endpoint.pathname) &&
+          /^qwen-image-3\.0(?:-pro)?$/.test(route.rawId)) {
+        return request(route.endpoint, "/api/v1/services/aigc/multimodal-generation/generation", {
+          ...init,
+          body: JSON.stringify({
+            model: route.rawId,
+            input: { messages: [{ role: "user", content: [{ text: payload.prompt }] }] },
+            parameters: { n: 1, size: "1024*1024", response_format: "b64_json", prompt_extend: false, enable_thinking: false },
+          }),
+        }, { protocol: "images", urlRoot: endpoint.origin });
+      }
+      return forward(route, path, {
+        ...init,
+        body: JSON.stringify({ ...payload, model: route.rawId }),
+      });
+    },
+    invalidate() {
+      full.invalidate();
+      chat.invalidate();
+    },
+  };
+}
