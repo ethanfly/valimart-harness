@@ -1,0 +1,43 @@
+name: Valimart Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/intro/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: valimart-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.repository == 'ethanfly/valimart-harness' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and stage the public site
+        run: |
+          node --check docs/intro/site.js
+          mkdir _site
+          cp docs/intro/{index.html,mark.svg,flower.svg,style.css,site.js} _site/
+          for file in _site/*; do test -s "$file"; done
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publish introduction
+        id: deploy
+        uses: actions/deploy-pages@v4
