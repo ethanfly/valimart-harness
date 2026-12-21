@@ -21,10 +21,21 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 | `Valimart-Harness-<版本>-macos-arm64.zip` | macOS Apple Silicon 原生桌面客户端 |
 | `Valimart-Gateway-<版本>-win-x64.zip` | Windows 网关，含嵌入式 Python 和 KRouter，需要 Node.js 24 |
 | `Valimart-Gateway-<版本>-linux-x64.tar.gz` | Linux x64 网关，使用系统 Python 3.9+ 和 KRouter，需要 Node.js 24 |
-| `Valimart-TUI-<版本>-<平台>` | 对应平台的 CLI/TUI，版本与桌面端和网关一致 |
+| `Valimart-TUI-<版本>-win-x64.zip` | Windows x64 终端客户端，内含 `valimart.exe` |
+| `Valimart-TUI-<版本>-linux-x64.tar.gz` / `Valimart-TUI-<版本>-macos-arm64.tar.gz` | Linux x64 或 macOS Apple Silicon 终端客户端，内含 `valimart` |
 | `SHA256SUMS.txt` | 同一版本所有发行包的 SHA-256 校验值 |
 
-安装程序尚未签名。下载后用 PowerShell 的 `Get-FileHash -Algorithm SHA256 -LiteralPath <文件路径>` 与发行页校验清单核对。
+桌面和终端客户端自带运行时。Windows 安装程序未签名，macOS 使用本地签名，未经 Apple 公证。安装前请核对同一版本的 `SHA256SUMS.txt`。Windows 用 `Get-FileHash -Algorithm SHA256 -LiteralPath <文件路径>`，Linux 用 `sha256sum <文件路径>`，macOS 用 `shasum -a 256 <文件路径>`。
+
+- Linux 桌面端可给 AppImage 添加执行权限（`chmod +x <文件名>.AppImage`）后直接启动。使用 tar.zst 包时，解压到独立目录，保留 `bin` 和 `share` 的相对位置，运行 `./bin/valimart-harness`。
+- macOS 13 或更新版本的 Apple Silicon 设备解压后将 `Valimart Harness.app` 放入“应用程序”。请遵守设备的应用签名策略。
+
+### 在终端使用 valimart
+
+1. 下载对应平台的 TUI 压缩包。Windows 解压后将 `valimart.exe` 所在目录加入用户 `PATH`。Linux 和 macOS 解压后可用 `mkdir -p ~/.local/bin` 和 `install -m 755 ./valimart ~/.local/bin/valimart` 安装，确保 `~/.local/bin` 已在 `PATH` 中。
+2. 重新打开终端，运行 `valimart --version` 检查版本。在项目目录执行 `valimart` 即可启动。也可以执行 `valimart <项目路径>`。
+3. 输入 `/valimart` 打开公司工作台。在概览按 `g` 配置网关地址，按 `l` 登录，按 `r` 刷新。可以查看公司模型、记忆、任务、通知、共享内容与用量。Windows 原生电脑操作需要桌面客户端。
+4. 更新时下载新版本对应平台的 TUI 包，核对校验值并退出程序后替换原文件。便携版不会更新或卸载其他同类工具。
 
 ### 员工首次使用
 
@@ -35,6 +46,10 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 
 [电脑操作](specs/valimart-harness/25-computer-use.md) 支持列窗、选窗、客户区截图、点击、受限双击、双向滚动、标准编辑框输入和导航键。仅限当前正在运行的本地 Windows 会话，远端无法调用。切换会话或停止会撤销旧窗口绑定。操作失败时应重新观察窗口，避免重复点击。
 
+### 验证记忆写入
+
+在同一员工账号、同一范围写入便笺并保留返回的 `run` 编号。内嵌记忆服务把最近 8 条有效便笺列在主题索引下方，可按中文关键词或完整编号查询。`topics: 0` 仅表示还没有主题。旧版网关需要先升级，更新客户端不会替换服务端。检索超时请稍后重试查询，避免重复写入。
+
 ### 管理员部署网关
 
 1. 安装 Node.js 24。Windows 解压网关 ZIP，Linux 解压 tar.gz 并确认 `python3 --version` 不低于 3.9。先在可信主机运行 `start-local.cmd` 或 `./start-local.sh`，访问 [本机管理台](http://127.0.0.1:8790/admin/) 完成首次建号。空数据目录中第一个完成设置的人将成为管理员。
@@ -43,7 +58,7 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 
 ## 从源码开发
 
-仓库使用 Bun 1.4.4、Node.js 24 和 Rust 1.99.1。Windows 构建需要 MSVC C++ 工具和 Windows SDK，Linux 需要 GTK/WebKit 相关系统库，macOS 需要 Xcode Command Line Tools。以下命令从仓库根目录开始，网关与客户端在不同终端运行。
+仓库使用 Bun 1.4.4、Node.js 24 和 Rust 1.99.1。Windows 构建需要 MSVC C++ 工具和 Windows SDK，Linux 需要 Clang、CMake、Fontconfig、Wayland、X11 和 D-Bus 等开发库，macOS 需要 Xcode Command Line Tools。以下命令从仓库根目录开始，网关与客户端在不同终端运行。
 
 ~~~sh
 bun install --frozen-lockfile
@@ -53,6 +68,8 @@ node company/gateway/server.mjs local
 ~~~sh
 bun run dev:desktop
 ~~~
+
+源码启动终端客户端用 `bun run dev`。单独查看命令或版本用 `bun run dev --help` 和 `bun run dev --version`。
 
 | 入口 | 说明 |
 | --- | --- |

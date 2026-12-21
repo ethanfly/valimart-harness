@@ -19,13 +19,6 @@
       <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></symbol>
       <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></symbol>
       <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></symbol>
-      <symbol id="windows" viewBox="0 0 24 24">
-        <path
-          stroke="none"
-          fill="currentColor"
-          d="M2 4 11 2.8V11H2zm10.5-1.4L22 1.3V11h-9.5zM2 12.5h9v8.2L2 19.5zm10.5 0H22v9.7l-9.5-1.3z"
-        />
-      </symbol>
     </svg>
     <header class="wrap">
       <a class="brand" href="#home"
@@ -48,16 +41,16 @@
           <h1 id="title">从任务到交付<span>让 AI 一起做。</span></h1>
           <p>
             给团队的原生 AI
-            开发工作台。把禅道任务带进项目会话，调用公司模型编写代码，再用浏览器和电脑操作验证结果。
+            开发工作台。把禅道任务带进项目会话，调用公司模型编写代码，再用浏览器或 Windows 电脑操作验证结果。
           </p>
           <div class="actions">
             <a href="#start" class="primary"
-              ><svg><use href="#windows" /></svg>下载客户端</a
+              ><svg><use href="#download-icon" /></svg>下载客户端</a
             ><a class="secondary" href="#work"
               >查看工作流 <svg><use href="#arrow" /></svg
             ></a>
           </div>
-          <div class="platform">Windows x64 <b>·</b> Rust / Rune <b>·</b> 企业网关自部署</div>
+          <div class="platform">Windows <b>·</b> macOS <b>·</b> Linux</div>
         </div>
         <div class="art" aria-hidden="true">
           <div class="grid"></div>
@@ -132,56 +125,69 @@
         <h2 id="get-title">选择你的使用方式</h2>
         <div class="downloads">
           <article>
-            <div class="num">
-              <svg><use href="#windows" /></svg> WINDOWS · LINUX · MACOS
-            </div>
+            <div class="num"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></svg>DESKTOP</div>
             <h3>桌面客户端</h3>
-            <p>Windows、Linux 和 macOS 使用同一套 Rust / Rune 界面。安装后用员工账号登录，若未发现网关可填写管理员地址。</p>
-            <a
-              class="primary"
-              data-download="client-win"
-              href="https://github.com/ethanfly/valimart-harness/releases"
-              ><svg><use href="#download-icon" /></svg>Windows 客户端</a
-            ><a class="guide" data-download="client-linux" href="https://github.com/ethanfly/valimart-harness/releases"
-              >Linux x64 <svg><use href="#download-icon" /></svg
-            ></a
-            ><a class="guide" data-download="client-macos" href="https://github.com/ethanfly/valimart-harness/releases"
-              >macOS arm64 <svg><use href="#download-icon" /></svg
-            ></a
-            ><a class="guide" data-download="tui-linux" href="https://github.com/ethanfly/valimart-harness/releases"
-              >CLI / TUI <svg><use href="#download-icon" /></svg
-            ></a
+            <p>在项目会话里处理任务、审阅代码、验证页面。登录公司网关即可使用团队模型。</p>
+            <div class="packages">
+              <div class="distribution">
+                <span>Windows x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="client-win" aria-label="桌面客户端 Windows x64 EXE">EXE<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="client-zip" aria-label="桌面客户端 Windows x64 ZIP">ZIP<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>macOS arm64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="client-macos" aria-label="桌面客户端 macOS arm64 ZIP">ZIP<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>Linux x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="appimage" aria-label="桌面客户端 Linux x64 AppImage">AppImage<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="client-linux" aria-label="桌面客户端 Linux x64 ZST">ZST<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+            </div>
           </article>
           <article>
-            <div class="num">
-              <svg viewBox="0 0 24 24">
-                <rect x="3" y="3" width="18" height="7" rx="2" />
-                <rect x="3" y="14" width="18" height="7" rx="2" />
-                <path d="M7 6h1M7 17h1" />
-              </svg>
-              NODE.JS 24 · WINDOWS / LINUX
+            <div class="num"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m6 9 3 3-3 3m6 0h5" /></svg>TERMINAL</div>
+            <h3>终端客户端</h3>
+            <p>解压后运行 <code>valimart</code>，输入 <code>/valimart</code> 打开公司工作台，查看任务、记忆和用量。</p>
+            <div class="packages">
+              <div class="distribution">
+                <span>Windows x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="tui-win" aria-label="终端客户端 Windows x64 ZIP">ZIP<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>macOS arm64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="tui-macos" aria-label="终端客户端 macOS arm64 TAR.GZ">TAR.GZ<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>Linux x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="tui-linux" aria-label="终端客户端 Linux x64 TAR.GZ">TAR.GZ<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
             </div>
+          </article>
+          <article>
+            <div class="num"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2" /><rect x="3" y="14" width="18" height="7" rx="2" /><path d="M7 6h1M7 17h1" /></svg>GATEWAY</div>
             <h3>企业网关</h3>
-            <p>
-              由管理员部署，统一配置模型、员工权限和共享技能，查看团队用量。Windows 网关内含 Python，Linux 网关使用 Python 3.9+，两者都包含 KRouter。
-            </p>
-            <a
-              class="primary"
-              data-download="gateway"
-              href="https://github.com/ethanfly/valimart-harness/releases"
-              ><svg><use href="#download-icon" /></svg>获取网关</a
-            ><a class="guide" data-download="gateway-linux" href="https://github.com/ethanfly/valimart-harness/releases"
-              >Linux 网关（Python 3.9+） <svg><use href="#download-icon" /></svg
-            ></a
-            ><a class="guide" href="https://github.com/ethanfly/valimart-harness/tree/main/company/gateway"
-              >部署指南 <svg><use href="#out" /></svg
-            ></a>
+            <p>管理员用 Node.js 24 部署，统一管理模型和权限。Windows 已内置 Python，Linux 需 Python 3.9+。</p>
+            <div class="packages">
+              <div class="distribution">
+                <span>Windows x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="gateway" aria-label="企业网关 Windows x64 ZIP">ZIP<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>Linux x64</span>
+                <a href="https://github.com/ethanfly/valimart-harness/releases" data-download="gateway-linux" aria-label="企业网关 Linux x64 TAR.GZ">TAR.GZ<svg aria-hidden="true"><use href="#download-icon" /></svg></a>
+              </div>
+              <div class="distribution">
+                <span>首次配置</span>
+                <a href="https://github.com/ethanfly/valimart-harness/tree/main/company/gateway">部署指南<svg aria-hidden="true"><use href="#out" /></svg></a>
+              </div>
+            </div>
           </article>
         </div>
         <p class="notice">
           <a id="release" href="https://github.com/ethanfly/valimart-harness/releases"
             >查看发行记录与校验文件 <svg><use href="#out" /></svg></a
-          >安装程序未签名，下载后请核对 SHA-256。仅在可信会话中开启电脑操作，截图和输入可能发送给模型。
+          >Windows 安装程序未签名，macOS 使用本地签名，未经 Apple 公证。安装前请核对 SHA-256。
         </p>
       </section>
     </main>
