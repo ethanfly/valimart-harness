@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { employeeDirectory } from "../employees.mjs";
+import { bankFor } from "../memory/memory.mjs";
 import { startGateway } from "../server.mjs";
 import { startZenTaoFixture } from "./zentao-fixture.mjs";
 
@@ -26,12 +27,12 @@ test(
     t.after(async () => {
       await gateway?.close();
       await zt?.close();
+      directory.close();
       await rm(home, { recursive: true, force: true, maxRetries: 3 });
     });
     const directory = employeeDirectory(join(home, "employees.sqlite"), tenantId);
     await directory.provision(staff);
     directory.setTaskChannel("zentao");
-    directory.close();
     zt = await startZenTaoFixture(home, staff);
     gateway = await startGateway({
       home,
@@ -136,14 +137,33 @@ test(
     assert.equal(assigned.status, 200);
     assert.deepEqual(await assigned.json(), { kind: "saved" });
 
-    const finished = await request("/desk/tasks/72/finish", {
+    const fields = {
       realStarted: "2026-11-30T09:00",
       finishedDate: "2026-11-30T11:00",
       currentConsumed: 2,
       comment: "JSON API 完成",
-    });
+    };
+    const finish = (extra) => request("/desk/tasks/72/finish", { ...fields, ...extra });
+    assert.equal((await finish()).status, 409);
+    for (const [employeeId, roleId, account] of [
+      ["review", "测试", "review.qa"],
+      ["other", "开发", "blocked.qa"],
+      ["external", "测试", "outside"],
+    ]) {
+      const person = { ...staff, employeeId, roleId, displayName: employeeId };
+      await directory.provision(person);
+      await writeFile(join(home, "zentao", bankFor(person, "personal") + ".json"),
+        JSON.stringify({ account, endpoint: zt.base, token: "fixture-only" }));
+    }
+    const detail = await (await request("/desk/tasks/72")).json();
+    const selector = detail.forms.find((form) => form.id === "finish").fields.find((field) => field.name === "assignedTo");
+    assert.deepEqual(selector.options.map((entry) => entry.value), ["review.qa"]);
+    assert.equal(selector.value, "review.qa");
+    assert.equal((await finish({ assignedTo: "blocked.qa" })).status, 409);
+    const finished = await finish();
     assert.equal(finished.status, 200);
-    assert.deepEqual(await finished.json(), { kind: "saved" });
+    assert.deepEqual(await finished.json(), { kind: "saved", status: "done", assignedTo: "review.qa" });
+    assert.equal((await finish()).status, 403);
     const afterFinish = await request("/desk/tasks/72");
     assert.equal(afterFinish.status, 200);
     assert.equal(

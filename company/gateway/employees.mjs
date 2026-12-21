@@ -65,6 +65,9 @@ export function employeeDirectory(path, tenantId, clock = Date.now) {
   const memoryRevision = db.prepare(
     "SELECT total_changes() AS local, data_version AS external FROM pragma_data_version",
   );
+  const testers = db.prepare(
+    "SELECT tenant AS tenantId, employee AS employeeId, name AS displayName FROM employees WHERE tenant=? AND role='测试' ORDER BY employee",
+  );
   const memoryMembers = db.prepare(
     "SELECT tenant AS tenantId, employee AS employeeId, role AS roleId FROM employees WHERE tenant=? ORDER BY employee",
   );
@@ -178,6 +181,9 @@ export function employeeDirectory(path, tenantId, clock = Date.now) {
     },
     listEmployees(after = "") {
       return listEmployees.all(tenantId, after);
+    },
+    testers() {
+      return testers.all(tenantId);
     },
     memoryMembersSince(previous) {
       // data_version 只随其他连接（如 CLI）提交变化，必须同时观察当前连接的管理台写入。

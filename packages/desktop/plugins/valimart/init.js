@@ -743,9 +743,11 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             Dialog.Close()
             clearTaskDialog()
-            toastSuccess("toast.taskSaved")
+            const handedOff = current.form.id === "finish" && data.status === "done" && typeof data.assignedTo === "string"
+            if (handedOff && state.selectedTaskId === current.taskId) actions.closeTask()
+            toastSuccess("toast.taskSaved", handedOff ? I18n.T("toast.taskAssigned", { account: data.assignedTo }) : undefined)
             await actions.loadTasks(state.taskPage)
-            await actions.loadTask(current.taskId)
+            if (!handedOff && state.selectedTaskId === current.taskId) await actions.loadTask(current.taskId)
         } catch (error) {
             if (state.taskAction) {
                 state.taskAction = {

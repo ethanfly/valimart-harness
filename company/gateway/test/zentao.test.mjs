@@ -33,12 +33,14 @@ test(
     const directory = employeeDirectory(join(home, "employees.sqlite"), tenantId);
     for (const who of [employeeId, "li"])
       await directory.provision({ employeeId: who, roleId: "ops", displayName: who, password });
+    await directory.provision({ employeeId: "qa", roleId: "测试", displayName: "复核", password });
     directory.close();
     await mkdir(join(home, "zentao"));
     const binding = join(home, "zentao", `${bankFor({ tenantId, employeeId }, "personal")}.json`);
     await writeFile(binding, JSON.stringify({ account: "mei.zt", token }));
     const task = {
       id: 8,
+      execution: 31,
       name: "<测试>",
       status: "wait",
       type: "devel",
@@ -129,6 +131,7 @@ test(
             },
           });
       }
+      if (path === "/executions/31") return send(200, { id: 31, members: { reviewer: "复核", li: "开发" } });
       if (path === "/tasks/12") return send(403, { error: "hidden private title" });
       if (path === "/tasks/8" && req.method === "GET") return send(200, task);
       if (rejectAction) return send(403, { error: "hidden internal detail" });
@@ -162,7 +165,7 @@ test(
           });
       } else if (path === "/tasks/8/pause" && req.method === "POST") task.status = "pause";
       else if (path === "/tasks/8/finish" && req.method === "POST") {
-        if (!task.mode) task.status = "done";
+        if (!task.mode) Object.assign(task, { status: "done", assignedTo: data.assignedTo, finishedBy: identity });
         else if (!staleReply) {
           const member = task.team.find((row) => row.account === identity);
           member.status = "done";
@@ -171,7 +174,7 @@ test(
           if (task.team.every((row) => row.status === "done")) {
             task.status = "done";
             task.finishedBy = identity;
-            task.assignedTo = task.openedBy;
+            task.assignedTo = data.assignedTo;
           } else if (data.assignedTo) task.assignedTo = data.assignedTo;
         }
       } else if (path === "/tasks/8/close" && req.method === "POST") {
@@ -190,6 +193,8 @@ test(
       settingsAdmin: employeeId,
       zentaoBase: `http://127.0.0.1:${zt.address().port}/zentao/api.php/v1`,
     };
+    await writeFile(join(home, "zentao", bankFor({ tenantId, employeeId: "qa" }, "personal") + ".json"),
+      JSON.stringify({ account: "reviewer", token: "fixture-only", endpoint: options.zentaoBase }));
     gateway = await startGateway(options);
     let cookie = "";
     const req = (p, data, extra = {}) =>
@@ -438,6 +443,7 @@ test(
       if (action === "finish") {
         assert.equal(last.data.realStarted, "2026-11-01 09:30");
         assert.equal(last.data.finishedDate, "2026-11-01 11:30");
+        assert.equal(last.data.assignedTo, "reviewer");
       }
     }
     const savedPage = await (await req("/desk/tasks/8")).text();
@@ -502,7 +508,7 @@ test(
       assert.equal((await req("/desk/tasks/8/finish", finish)).status, 502);
       staleReply = false;
       assert.equal((await req("/desk/tasks/8/finish", finish)).status, 303);
-      assert.equal(writes().at(-1).data.assignedTo, mode === "linear" ? "li" : undefined);
+      assert.equal(writes().at(-1).data.assignedTo, mode === "linear" ? "li" : "reviewer");
       assert.equal(task.status, mode === "linear" ? "doing" : "done");
     }
     task.mode = "";

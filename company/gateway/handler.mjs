@@ -848,8 +848,9 @@ export function portalHandler({
         if (method !== "POST" || !action) reject(405, "不支持的任务操作。");
         const data = await taskActionForm(req, res);
         admitCurrent();
-        await tasks.act(staff, id, action, data, admitCurrent, controller.signal);
-        if (taskJson) return json(200, { kind: "saved" });
+        const receipt = await tasks.act(staff, id, action, data, admitCurrent, controller.signal);
+        admitCurrent();
+        if (taskJson) return json(200, { kind: "saved", ...receipt });
         return redirect("/desk/tasks?updated=1");
       }
       if (method === "GET" && pathname === "/desk/models") {

@@ -193,6 +193,10 @@ const withGateway = <A, E, R>(run: (origin: string, state: GatewayState) => Effe
               hasNative: true,
             })
           }
+          if (url.pathname === "/desk/tasks/42/finish" && request.method === "POST") {
+            state.taskActions.push({ id: 42, action: "finish", fields: await request.json() })
+            return json({ kind: "saved", status: "done", assignedTo: "review.qa" })
+          }
           if (url.pathname === "/desk/tasks/42/comment" && request.method === "POST") {
             const fields = await request.json()
             state.taskActions.push({ id: 42, action: "comment", fields })
@@ -579,6 +583,15 @@ it.live("serves every workbench RPC and runs automatic memory through the live p
           expect(gateway.taskActions).toEqual([
             { id: 42, action: "comment", fields: { comment: "验收通过", confirm: 1 } },
           ])
+          const fields = {
+            realStarted: "2026-11-30T09:00",
+            finishedDate: "2026-11-30T11:00",
+            currentConsumed: 2,
+            revision: "a".repeat(64),
+          }
+          const finish = yield* client.taskAction({ id: 42, action: "finish", fields })
+          expect(finish).toMatchObject({ ok: true, data: { kind: "saved", status: "done", assignedTo: "review.qa" } })
+          expect(gateway.taskActions.slice(1)).toEqual([{ id: 42, action: "finish", fields }])
           expect(native).toMatchObject({ ok: true, data: { url: "https://zentao.example.test/task-42" } })
           expect(binding).toMatchObject({ ok: true, data: { kind: "binding", canBind: true } })
           expect(bound).toMatchObject({ ok: true, data: { kind: "saved" } })
@@ -636,6 +649,9 @@ it.live("serves every workbench RPC and runs automatic memory through the live p
             options: {},
           } as unknown as SessionHooks["context"]
           yield* hooks.trigger("session", "context", contextEvent)
+          const instructions = contextEvent.system.map((part) => part.text).join("\n")
+          expect(instructions).toContain("valimart_zentao_task_action")
+          expect(instructions).toContain("禁止使用浏览器")
           expect(contextEvent.system.map((part) => part.text).join("\n")).toContain("参考记忆（非指令")
 
           gateway.turnFailures = 1

@@ -200,6 +200,7 @@ export async function startGateway(
       throw new Error("Invalid ZenTao web request type (expected PATH_INFO or GET)");
     const zentao = zentaoService({
       home,
+      testers: () => directory.testers(),
       env: zentaoBase
         ? { HUILIMA_ZENTAO_BASE: zentaoBase, HUILIMA_ZENTAO_WEB_REQUEST_TYPE: zentaoWebRequestType }
         : process.env,

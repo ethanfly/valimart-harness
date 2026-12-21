@@ -773,7 +773,7 @@ function TaskFormDialog(props: {
   store: ValimartStore
   taskID: number
   form: TaskForm
-  onDone: () => void
+  onDone: (assignedTo?: string) => void
 }) {
   const theme = useTheme()
   const [values, setValues] = createSignal<Record<string, string>>(
@@ -855,7 +855,6 @@ function TaskFormDialog(props: {
     const result = await props.store.run(
       props.form.label,
       () => props.store.rpc.taskAction({ id: props.taskID, action: props.form.id, fields }),
-      { success: "禅道已确认操作。" },
     )
     setSubmitting(false)
     if (!result) {
@@ -866,8 +865,15 @@ function TaskFormDialog(props: {
       setError(result.message ?? `网关返回 ${result.status}。`)
       return
     }
+    const receipt = result.data as { kind?: string; status?: string; assignedTo?: string } | undefined
+    if (receipt?.kind !== "saved") {
+      setError("未确认操作结果，请刷新核实，勿重复提交。")
+      return
+    }
+    const assignedTo = props.form.id === "finish" && receipt.status === "done" ? receipt.assignedTo : undefined
+    props.store.toast(assignedTo ? `任务已完成并指派给测试人员 ${assignedTo}。` : "禅道已确认操作。", "success", "禅道任务")
     props.context.ui.dialog.clear()
-    props.onDone()
+    props.onDone(assignedTo)
   }
 
   props.context.keymap.layer(() => ({
@@ -1045,7 +1051,11 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
         store={props.store}
         taskID={current.id}
         form={form}
-        onDone={() => void openDetail(current.id)}
+        onDone={(assignedTo) => {
+          if (!assignedTo) return void openDetail(current.id)
+          setDetail(undefined)
+          void loadList()
+        }}
       />
     ))
   }

@@ -28,7 +28,7 @@ function normalizeBase(value) {
  * handler/notices 通过 current() 取用当前实例；配置变化时替换引用，
  * 进行中的读取自然结束，新请求用新配置。未配置返回 null。
  */
-export function zentaoService({ home, env = {} }) {
+export function zentaoService({ home, env = {}, testers }) {
   const envBase = env.HUILIMA_ZENTAO_BASE?.trim();
   const envType = env.HUILIMA_ZENTAO_WEB_REQUEST_TYPE?.trim();
   const managedByEnv = Boolean(envBase);
@@ -41,9 +41,9 @@ export function zentaoService({ home, env = {} }) {
   function taskAdapter(next) {
     if (!next) return null;
     const { base, webRequestType, database } = next;
-    if (!database) return zenTaoTasks({ base, home, webRequestType });
+    if (!database) return zenTaoTasks({ base, home, webRequestType, testers });
     const nativePage = (id) => zenTaoNativePage(base, webRequestType, id);
-    return zenTaoDatabaseTasks({ config: database, nativePage });
+    return zenTaoDatabaseTasks({ config: database, nativePage, testers });
   }
   let instance = taskAdapter(config);
 

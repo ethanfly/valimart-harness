@@ -157,7 +157,7 @@ export async function startZenTaoFixture(
         },
       });
     }
-    const task = assigned.find(({ id }) =>
+    const task = tasks.find(({ id }) =>
       ["", "/assignto", "/finish"].some((suffix) => pathname === `${api}/tasks/${id}${suffix}`),
     );
     if (!task) return send(404);
@@ -196,7 +196,7 @@ export async function startZenTaoFixture(
       }
       if (finishing) {
         if (
-          task.status !== "doing" ||
+          task.status !== "doing" || data.assignedTo !== "review.qa" ||
           data.finishedDate !== "2026-11-30 11:00" ||
           data.currentConsumed !== 2 ||
           data.realStarted !== "2026-11-30 09:00"
@@ -204,6 +204,7 @@ export async function startZenTaoFixture(
           return send(400);
         Object.assign(task, {
           status: "done",
+          assignedTo: { account: data.assignedTo },
           left: 0,
           consumed: 2,
           finishedBy: account,

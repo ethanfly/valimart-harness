@@ -91,6 +91,7 @@ test("admin services have independent menus and scoped pages, not a monolithic f
       assert.equal(doc.querySelector('[name="dbMappings"]'), null);
       assert.equal(doc.querySelector('.task-advanced').open, false);
       assert.equal(doc.querySelector('[name="dbTls"]').checked, false);
+      assert.equal(doc.querySelector('[name="dbFinish"]').checked, false);
     }
     if (slug === "endpoints") assert.equal(doc.querySelector('[name="apiKey"]').type, "password");
   }

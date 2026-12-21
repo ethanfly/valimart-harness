@@ -206,7 +206,9 @@ machine.taskPrompt = (task, I18n) => {
         const value = machine.text(fact?.value).trim()
         if (label && value && value !== "—" && value !== "0000-00-00 00:00:00") facts.push(`- ${label} · ${value}`)
     }
-    return [`${id}  ${machine.text(task.title, I18n.T("tasks.untitled"))}`, machine.taskDescription(task), facts.join("\n")]
+    const handoff = machine.asArray(task.forms).some((form) => form.id === "finish")
+    return [`${id}  ${machine.text(task.title, I18n.T("tasks.untitled"))}`, machine.taskDescription(task), facts.join("\n"),
+        handoff ? I18n.T("tasks.finishInstruction", { id: String(task.id) }) : ""]
         .filter(Boolean).join("\n\n")
 }
 

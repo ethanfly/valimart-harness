@@ -37,7 +37,7 @@ const actions = {
   cancel: ["comment"],
   comment: ["comment"],
   restart: ["consumed", "left", "comment"],
-  finish: ["realStarted", "finishedDate", "currentConsumed", "comment"],
+  finish: ["realStarted", "finishedDate", "currentConsumed", "comment", "assignedTo"],
   close: ["comment"],
   activate: ["assignedTo", "left", "comment"],
   delete: ["confirm"],
@@ -45,7 +45,6 @@ const actions = {
 };
 const wantedStatus = {
   pause: "pause",
-  finish: "done",
   close: "closed",
   activate: "doing",
 };
@@ -227,7 +226,8 @@ function payload(action, form) {
       (k !== "comment" || ["pause", "close", "comment"].includes(action)) &&
       k !== "work" &&
       (action !== "edit" || k === "name") &&
-      !(action === "assignto" && k === "left"),
+      !(action === "assignto" && k === "left") &&
+      !(action === "finish" && k === "assignedTo"),
   );
   if (
     required.some((k) => !Object.hasOwn(out, k)) ||
@@ -238,6 +238,27 @@ function payload(action, form) {
     invalid();
   return out;
 }
+export function finishPayload(form) {
+  return payload("finish", form);
+}
+
+export function orderReviewers(candidates, task, actor) {
+  const eligible = candidates.filter((person) => person.account !== actor);
+  eligible.sort((first, second) => first.account < second.account ? -1 : first.account > second.account ? 1 : 0);
+  if (eligible.length < 2) return eligible;
+  const creator = eligible.findIndex((person) => person.account === account(task.openedBy));
+  const preferred = creator < 0 ? Number(task.id) % eligible.length : creator;
+  eligible.unshift(...eligible.splice(preferred, 1));
+  return eligible;
+}
+
+export function selectReviewer(choices, requested, testers) {
+  const selected = requested ? choices.find((person) => person.account === requested) : choices[0];
+  if (!selected || !testers().some((person) => person.employeeId === selected.employeeId))
+    fail(409, "没有匹配的项目测试人员，请刷新并核对网关测试岗位、禅道映射和项目成员。");
+  return selected;
+}
+
 async function readJson(response) {
   if (!response.body) badReply();
   const chunks = [];
@@ -262,7 +283,7 @@ export function zenTaoNativePage(root, webRequestType, id) {
   return `${root}/${id === undefined ? "my-work-task.html" : `task-view-${id}.html`}`;
 }
 
-export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
+export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO", testers = () => [] }) {
   if (webRequestType !== "PATH_INFO" && webRequestType !== "GET")
     throw new Error("Invalid ZenTao web request type (expected PATH_INFO or GET)");
   const u = new URL(base);
@@ -363,6 +384,23 @@ export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
   async function detail(session, id) {
     return taskFrom(await visibleDetail(session, id), session.identity, !!session.requestV2);
   }
+  async function reviewers(session, task, members, signal) {
+    const allowed = new Set(members.map((member) => member.value));
+    if (!allowed.size) return [];
+    const candidates = [];
+    for (const person of testers()) {
+      signal.throwIfAborted();
+      try {
+        const binding = JSON.parse(await readFile(bindingFile(person), { encoding: "utf8", signal }));
+        if (binding.endpoint !== prefix || !validToken(binding.token) || !allowed.has(binding.account)) continue;
+        candidates.push({ ...person, account: binding.account });
+        allowed.delete(binding.account);
+      } catch (error) {
+        if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+      }
+    }
+    return orderReviewers(candidates, task, session.identity.profile.account);
+  }
   return {
     async bind(staff, data, admit, callerSignal) {
       const account = data.get("account")?.trim();
@@ -456,16 +494,20 @@ export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
     },
     async get(staff, id, signal) {
       id = positive(id);
-      const session = await asEmployee(staff, deadline(signal));
+      signal = deadline(signal);
+      const session = await asEmployee(staff, signal);
       const raw = await visibleDetail(session, id);
       const description = normalizedDescription(raw.desc);
       const task = taskFrom(raw, session.identity, !!session.requestV2);
       // 号码来自已经授权的任务，选人只读取该执行成员，详情兼容未提供字段的旧服务。
-      const assignees = task.actions.some((action) => action === "assignto" || action === "activate")
-        ? await executionAssignees(session, raw.execution) : [];
+      const handoff = task.actions.includes("finish") &&
+        (!task.isTeam || raw.team.filter((member) => member.status !== "done").length === 1);
+      const assign = task.actions.some((action) => action === "assignto" || action === "activate");
+      const members = assign || handoff ? await executionAssignees(session, raw.execution) : [];
       return {
         ...task,
-        assignees,
+        assignees: assign ? members : [],
+        reviewers: handoff ? await reviewers(session, task, members, signal) : undefined,
         description,
         descriptionRevision:
           typeof raw.desc === "string" && description.length <= TASK_DESCRIPTION_LIMIT
@@ -492,8 +534,9 @@ export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
     async act(staff, id, action, form, admit, signal) {
       id = positive(id);
       if (!Object.hasOwn(actions, action)) fail(404, "未知的禅道操作。");
-      const data = payload(action, form),
-        session = await asEmployee(staff, deadline(signal));
+      signal = deadline(signal);
+      const data = payload(action, form);
+      const session = await asEmployee(staff, signal);
       const before = await visibleDetail(session, id);
       const current = taskFrom(before, session.identity, !!session.requestV2);
       if (!current.actions.includes(action)) fail(403, "此任务当前不允许该操作。");
@@ -559,22 +602,26 @@ export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
           badReply();
         return;
       }
-      if (current.isTeam && action === "finish") {
+      if (action === "finish") {
+        if (!["wait", "doing", "pause"].includes(current.status)) fail(409, "任务已结束，请勿重复完成。");
         const actor = session.identity.profile.account;
-        const unfinished = before.team.filter((row) => row.status !== "done");
-        const complete = unfinished.length === 1;
+        const unfinished = current.isTeam ? before.team.filter((row) => row.status !== "done") : [];
+        const complete = !current.isTeam || unfinished.length === 1;
         const linear = before.mode === "linear";
         const previous = hourCents(current.consumed);
-        if (!Number.isFinite(previous) || (complete && !current.openedBy)) badReply();
+        if (current.isTeam && !Number.isFinite(previous)) badReply();
         if (linear && account(unfinished[0]) !== actor) fail(403, "当前串行工序不可完成。");
-        const next = complete
-          ? current.openedBy
-          : linear
-            ? account(unfinished[1])
-            : current.assignedTo;
-        if (linear && !next) badReply();
-        // 原生串行完成接口缺少 assignedTo 时会沿用当前负责人，下一工序无法开始。
-        if (linear) data.assignedTo = next;
+        if (complete) {
+          const members = await executionAssignees(session, before.execution);
+          const choices = await reviewers(session, current, members, signal);
+          data.assignedTo = selectReviewer(choices, data.assignedTo, testers).account;
+        } else {
+          if (data.assignedTo) invalid();
+          if (linear) {
+            data.assignedTo = account(unfinished[1]);
+            if (!data.assignedTo) badReply();
+          }
+        }
         admit();
         const raw = await session.request(`/tasks/${id}/finish`, "POST", data);
         const member = Object.values(raw?.team ?? {}).find((row) => account(row) === actor);
@@ -582,14 +629,16 @@ export function zenTaoTasks({ base, home, webRequestType = "PATH_INFO" }) {
           uint(raw?.id) !== id ||
           flag(raw.deleted) ||
           raw.status !== (complete ? "done" : "doing") ||
-          account(raw.assignedTo) !== next ||
           (complete && account(raw.finishedBy) !== actor) ||
-          member?.status !== "done" ||
-          hourCents(member.left) !== 0 ||
-          hourCents(raw.consumed) !== previous + hourCents(data.currentConsumed)
+          (current.isTeam && (member?.status !== "done" || hourCents(member.left) !== 0 ||
+            hourCents(raw.consumed) !== previous + hourCents(data.currentConsumed)))
         )
           badReply();
-        return;
+        if (account(raw.assignedTo) !== (data.assignedTo ?? current.assignedTo)) {
+          if (complete) fail(502, "禅道已完成任务，但未确认指派给测试人员，请核实指派，勿重复完成。");
+          badReply();
+        }
+        return complete ? { status: "done", assignedTo: data.assignedTo } : { status: "doing" };
       }
       if (current.isTeam && (action === "start" || action === "restart")) {
         if (data.left <= 0) invalid();

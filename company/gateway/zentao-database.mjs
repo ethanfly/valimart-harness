@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { connect, isIP } from "node:net";
-import { TaskFault, ZenTaoBindingRequired } from "./zentao.mjs";
+import { TaskFault, ZenTaoBindingRequired, finishPayload, orderReviewers, selectReviewer } from "./zentao.mjs";
 
 const taskFields = ["id", "parent", "name", "status", "type", "pri", "assignedTo", "deadline",
   "estStarted", "realStarted", "estimate", "consumed", "left", "desc", "deleted", "subStatus",
@@ -39,7 +39,8 @@ export function parseZenTaoDatabaseForm(form, previous) {
   const mappings = parseMappings(form.get("dbMappings") ?? storedMappings);
   // 运维预置的 RSA 公钥只属于原数据库地址，管理员重存表单时应继续使用它。
   const serverPublicKey = previous?.host === host && previous.port === port ? previous.serverPublicKey : undefined;
-  return { ...connection, password: secret, writable: form.get("dbWritable") === "on", mappings, serverPublicKey };
+  return { ...connection, password: secret, writable: form.get("dbWritable") === "on",
+    finish: form.get("dbFinish") === "on", mappings, serverPublicKey };
 }
 
 function parseMappings(text) {
@@ -64,7 +65,7 @@ function parseMappings(text) {
 export function publicZenTaoDatabase(config) {
   if (!config) return null;
   const { host, port, database, prefix, user, tls, ca, writable, mappings } = config;
-  return { host, port, database, prefix, user, tls, ca, writable,
+  return { host, port, database, prefix, user, tls, ca, writable, finish: config.finish === true,
     mappings: mappings.map(({ employeeId, account }) => `${employeeId}=${account}`).join("\n") };
 }
 
@@ -159,7 +160,7 @@ export async function verifyZenTaoDatabase(config) {
     }
     await query(`SELECT ${userFields.map(quote).join(", ")} FROM ${user} LIMIT 0`);
     await query(`SELECT ${taskFields.map(quote).join(", ")} FROM ${task} LIMIT 0`);
-    if (config.writable) {
+    if (config.writable || config.finish) {
       const tables = await query("SHOW FULL TABLES");
       const hasTable = (name) => tables.some((row) => Object.values(row)[0] === `${prefix}${name}` && Object.values(row)[1] === "BASE TABLE");
       if (!hasTable("task") || !hasTable("user")) fail(400, "基础编辑要求使用禅道原始任务表和用户表。");
@@ -168,10 +169,35 @@ export async function verifyZenTaoDatabase(config) {
       if (!shape.team || (shape.vision && !shape.taskteam))
         fail(400, "基础编辑需要该版本团队任务表的读取权限。");
       const { joins, guards } = editScope(config, shape);
-      // EXPLAIN 验证 SQL 和 UPDATE 权限，探测时不执行任何任务写入。
-      await query(`EXPLAIN UPDATE ${task} t JOIN ${user} u ON u.id = ? ${joins}
-        SET t.name = '', t.pri = 0, t.lastEditedBy = '', t.lastEditedDate = CURRENT_TIMESTAMP
-        WHERE t.id = ? AND ${guards}`, [0, 0]);
+      if (config.finish) {
+        const tables = ["task", "action", "history", "taskestimate"].map((name) => prefix + name);
+        const engines = await query("SELECT ENGINE AS engine FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)", [tables]);
+        if (engines.length !== tables.length || !engines.every(({ engine }) => engine === engines[0].engine)
+          || !["MyISAM", "InnoDB"].includes(engines[0].engine) || shape.vision || fields.has("execution"))
+          fail(400, "完成任务需要同一存储引擎的旧版禅道任务、工时、操作与历史表。新版禅道请使用 REST 接入。");
+        shape.finishEngine = engines[0].engine;
+        await query(`SELECT project,story,fromBug,openedBy,assignedDate,finishedBy,finishedDate FROM ${task} LIMIT 0`);
+        await query(`SELECT id,product FROM ${quote(prefix + "story")} LIMIT 0`);
+        await query(`SELECT id,root,type,account FROM ${quote(prefix + "team")} LIMIT 0`);
+        for (const [name, columns] of [
+          ["taskestimate", "task,date,\`left\`,consumed,account,work"],
+          ["action", "objectType,objectID,product,project,actor,action,date,comment,extra"],
+          ["history", "action,field,old,new,diff"],
+        ]) {
+          const table = quote(prefix + name);
+          await query(`EXPLAIN INSERT INTO ${table} (${columns}) SELECT ${columns} FROM ${table} WHERE FALSE`);
+        }
+        await query(`EXPLAIN UPDATE ${task} t JOIN ${user} u ON u.id = ? ${joins}
+          SET t.status='done', t.assignedTo=u.account, t.assignedDate=NOW(), t.realStarted=NOW(),
+            t.finishedBy=u.account, t.finishedDate=NOW(), t.consumed=0, t.\`left\`=0,
+            t.lastEditedBy=u.account, t.lastEditedDate=NOW() WHERE t.id=? AND ${guards}`, [0, 0]);
+      }
+      if (config.writable) {
+        // EXPLAIN 验证 SQL 和 UPDATE 权限，探测时不执行任何任务写入。
+        await query(`EXPLAIN UPDATE ${task} t JOIN ${user} u ON u.id = ? ${joins}
+          SET t.name = '', t.pri = 0, t.lastEditedBy = '', t.lastEditedDate = CURRENT_TIMESTAMP
+          WHERE t.id = ? AND ${guards}`, [0, 0]);
+      }
     }
     // 账号名称会复用。已配置的映射同时固定 user.id，防止删除重建后继承权限。
     const mapping = config.mappings;
@@ -207,15 +233,17 @@ function editScope(config, shape) {
 const positive = (value) => /^[1-9]\d{0,9}$/.test(String(value)) && Number(value) <= 0xffffffff;
 const revision = (row) => createHash("sha256").update(JSON.stringify([
   row.id, row.assignedTo, row.name, row.pri, row.status, row.lastEditedDate, row.lastEditedBy,
+  row.consumed, row.left, row.realStarted, row.project, row.story, row.openedBy,
 ])).digest("hex");
 
-export function zenTaoDatabaseTasks({ config, nativePage }) {
+export function zenTaoDatabaseTasks({ config, nativePage, testers = () => [] }) {
   const { shape } = config;
   const task = quote(`${config.prefix}task`), user = quote(`${config.prefix}user`);
   const bindings = new Map(config.mappings.map((binding) => [binding.employeeId, binding]));
   const visible = `t.assignedTo = ? AND CAST(t.assignedTo AS BINARY) = CAST(? AS BINARY) AND t.deleted = '0'${shape.isTpl ? " AND t.isTpl = 0" : ""}${shape.vision ? " AND t.vision = 'rnd'" : ""}`;
   const visibleRead = `${visible} AND EXISTS (SELECT 1 FROM ${user} u WHERE u.id = ? AND ${lookupAccount})`;
-  const edit = config.writable ? editScope(config, shape) : null;
+  const finish = config.finish === true && ["MyISAM", "InnoDB"].includes(shape.finishEngine);
+  const edit = config.writable || finish ? editScope(config, shape) : null;
   let inFlight = 0;
   async function asEmployee(staff, signal, run) {
     const binding = bindings.get(staff.employeeId);
@@ -237,10 +265,81 @@ export function zenTaoDatabaseTasks({ config, nativePage }) {
   async function detail(query, binding, id) {
     const fields = taskFields.filter((field) => field !== "desc").map((field) => `t.${quote(field)}`);
     const values = `SELECT ${fields.join(", ")}, LEFT(t.\`desc\`, 24000) AS description,
+      ${finish ? "t.project,t.story,t.fromBug,t.openedBy,t.finishedBy,t.finishedDate,NOW() AS serverTime," : ""}
       ${edit ? `(${edit.guards})` : "0"} AS editable FROM ${task} t ${edit?.joins ?? ""}`;
     const [row] = await query(`${values} WHERE t.id = ? AND ${visibleRead} LIMIT 1`, [id, ...readIdentity(binding)]);
     if (!row) fail(404, "任务不存在或不可访问。");
     return row;
+  }
+  const canFinish = (row) => finish && row.editable && Number(row.fromBug) === 0 && positive(row.project);
+  const team = quote(config.prefix + "team");
+  async function reviewers(query, binding, row) {
+    const mapped = testers().flatMap((person) => {
+      const mapping = bindings.get(person.employeeId);
+      return mapping ? [{ ...person, ...mapping }] : [];
+    });
+    if (!mapped.length) return [];
+    const members = await query(`SELECT DISTINCT u.id, u.account FROM ${user} u
+      JOIN ${team} tm ON tm.root=? AND tm.type='project' AND BINARY tm.account=BINARY u.account
+      WHERE u.id IN (?) AND ${activeUser}`, [row.project, mapped.map((person) => person.userId)]);
+    const valid = new Map(members.map((member) => [Number(member.id), member.account]));
+    return orderReviewers(mapped.filter((person) => valid.get(person.userId) === person.account), row, binding.account);
+  }
+  async function complete(query, binding, id, expected, data, admit) {
+    const row = await detail(query, binding, id);
+    if (!canFinish(row)) fail(403, "仅可完成本人负责的普通独立任务。");
+    if (revision(row) !== expected) fail(409, "任务已变更，请刷新后核实。");
+    const choices = await reviewers(query, binding, row);
+    const transactional = shape.finishEngine === "InnoDB";
+    if (transactional) await query("START TRANSACTION");
+    const target = selectReviewer(choices, data.assignedTo, testers);
+    const consumed = Math.round((Number(row.consumed) + data.currentConsumed) * 100) / 100;
+    if (!Number.isFinite(consumed) || consumed <= 0 || consumed >= 1000000) fail(400, "请核对任务累计工时。");
+    const started = row.realStarted?.slice(0, 16) === data.realStarted ? row.realStarted : data.realStarted + ":00";
+    const finished = data.finishedDate + ":00";
+    if (started > finished) fail(400, "完成时间不能早于实际开始时间。");
+    const actor = binding.account;
+    admit();
+    const result = await query(`UPDATE ${task} t
+      JOIN ${user} u ON u.id=? AND ${lookupAccount}
+      JOIN ${user} qa ON qa.id=? AND ${lookupAccount.replaceAll("u.", "qa.")}
+      JOIN ${team} projectTeam ON projectTeam.root=t.project AND projectTeam.type='project'
+        AND BINARY projectTeam.account=BINARY qa.account
+      ${edit.joins}
+      SET t.status='done', t.assignedTo=qa.account, t.assignedDate=NOW(), t.finishedBy=u.account,
+        t.finishedDate=?, t.realStarted=?, t.consumed=?, t.\`left\`=0, t.lastEditedBy=u.account, t.lastEditedDate=NOW()
+      WHERE t.id=? AND ${visible} AND ${edit.guards} AND t.fromBug=0 AND t.project=? AND t.story=?
+        AND t.status=? AND CAST(t.consumed AS CHAR)=? AND CAST(t.\`left\` AS CHAR)=?
+        AND CAST(t.realStarted AS CHAR) <=> ? AND CAST(t.lastEditedDate AS CHAR) <=> ?
+        AND BINARY t.lastEditedBy <=> BINARY ? AND BINARY t.name=BINARY ? AND t.pri <=> ? AND BINARY t.openedBy=BINARY ?`,
+      [binding.userId, ...assignment(binding), target.userId, ...assignment(target), finished, started, consumed,
+        id, ...assignment(binding), row.project, row.story, row.status, String(row.consumed), String(row.left),
+        row.realStarted, row.lastEditedDate, row.lastEditedBy, row.name, row.pri, row.openedBy]);
+    if (result.affectedRows !== 1) fail(409, "任务或测试人员已变化，请刷新后核实。");
+    try {
+      const [saved] = await query(`SELECT t.status,t.assignedTo,t.finishedBy,t.realStarted,t.finishedDate,
+        t.consumed,t.\`left\`,s.product FROM ${task} t LEFT JOIN ${quote(config.prefix + "story")} s ON s.id=t.story
+        WHERE t.id=? AND t.deleted='0'`, [id]);
+      if (!saved || saved.status !== "done" || saved.assignedTo !== target.account || saved.finishedBy !== actor ||
+        saved.finishedDate !== finished || saved.realStarted !== started || Number(saved.left) !== 0 ||
+        Math.round(saved.consumed * 100) !== Math.round(consumed * 100)) fail(502, "无法确认完成和指派结果。");
+      const comment = (data.comment ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      if (data.currentConsumed > 0)
+        await query(`INSERT INTO ${quote(config.prefix + "taskestimate")} (task,date,\`left\`,consumed,account,work)
+          VALUES (?,DATE(?),0,?,?,?)`, [id, finished, data.currentConsumed, actor, comment]);
+      const action = await query(`INSERT INTO ${quote(config.prefix + "action")}
+        (objectType,objectID,product,project,actor,action,date,comment,extra)
+        VALUES ('task',?,?,?,?,'finished',NOW(),?,'')`, [id, "," + (saved.product ?? 0) + ",", row.project, actor, comment]);
+      const history = ["status", "assignedTo", "realStarted", "finishedBy", "finishedDate", "consumed", "left"]
+        .filter((field) => String(row[field]) !== String(saved[field]))
+        .map((field) => [action.insertId, field, String(row[field] ?? ""), String(saved[field]), ""]);
+      await query(`INSERT INTO ${quote(config.prefix + "history")} (action,field,old,new,diff) VALUES ?`, [history]);
+    } catch (error) {
+      if (!transactional) fail(502, "任务已完成写入，但指派、工时或历史未全部确认，请联系管理员核实，勿重复完成。");
+      throw error;
+    }
+    if (transactional) await query("COMMIT");
+    return { status: "done", assignedTo: target.account };
   }
   return {
     async list(staff, page, signal) {
@@ -256,8 +355,11 @@ export function zenTaoDatabaseTasks({ config, nativePage }) {
       if (!positive(id)) fail(400, "任务编号不正确。");
       return asEmployee(staff, signal, async (query, binding, assigneeName) => {
         const row = await detail(query, binding, id);
+        const actions = row.editable && config.writable ? ["edit"] : [];
+        const choices = canFinish(row) ? await reviewers(query, binding, row) : undefined;
+        if (choices?.length) actions.push("finish");
         return { ...row, assigneeName, nativeUrl: nativePage(id), databaseMode: true,
-          actions: row.editable ? ["edit"] : [], databaseRevision: revision(row) };
+          reviewers: choices, actions, databaseRevision: revision(row) };
       });
     },
     async nativeTaskUrl(staff, id, signal) {
@@ -268,8 +370,20 @@ export function zenTaoDatabaseTasks({ config, nativePage }) {
       return target;
     },
     async act(staff, id, action, form, admit, signal) {
-      if (!edit || action !== "edit") fail(403, "请在禅道原页执行该操作。");
       if (!positive(id)) fail(400, "任务编号不正确。");
+      if (action === "finish") {
+        if (!finish) fail(403, "网关未启用禅道任务完成权限，请联系管理员。");
+        const expected = form.get("revision");
+        if (form.getAll("revision").length !== 1 || !/^[a-f0-9]{64}$/.test(expected)) fail(400, "请先读取任务版本。");
+        const fields = new URLSearchParams(form);
+        fields.delete("revision");
+        const data = finishPayload(fields);
+        return asEmployee(staff, undefined, (query, binding) => complete(query, binding, id, expected, data, () => {
+          signal?.throwIfAborted();
+          admit();
+        }));
+      }
+      if (!config.writable || action !== "edit") fail(403, "网关未开放此任务操作。");
       const name = form.get("name")?.trim();
       const priority = form.get("pri") ?? "";
       const expected = form.get("revision") ?? "";

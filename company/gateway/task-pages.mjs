@@ -150,8 +150,13 @@ const actions = [
   ["comment", "添加备注", () => [comment(true)]],
   ["restart", "继续任务", effortFields],
   ["finish", "完成任务", (task) => [
-    dateField("realStarted", "实际开始时间", task.realStarted), dateField("finishedDate", "完成时间"),
+    dateField("realStarted", "实际开始时间", task.realStarted), dateField("finishedDate", "完成时间", task.serverTime),
+    ...(task.reviewers?.length ? [field("assignedTo", "指派给测试人员", "select", {
+      value: task.reviewers[0].account, required: true,
+      options: task.reviewers.map((person) => ({ value: person.account, label: person.displayName + " · " + person.account })),
+    })] : []),
     hours("currentConsumed", "本次消耗工时"), comment(),
+    ...(task.databaseMode ? [field("revision", "", "hidden", { value: task.databaseRevision })] : []),
   ]],
   ["close", "关闭任务", () => [comment(true)]],
   ["estimate", "登记工时", (task) => [
@@ -203,9 +208,10 @@ export function taskDetail(task) {
     ["实际开始时间", task.realStarted],
     ["已消耗（小时）", task.consumed],
     ["剩余（小时）", task.left],
+    ...(task.reviewers?.length === 0 ? [["测试交接", "暂无已绑定的项目测试人员，请联系网关管理员核对岗位和映射。"]] : []),
   ].map(([label, value]) => ({ label, value: value == null || value === "" ? "—" : String(value) }));
   const allowed = Array.isArray(task.actions) ? task.actions : [];
-  const forms = actions.filter(([id]) => allowed.includes(id)).map(([id, label, fields]) => ({
+  const forms = actions.filter(([id]) => allowed.includes(id) && !(id === "finish" && task.reviewers?.length === 0)).map(([id, label, fields]) => ({
     id, label: id === "finish" && task.isTeam ? "完成我的工序" : label, fields: fields(task),
   }));
   const description = textPreview(task.description ?? "", 6000);

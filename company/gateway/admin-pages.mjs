@@ -203,6 +203,8 @@ function databaseTaskConnection(config, open) {
     <label class="check-field"><input type="checkbox" name="dbTls"${db?.tls ? " checked" : ""}>使用 TLS 加密数据库连接</label>
     <label class="field">数据库 CA（TLS 专用，可选 PEM）<textarea name="dbCa" rows="3" maxlength="12000" spellcheck="false">${e(db?.ca ?? "")}</textarea><small>勾选 TLS 时填写证书匹配的 DNS 主机名。关闭 TLS 时可直接填写数据库 IP 或主机名。</small></label>
     <label class="check-field"><input type="checkbox" name="dbWritable"${db?.writable ? " checked" : ""}>允许在公司盘修改本人任务的名称和优先级</label>
+    <label class="check-field"><input type="checkbox" name="dbFinish"${db?.finish ? " checked" : ""}>允许完成本人独立任务并指派项目测试人员</label>
+    <p class="hint">完成任务会登记工时并写入禅道历史。接收人须在网关登记为「测试」岗位，已映射禅道账号且属于该项目。</p>
     <div class="task-field-grid">
     ${field("base", "禅道 Web 根地址（可选）", db ? config.base : "", 'type="url" maxlength="512" placeholder="https://zentao.example.com/zentao"')}
     <label class="field">Web 路由类型<select name="webRequestType"><option value="PATH_INFO"${config?.webRequestType !== "GET" ? " selected" : ""}>PATH_INFO</option><option value="GET"${config?.webRequestType === "GET" ? " selected" : ""}>GET</option></select></label>
