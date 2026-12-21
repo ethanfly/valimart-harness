@@ -154,7 +154,9 @@ CPA 是可选外部集成，不是普通模型端点的依赖，也不随网关�
 
 实现边界见 `docs/huilima/company-memory-boundary.md`，验收规则见 `specs/huilima/automatic-memory.md`。交付包不携带 CPA；模型调用始终通过已配置的兼容端点。
 
-## 发布 Windows x64 正式客户端
+## 发布跨平台正式包
+
+主仓库的生产工作流会为每个版本发布 Windows x64、Linux x64 与 macOS arm64 客户端，另外发布 Windows x64 和 Linux x64 网关，以及对应平台的 CLI/TUI。它们使用同一 `vX.Y.Z` 标签和校验清单。Linux 网关包使用主机 Python 3.9+，Windows 网关包使用随包的嵌入式 Python，客户端与网关都要求 Node.js 24。
 
 从仓库根目录维护 `package.json` 中的稳定版本号，构建时设置 `ZCODE_ENV=production`、`ZCODE_PREVIEW_IDENTITY=0`、`HUILIMA_BUILD_UPDATE_MANIFEST_URL` 和 `HUILIMA_BUILD_UPDATE_PUBLIC_KEY`。清单 URL 使用当前网关的 HTTPS `/client-releases/windows/x64/latest.json`。公钥为 Ed25519 SPKI DER 的 Base64 字符串。
 

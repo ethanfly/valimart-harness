@@ -29,15 +29,30 @@ async function downloads() {
   if (!/^v[5-9]\d*\.\d+\.\d+$/.test(release.tag_name)) return
   const version = release.tag_name.slice(1)
   const files = {
-    client: "Valimart-Harness-" + version + "-win-x64.exe",
+    "client-win": "Valimart-Harness-" + version + "-win-x64.exe",
+    "client-linux": "Valimart-Harness-" + version + "-linux-x64.tar.zst",
+    "client-macos": "Valimart-Harness-" + version + "-macos-arm64.zip",
     gateway: "Valimart-Gateway-" + version + "-win-x64.zip",
+    "gateway-linux": "Valimart-Gateway-" + version + "-linux-x64.tar.gz",
+    "tui-linux": "Valimart-TUI-" + version + "-linux-x64",
   }
   const assets = new Set(release.assets.map((item) => item.name))
-  if (![files.client, files.gateway, "SHA256SUMS.txt"].every((name) => assets.has(name))) return
+  if (![...Object.values(files), "SHA256SUMS.txt"].every((name) => assets.has(name))) return
   const base = "https://github.com/" + repo + "/releases/"
   for (const link of document.querySelectorAll("[data-download]")) {
     link.href = base + "download/v" + version + "/" + files[link.dataset.download]
-    link.lastChild.textContent = link.dataset.download === "client" ? "下载客户端 .exe" : "下载网关 .zip"
+    link.lastChild.textContent =
+      link.dataset.download === "client-win"
+        ? "Windows 客户端"
+        : link.dataset.download === "client-linux"
+          ? "Linux x64"
+          : link.dataset.download === "client-macos"
+            ? "macOS arm64"
+            : link.dataset.download === "gateway"
+              ? "获取网关"
+              : link.dataset.download === "gateway-linux"
+                ? "Linux 网关"
+                : "CLI / TUI"
   }
   const notes = document.querySelector("#release")
   notes.href = base + "tag/v" + version

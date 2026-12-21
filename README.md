@@ -9,15 +9,19 @@
 
 Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放进同一个工作台。在任务详情点「立即开始」，选择本地项目，任务信息会进入会话。你可以继续补充验收条件，让 AI 修改代码、打开浏览器验证页面，或在授权后操作 Windows 应用。
 
-## 获取 Windows x64 版本
+## 获取桌面端、TUI 与网关
 
-在 [GitHub Releases](https://github.com/ethanfly/valimart-harness/releases) 选择同一版本的两个组件。公司已经部署网关时，员工只需下载客户端。
+在 [GitHub Releases](https://github.com/ethanfly/valimart-harness/releases) 选择同一版本的客户端、TUI 和网关。公司已经部署网关时，员工只需下载对应平台的客户端。
 
 | 文件 | 用途 |
 | --- | --- |
 | `Valimart-Harness-<版本>-win-x64.exe` | 桌面安装程序，包含本地 CLI 和内置插件 |
 | `Valimart-Harness-<版本>-win-x64.zip` | 免安装目录，完整解压后运行 `opencode-desktop.exe` |
-| `Valimart-Gateway-<版本>-win-x64.zip` | 网关服务端，含嵌入式 Python 和 KRouter，需要 Node.js 24 |
+| `Valimart-Harness-<版本>-linux-x64.tar.zst` / `.AppImage` | Linux x64 原生桌面客户端 |
+| `Valimart-Harness-<版本>-macos-arm64.zip` | macOS Apple Silicon 原生桌面客户端 |
+| `Valimart-Gateway-<版本>-win-x64.zip` | Windows 网关，含嵌入式 Python 和 KRouter，需要 Node.js 24 |
+| `Valimart-Gateway-<版本>-linux-x64.tar.gz` | Linux x64 网关，使用系统 Python 3.9+ 和 KRouter，需要 Node.js 24 |
+| `Valimart-TUI-<版本>-<平台>` | 对应平台的 CLI/TUI，版本与桌面端和网关一致 |
 | `SHA256SUMS.txt` | 同一版本所有发行包的 SHA-256 校验值 |
 
 安装程序尚未签名。下载后用 PowerShell 的 `Get-FileHash -Algorithm SHA256 -LiteralPath <文件路径>` 与发行页校验清单核对。
@@ -33,13 +37,13 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 
 ### 管理员部署网关
 
-1. 安装 Node.js 24，完整解压网关 ZIP。先在可信主机运行 `start-local.cmd`，访问 [本机管理台](http://127.0.0.1:8790/admin/) 完成首次建号。空数据目录中第一个完成设置的人将成为管理员。
-2. 在管理台配置模型端点、员工账号、记忆权限和禅道接入。公司部署使用独立的数据目录、服务身份和可信 HTTPS 反向代理。先阅读 [网关部署说明](company/gateway/README.md)，再通过 `start-gateway.cmd` 启动。
+1. 安装 Node.js 24。Windows 解压网关 ZIP，Linux 解压 tar.gz 并确认 `python3 --version` 不低于 3.9。先在可信主机运行 `start-local.cmd` 或 `./start-local.sh`，访问 [本机管理台](http://127.0.0.1:8790/admin/) 完成首次建号。空数据目录中第一个完成设置的人将成为管理员。
+2. 在管理台配置模型端点、员工账号、记忆权限和禅道接入。公司部署使用独立的数据目录、服务身份和可信 HTTPS 反向代理。先阅读 [网关部署说明](company/gateway/README.md)，再通过 `start-gateway.cmd` 或 `./start-gateway.sh` 启动。
 3. 用 `GET /healthz` 检查连通性。查看发行版本可运行 `node company/gateway/server.mjs --version`。升级前备份数据目录，保留旧发行包。
 
 ## 从源码开发
 
-仓库使用 Bun 1.4.4、Node.js 24 和 Rust 1.99.1。Windows 构建需要 MSVC C++ 工具和 Windows SDK。以下命令从仓库根目录开始，网关与客户端在不同终端运行。
+仓库使用 Bun 1.4.4、Node.js 24 和 Rust 1.99.1。Windows 构建需要 MSVC C++ 工具和 Windows SDK，Linux 需要 GTK/WebKit 相关系统库，macOS 需要 Xcode Command Line Tools。以下命令从仓库根目录开始，网关与客户端在不同终端运行。
 
 ~~~sh
 bun install --frozen-lockfile
@@ -52,7 +56,8 @@ bun run dev:desktop
 
 | 入口 | 说明 |
 | --- | --- |
-| [桌面端](packages/desktop) | Rust / Rune 原生界面，桌面主界面不依赖 WebView |
+| [桌面端](packages/desktop) | Rust / Rune 原生界面，Windows、Linux 和 macOS 桌面端不依赖 WebView |
+| [CLI/TUI](packages/cli) | 与桌面端共享协议、网关模型目录和版本号的终端客户端 |
 | [桌面插件](packages/desktop/plugins/valimart) | 网关登录、公司工作台和扩展入口 |
 | [服务端插件](packages/core/src/plugin/valimart) | 公司身份、模型目录、任务、记忆和可选 FastSH 集成 |
 | [企业网关](company/gateway) | 员工会话、管理台、协议代理和用量统计 |
