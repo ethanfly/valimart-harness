@@ -742,7 +742,7 @@ cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
 
 ESC_NAME=$(xml_escape "$APP_NAME")
-ESC_PRODUCT=$(xml_escape "$PRODUCT_NAME")
+ESC_PRODUCT=$(xml_escape "$APP_NAME")
 ESC_EXE=$(xml_escape "$EXE_NAME")
 ESC_ID=$(xml_escape "$BUNDLE_ID")
 ESC_SCHEME=$(xml_escape "$URL_SCHEME")

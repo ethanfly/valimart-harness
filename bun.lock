@@ -62,7 +62,7 @@
       "name": "@opencode/cli",
       "version": "2.6.6",
       "bin": {
-        "opencode": "./bin/opencode.cjs",
+        "valimart": "./src/index.ts",
         "opencode2": "./bin/opencode2.cjs",
       },
       "dependencies": {

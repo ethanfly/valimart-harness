@@ -50,6 +50,10 @@ case $OPENCODE_RUNE_BUILD_CHANNEL in
 esac
 
 machine=$(uname -m)
+if [[ $wm_class == net.valimart.harness ]]; then
+  slug=valimart-harness
+  compat_relaunch_link=
+fi
 case $machine in
   x86_64) arch=x64 deb_arch=amd64 runtime_asset_id=326011592 runtime_sha=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
   aarch64) arch=arm64 deb_arch=arm64 runtime_asset_id=326011362 runtime_sha=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
@@ -255,7 +259,7 @@ chmod 0644 "$root/usr/$desktop"
 compat_desktop=share/applications/opencode-desktop.desktop
 compat_rpm_install=""
 compat_rpm_files=""
-if [[ $OPENCODE_RUNE_BUILD_CHANNEL == stable ]]; then
+if [[ $slug == opencode ]]; then
   cat > "$root/usr/$compat_desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -444,6 +448,8 @@ elif [ "${OPENCODE_LINUX_REQUIRE_ZST:-0}" = "1" ]; then
 else
   echo "warning: zstd CLI not found; skipping $stem.tar.zst" >&2
 fi
+# Valimart only publishes portable archives. Avoid upstream package replacement rules.
+if [[ $slug == valimart-harness ]]; then exit 0; fi
 # Tilde sorts prereleases before stable; the run number stays numeric for upgrades.
 # deb and rpm versions can't carry '-': 0.0.0-dev-484 is 0.0.0~dev.484, 0.0.0-pr-12-3 is 0.0.0~pr.12.3.
 pkg_version=${version/-/\~}

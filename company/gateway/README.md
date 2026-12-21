@@ -156,7 +156,13 @@ CPA 是可选外部集成，不是普通模型端点的依赖，也不随网关�
 
 ## 发布跨平台正式包
 
-主仓库的生产工作流会为每个版本发布 Windows x64、Linux x64 与 macOS arm64 客户端，另外发布 Windows x64 和 Linux x64 网关，以及对应平台的 CLI/TUI。它们使用同一 `vX.Y.Z` 标签和校验清单。Linux 网关包使用主机 Python 3.9+，Windows 网关包使用随包的嵌入式 Python，客户端与网关都要求 Node.js 24。
+主仓库的生产工作流会为每个版本发布 Windows x64、Linux x64 与 macOS arm64 桌面和终端客户端，另有 Windows x64 和 Linux x64 网关。它们使用同一 `vX.Y.Z` 标签和校验清单。桌面和终端客户端已含运行时。两个网关包都需要 Node.js 24。Windows 包内含 Python，在发布目录运行 `start-local.cmd`。Linux 需要 Python 3.9+，解压到独立目录后运行 `./start-local.sh`。公司部署使用 `start-gateway.cmd` 或 `./start-gateway.sh` 并传入上文的环境配置。
+
+内嵌记忆服务会在主题索引下单列最近 8 条便笺。主题数为零时也可以按中文关键词或完整 run 编号查询。升级时保留网关数据目录、员工身份和原有权限，旧日记和轮换记录无需重新写入。超时会返回 HTTP 504，请勿重复提交写入。外部 KRouter 的查询能力取决于部署的服务版本。
+
+## 维护旧版 4.0 Electron 客户端更新源
+
+下列操作仅适用于仍维护 4.0 签名渠道的管理员。5.0 原生包和独立的 `valimart` 命令通过 GitHub Releases 分发。
 
 从仓库根目录维护 `package.json` 中的稳定版本号，构建时设置 `ZCODE_ENV=production`、`ZCODE_PREVIEW_IDENTITY=0`、`HUILIMA_BUILD_UPDATE_MANIFEST_URL` 和 `HUILIMA_BUILD_UPDATE_PUBLIC_KEY`。清单 URL 使用当前网关的 HTTPS `/client-releases/windows/x64/latest.json`。公钥为 Ed25519 SPKI DER 的 Base64 字符串。
 

@@ -7,10 +7,20 @@ import { releaseVersion } from "./valimart-release.mjs"
 test("a run has one stable desktop and gateway version, including retries", () => {
   assert.equal(releaseVersion("5.0.0", "1"), "5.0.1")
   assert.equal(releaseVersion("5.1.2", "42"), "5.1.44")
-  assert.equal(releaseVersion("5.1.2", "42"), releaseVersion("5.1.2", "42"))
+  assert.equal(releaseVersion("5.0.0", "3"), "5.0.3")
   for (const [base, run] of [["5.0.0-beta", "2"], ["05.0.0", "2"], ["5.0.0", "0"], ["5.0.0", "-1"], ["5.0.1", "65535"], ["65536.0.0", "2"]]) {
     assert.throws(() => releaseVersion(base, run))
   }
+})
+
+test("terminal archives expose one valimart command across all platforms", async () => {
+  const pkg = JSON.parse(await readFile("packages/cli/package.json", "utf8"))
+  assert.equal(pkg.bin.valimart, "./src/index.ts")
+  const workflow = await readFile(".github/workflows/valimart-production.yml", "utf8")
+  assert.match(workflow, /valimart\.exe/)
+  assert.match(workflow, /valimart v\$/)
+  assert.match(workflow, /linux-x64\.tar\.gz/)
+  assert.match(workflow, /macos-arm64\.tar\.gz/)
 })
 
 test("gateway reports the version without database or origin settings", async () => {

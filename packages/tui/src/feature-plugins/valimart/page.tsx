@@ -1539,7 +1539,7 @@ function ShareSection(props: { context: Plugin.Context; store: ValimartStore }) 
     <box flexDirection="column" flexGrow={1} gap={1} padding={1}>
       <SectionHeader
         title="公司共享配置"
-        subtitle="网关下发的共享 Skill 与 MCP 会投影到当前 OpenCode 会话；本地同名配置优先。"
+        subtitle="网关下发的共享 Skill 与 MCP 会投影到当前 Valimart 会话。本地同名配置优先。"
       />
       <Show when={loading()}>
         <Spinner color={theme.text.muted}>正在读取共享配置…</Spinner>

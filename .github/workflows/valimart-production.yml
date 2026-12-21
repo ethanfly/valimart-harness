@@ -68,6 +68,9 @@ jobs:
           Invoke-WebRequest 'https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip' -OutFile $zip -MaximumRetryCount 3
           if ((Get-FileHash $zip).Hash -ne '76F238F606250C87C6BEAC75DCCD35EE99070A13490555936ABB6CB64ECCE3D0') { throw 'Python checksum mismatch' }
           Expand-Archive $zip "$root/python"
+          $env:KROUTER_PYTHON = "$root/python/python.exe"
+          node --test --test-name-pattern="embedded notes" company/gateway/test/memory-overview.test.mjs
+          if ($LASTEXITCODE) { throw 'Memory readback failed' }
           node company/gateway/package-windows.mjs "--output=$root/gateway" "--python=$root/python"
           if ($LASTEXITCODE) { throw 'Gateway packaging failed' }
           $reported = node "$root/gateway/company/gateway/server.mjs" --version
@@ -82,9 +85,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'CLI compilation failed' }
           $bin = (Resolve-Path packages/cli/dist/cli-windows-x64-baseline/bin/opencode.exe).Path
           $reported = (& $bin --version | Out-String).Trim()
-          if ($LASTEXITCODE -or $reported -ne "opencode v$env:OPENCODE_VERSION") { throw "Unexpected CLI version $reported" }
+          if ($LASTEXITCODE -or $reported -ne "valimart v$env:OPENCODE_VERSION") { throw "Unexpected CLI version $reported" }
           "OPENCODE_RUNE_CLI_BIN=$bin" >> $env:GITHUB_ENV
-          Copy-Item -LiteralPath $bin -Destination "$root/out/Valimart-TUI-$env:OPENCODE_VERSION-win-x64.exe"
+          New-Item -ItemType Directory -Path "$root/tui" | Out-Null
+          Copy-Item -LiteralPath $bin -Destination "$root/tui/valimart.exe"
+          if ((& "$root/tui/valimart.exe" --version) -ne $reported) { throw 'TUI version mismatch' }
+          [IO.Compression.ZipFile]::CreateFromDirectory("$root/tui", "$root/out/Valimart-TUI-$env:OPENCODE_VERSION-win-x64.zip")
       - name: Set Windows desktop version
         working-directory: packages/desktop
         shell: bash
@@ -149,6 +155,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
       - name: Package Linux gateway and verify isolated startup
         run: |
+          node --test --test-name-pattern="embedded notes" company/gateway/test/memory-overview.test.mjs
           node company/gateway/package-unix.mjs "--output=$RUNNER_TEMP/gateway"
           reported=$(node "$RUNNER_TEMP/gateway/company/gateway/server.mjs" --version)
           test "$reported" = "$OPENCODE_VERSION"
@@ -159,14 +166,28 @@ jobs:
           bun packages/cli/script/build.ts --skip-install --skip-web-ui
           bin="$GITHUB_WORKSPACE/packages/cli/dist/cli-linux-x64-baseline/bin/opencode"
           test -x "$bin"
-          test "$("$bin" --version)" = "opencode v$OPENCODE_VERSION"
-          cp "$bin" "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-linux-x64"
-          chmod 0755 "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-linux-x64"
+          test "$("$bin" --version)" = "valimart v$OPENCODE_VERSION"
+          install -m755 "$bin" "$RUNNER_TEMP/valimart"
+          test "$("$RUNNER_TEMP/valimart" --version)" = "valimart v$OPENCODE_VERSION"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-linux-x64.tar.gz" valimart
           echo "OPENCODE_RUNE_CLI_BIN=$bin" >> "$GITHUB_ENV"
+      - name: Install Linux desktop dependencies
+        working-directory: packages/desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev squashfs-tools
+          bash scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
       - name: Compile and package the Linux desktop
         working-directory: packages/desktop
         run: |
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_VERSION"
+          pins=$(RESOLVE_OFFICE=false bash ../../.github/release/engine-feed.sh --resolve-linux-pins x64)
+          b_sha=$(sed -n 's/^browser_wrapper_sha256=//p' <<< "$pins")
+          c_sha=$(sed -n 's/^browser_cef_sha256=//p' <<< "$pins")
+          [[ $b_sha =~ ^[0-9a-f]{64}$ && $c_sha =~ ^[0-9a-f]{64}$ ]]
+          export OPENCODE_BROWSER_ENGINE_TRUST="sha256:$b_sha"
+          export OPENCODE_BROWSER_CEF_TRUST="sha256:$c_sha"
           cargo build --locked --profile release-thin -p opencode-desktop
           export OPENCODE_RUNE_VERSION="$OPENCODE_VERSION"
           export OPENCODE_RUNE_BUILD_CHANNEL=stable
@@ -174,10 +195,8 @@ jobs:
           export OPENCODE_RUNE_BUNDLE_ID=net.valimart.harness
           export OPENCODE_RUNE_URL_SCHEME=valimart-harness
           export OPENCODE_RUNE_BUNDLE_CLI=1
-          export OPENCODE_RUNE_BUNDLE_ASSETS=1
-          export OPENCODE_RUNE_BUNDLE_I18N=1
-          export OPENCODE_RUNE_PACKAGED=1
-          export OPENCODE_RUNE_MAX_GLIBC=2.35
+          export OPENCODE_LINUX_REQUIRE_ZST=1
+          export OPENCODE_RUNE_MAX_GLIBC=2.31
           bash apps/desktop/scripts/package-linux.sh target/release-thin/opencode-desktop "$RUNNER_TEMP/client"
           cp "$RUNNER_TEMP/client/OpenCode-Rune-$OPENCODE_VERSION-linux-x64.tar.zst" "$RUNNER_TEMP/out/Valimart-Harness-$OPENCODE_VERSION-linux-x64.tar.zst"
           cp "$RUNNER_TEMP/client/OpenCode-Rune-$OPENCODE_VERSION-linux-x64.AppImage" "$RUNNER_TEMP/out/Valimart-Harness-$OPENCODE_VERSION-linux-x64.AppImage"
@@ -187,11 +206,12 @@ jobs:
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
           retention-days: 7
 
   build-macos:
     if: github.repository == 'ethanfly/valimart-harness' && github.ref == 'refs/heads/main'
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       HUSKY: "0"
@@ -223,11 +243,15 @@ jobs:
       - name: Compile the macOS CLI/TUI from this commit
         run: |
           bun packages/cli/script/build.ts --skip-install --skip-web-ui
+          test "$(uname -m)" = arm64
           bin="$GITHUB_WORKSPACE/packages/cli/dist/cli-darwin-arm64/bin/opencode"
+          codesign --force --sign - "$bin"
+          codesign --verify --strict "$bin"
           test -x "$bin"
-          test "$("$bin" --version)" = "opencode v$OPENCODE_VERSION"
-          cp "$bin" "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-macos-arm64"
-          chmod 0755 "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-macos-arm64"
+          test "$("$bin" --version)" = "valimart v$OPENCODE_VERSION"
+          install -m755 "$bin" "$RUNNER_TEMP/valimart"
+          test "$("$RUNNER_TEMP/valimart" --version)" = "valimart v$OPENCODE_VERSION"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-macos-arm64.tar.gz" valimart
           echo "OPENCODE_RUNE_CLI_BIN=$bin" >> "$GITHUB_ENV"
       - name: Compile and package the macOS desktop
         working-directory: packages/desktop
@@ -241,10 +265,15 @@ jobs:
           export OPENCODE_RUNE_URL_SCHEME=valimart-harness
           export OPENCODE_RUNE_PROFILE=release-thin
           export OPENCODE_RUNE_PGO_USE=0
+          export OPENCODE_RUNE_SQUIRREL_BRIDGE=0
           export OPENCODE_RUNE_BUNDLE_CLI=1
           export OPENCODE_RUNE_BUNDLE_ASSETS=1
           export OPENCODE_RUNE_BUNDLE_I18N=1
           bash apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/client"
+          app="$RUNNER_TEMP/client/Valimart Harness.app"
+          codesign --verify --deep --strict "$app"
+          test "$("$app/Contents/MacOS/Valimart Harness" --version)" = "opencode-rune $OPENCODE_VERSION (stable)"
+          test "$("$app/Contents/Resources/opencode-cli" --version)" = "valimart v$OPENCODE_VERSION"
           ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/client/Valimart Harness.app" "$RUNNER_TEMP/out/Valimart-Harness-$OPENCODE_VERSION-macos-arm64.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -252,6 +281,7 @@ jobs:
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
           compression-level: 0
+          overwrite: true
           retention-days: 7
 
   publish:
@@ -272,7 +302,7 @@ jobs:
         with:
           name: valimart-production-macos
           path: out
-      - name: Verify both packages and publish one release
+      - name: Verify all packages and publish one release
         working-directory: out
         env:
           GH_TOKEN: ${{ github.token }}
@@ -286,7 +316,7 @@ jobs:
             Valimart-Harness-"$VERSION"-linux-x64.{tar.zst,AppImage} \
             Valimart-Harness-"$VERSION"-macos-arm64.zip \
             Valimart-Gateway-"$VERSION"-{win-x64.zip,linux-x64.tar.gz} \
-            Valimart-TUI-"$VERSION"-{win-x64.exe,linux-x64,macos-arm64}; do
+            Valimart-TUI-"$VERSION"-{win-x64.zip,linux-x64.tar.gz,macos-arm64.tar.gz}; do
             test -s "$asset"
           done
           sha256sum Valimart-* > SHA256SUMS.txt
@@ -295,7 +325,7 @@ jobs:
             test "$(gh release view "$tag" --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)')" = true
           else
             gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Valimart Harness $VERSION" \
-              --notes "Windows x64、Linux x64、macOS arm64 · 客户端、TUI 与网关 $VERSION。桌面端提供 Windows 安装程序、Linux tar.zst/AppImage 和 macOS ZIP。Windows 网关随包提供 Python，Linux 网关需要 Python 3.9+，所有网关需要 Node.js 24。安装程序未做代码签名，请核对 SHA256SUMS.txt。"
+              --notes "桌面与终端客户端 $VERSION 支持 Windows x64、Linux x64 和 macOS Apple Silicon。TUI 解压后将可执行文件加入 PATH，运行 valimart，输入 /valimart 登录。网关支持 Windows x64 和 Linux x64，要求 Node.js 24，Linux 还需要 Python 3.9+。Windows 未签名，macOS 使用本地签名，未经 Apple 公证。请核对 SHA256SUMS.txt。"
           fi
           gh release upload "$tag" Valimart-* SHA256SUMS.txt --clobber
           gh release edit "$tag" --draft=false --latest

@@ -711,5 +711,26 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(Service, make)
 
+// 便携包与上游的包管理器安装可以共存，不能通过 PATH 猜测安装来源后更新或卸载别的产品。
+const releasePage = "https://github.com/ethanfly/valimart-harness/releases"
+const manual = new UpgradeError({
+  title: "Valimart Harness",
+  detail: "下载对应平台的 Valimart 发行包，核对校验清单后替换当前文件。",
+  retry: releasePage,
+})
+export const portable = Layer.succeed(
+  Service,
+  Service.of({
+    run: () => Effect.succeed(undefined),
+    check: () => Effect.succeed({ type: "unavailable" as const, message: manual.detail + " " + releasePage }),
+    apply: () => Effect.fail(manual),
+    method: () => Effect.succeed(undefined),
+    managed: () => Effect.succeed(manual),
+    latest: () => Effect.fail(manual),
+    upgrade: () => Effect.fail(manual),
+    removal: () => undefined,
+  }),
+)
+
 export * as Updater from "./updater"
 export { action, type Action, type Policy } from "./updater-action"
