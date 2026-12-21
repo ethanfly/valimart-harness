@@ -46,7 +46,7 @@ existing installs upgrade in place. See `10-desktop-brand.md`.
 | Employee auth boundary | Session plugin + policy/provider integration | `packages/core/src/plugin/valimart` | No legacy OAuth paths, gateway-only session |
 | FastSH command runner (optional) | Local MCP registration when `VALIMART_FASTSH_PATH` is set | `packages/core/src/plugin/valimart/index.ts` | FastSH exposes `run`, `run_batch`, `session` through the host MCP manager |
 | Browser automation | Upstream native browser plugin and browser MCP tools | `packages/desktop/plugins/browser` | Browser pane, tabs, screenshots, page actions; no WebView added by Valimart |
-| Computer control | The 4.0 source ships a placeholder. The separate native branch has a Windows controller, described in [the migration assessment](25-computer-use.md). | `packages/desktop/plugins/valimart` | Extension entry opens host MCP settings. A local computer-control provider is required. |
+| Computer control | [Windows native controller](25-computer-use.md) on the local Rune client MCP | `packages/desktop/crates/valimart-computer` and the desktop host | Enable Computer use in General. The current local session can select eligible windows, take screenshots and send verified input. |
 | Messaging bots | 4.0 native bot service is not ported 1:1; 5.0 exposes bot integrations through standard MCP servers in host Extensions/MCP settings | `packages/desktop/plugins/valimart` | Extension entry opens Extensions settings; bot providers remain external MCP integrations |
 
 ### Removed 4.0 features

@@ -72,6 +72,7 @@ members = [
     "crates/rune-drive",
     "crates/rune-parts",
     "crates/session-view",
+    "crates/valimart-computer",
     "crates/tar-zst",
     "crates/terminal",
     "crates/update-delta",

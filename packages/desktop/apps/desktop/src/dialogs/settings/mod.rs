@@ -562,6 +562,10 @@ impl SettingsHost for App {
     }
 
     fn on_settings_changed(&mut self) {
+        #[cfg(windows)]
+        if !self.settings.computer_use {
+            crate::rune_mcp::revoke_computer(self);
+        }
         crate::background_notice::sync_keep_running(self.settings.keep_service_running);
         crate::servers::sync_local_server_disabled(self.settings.disable_local_server, self.persists());
         crate::appearance::sync_renderer_boot_marker_on_save(self.settings.renderer, self.persists());

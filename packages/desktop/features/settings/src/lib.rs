@@ -69,6 +69,8 @@ pub struct Settings {
     pub notify: NotifyKinds,
     /// Answer every permission request "once" as it arrives (Desktop's `permissions.autoApprove`).
     pub auto_accept: bool,
+    /// Explicit user opt-in for Windows computer use. Independent of permission auto-approval.
+    pub computer_use: bool,
     /// Projects whose own Auto-accept permissions overrides that default, by project id.
     pub project_auto_accept: BTreeMap<String, bool>,
     /// Desktop's colour theme id (`opencode_ui::themes`); `oc-2` is OpenCode's own.
@@ -195,6 +197,7 @@ impl Default for Settings {
             terminal_placement: DockPlacement::Side,
             notify: NotifyKinds::default(),
             auto_accept: false,
+            computer_use: false,
             project_auto_accept: BTreeMap::new(),
             theme: opencode_ui::themes::DEFAULT.into(),
             reduce_motion: ReduceMotion::default(),
@@ -287,7 +290,7 @@ impl Settings {
         m.insert("foldUserMessages".into(), json!(self.fold_user));
         m.insert("terminalPlacement".into(), json!(self.terminal_placement.name()));
         m.insert("notifications".into(), self.notify.to_json());
-        m.insert("permissions".into(), json!({ "autoApprove": self.auto_accept, "projects": self.project_auto_accept }));
+        m.insert("permissions".into(), json!({ "autoApprove": self.auto_accept, "projects": self.project_auto_accept, "computerUse": self.computer_use }));
         m.insert("theme".into(), json!(self.theme));
         m.insert("reduceMotion".into(), json!(self.reduce_motion.name()));
         m.insert("textRenderer".into(), json!(self.text_renderer.name()));
@@ -337,6 +340,7 @@ impl Settings {
             terminal_placement: DockPlacement::parse(v["terminalPlacement"].as_str()),
             notify: NotifyKinds::from_json(&v["notifications"]),
             auto_accept: v["permissions"]["autoApprove"].as_bool().unwrap_or(false),
+            computer_use: v["permissions"]["computerUse"].as_bool().unwrap_or(false),
             project_auto_accept: v["permissions"]["projects"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_bool()?))).collect()).unwrap_or_default(),
             theme: theme_id(v["theme"].as_str().unwrap_or_default()),
             reduce_motion: ReduceMotion::parse(v["reduceMotion"].as_str()),

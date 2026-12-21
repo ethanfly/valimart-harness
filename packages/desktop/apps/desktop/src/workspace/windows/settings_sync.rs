@@ -91,6 +91,10 @@ impl App {
     pub(crate) fn apply_settings_diff(&mut self, prev: &crate::settings::Settings, tx: &mut rune::Tx) {
         tx.instant();
         #[cfg(windows)]
+        if prev.computer_use && !self.settings.computer_use {
+            crate::rune_mcp::revoke_computer(self);
+        }
+        #[cfg(windows)]
         if prev.close_to_tray && !self.settings.close_to_tray {
             self.reveal();
         }

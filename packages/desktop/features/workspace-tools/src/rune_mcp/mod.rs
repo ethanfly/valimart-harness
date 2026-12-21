@@ -43,7 +43,7 @@ pub const SESSION_NOT_OPEN_ERROR: &str = "This session isn't open in Valimart Ha
 pub const REMOTE_BROWSER_MCP_ERROR: &str =
     "Local browser MCP tools are refused on remote servers to prevent access to the local machine network.";
 pub const REMOTE_HOST_CONTROL_MCP_ERROR: &str =
-    "Local host settings and knobs MCP tools are refused on remote servers.";
+    "Local host controls, including computer use, are refused on remote servers.";
 pub const RPC_ATTACHED_BROWSER_MCP_ERROR: &str =
     "This session is attached to the built-in experimental.browser tools; local browser_* MCP tools are refused.";
 /// Sent in `initialize.result.instructions` for the attached `rune` client MCP server.
@@ -54,9 +54,9 @@ pub fn is_browser_tool(name: &str) -> bool {
     name.starts_with("browser_")
 }
 
-/// Whether an MCP tool name belongs to the host's local `knobs_*` or `settings_*` tool family.
+/// Whether an MCP tool controls the local host and must never be offered to a remote server.
 pub fn is_host_control_tool(name: &str) -> bool {
-    name.starts_with("knobs_") || name.starts_with("settings_")
+    name == "computer_use" || name.starts_with("knobs_") || name.starts_with("settings_")
 }
 
 /// Whether an MCP tool is strictly local-only and stripped from remote `tools/list`.

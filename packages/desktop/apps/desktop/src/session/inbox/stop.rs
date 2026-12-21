@@ -62,6 +62,8 @@ impl App {
     /// settles back to the draft tab cleanly.
     pub fn stop_tx(&mut self, tx: &mut rune::Tx) {
         let Route::Session { id: sid, .. } = (*self.route).clone() else { return };
+        #[cfg(windows)]
+        crate::rune_mcp::revoke_computer(self);
         if self.cancel_start(&sid, tx) {
             return;
         }

@@ -414,6 +414,8 @@
   "rune.settings.general.row.terminalMarks.description": "以一个脚本启动 {{shell}}，标记每条命令、其结束方式和所在文件夹，便于在命令之间跳转。不会修改你的配置文件。",
   "rune.settings.general.row.terminalMarks.descriptionBash": "以一个脚本启动 {{shell}}，标记每条命令、其结束方式和所在文件夹，便于在命令之间跳转。不会修改你的启动文件。仅适用于本机上的服务器。",
   "rune.settings.general.row.terminalMarks.descriptionCmd": "以一个提示符启动 cmd，标记每条命令及其所在文件夹，便于在命令之间跳转。cmd 无法报告命令的结束方式。会保留你自己的提示符。",
+  "rune.settings.general.row.computerUse.description": "允许当前本机会话自动选窗、点击、滚动和输入。窗口标题、截图和输入内容可能发送给模型并保存在会话中。",
+  "rune.settings.general.row.computerUse.title": "电脑操作",
   "rune.settings.general.row.terminalMarks.search": "在终端中标记命令",
   "rune.settings.general.row.terminalMarks.title": "在 {{shell}} 中标记命令",
   "rune.settings.general.row.terminalOptionMeta.description": "Option 加一个键会发送 Esc 和该键，用于 Shell 的按词快捷键。关闭时，Option 输入键盘上的字符，例如 é。",

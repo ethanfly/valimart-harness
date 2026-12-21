@@ -110,6 +110,10 @@ const fn gen_select(
 
 /// Primary General section switch and choice rows in rendered order.
 pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
+    // 扩展页跳转时旧滚动位置可能被重置，授权说明和开关需要在首屏同时可见。
+    #[cfg(windows)]
+    gen_switch("settings-computer-use", "computer-use-switch", key!("rune.settings.general.row.computerUse.title"), key!("rune.settings.general.row.computerUse.description"), |s| s.computer_use, |x, on| x.computer_use = on)
+        .keywords("computer use cua windows screenshot 电脑操作 截图"),
     gen_select(
         "settings-language",
         "settings-language-select",

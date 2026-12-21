@@ -3,6 +3,11 @@
 
 pub use opencode_feature_workspace_tools::rune_mcp::*;
 
+#[cfg(windows)]
+mod computer;
+#[cfg(windows)]
+pub(crate) use computer::revoke as revoke_computer;
+
 use std::sync::{Arc, Mutex};
 
 use opencode_kit::client::Server;
@@ -32,6 +37,8 @@ fn catalog() -> Arc<[McpTool]> {
     }
     let plugin = crate::plugin_host::mcp_tools();
     let mut tools = crate::plugin_host::native::app_control::tools();
+    #[cfg(windows)]
+    tools.push(computer::tool());
     tools.reserve(plugin.len());
     tools.extend(plugin.iter().cloned());
     let built: Arc<[McpTool]> = Arc::from(tools);
@@ -327,6 +334,8 @@ pub(crate) fn on_active(s: &App) {
 
 #[derive(Default)]
 pub(crate) struct PollStamp {
+    #[cfg(windows)]
+    computer: computer::Control,
     sync: std::cell::Cell<Option<SyncInputs>>,
     held_call: std::cell::RefCell<Option<RoutedCall>>,
     mcp_wake: std::cell::Cell<McpWake>,
@@ -511,6 +520,11 @@ impl RuneMcpHost for App {
             return None;
         }
         // The host's own tools answer before any plugin's, woken or not.
+        #[cfg(windows)]
+        if call.name == computer::NAME {
+            computer::dispatch(self, session_id, call);
+            return None;
+        }
         let call = crate::plugin_host::native::app_control::call(self, call, tx)?;
         crate::plugin_host::mcp_call(self, session_id, call, tx)
     }
@@ -608,6 +622,10 @@ pub(crate) fn is_quiet_settled(s: &App, now: f64, full_mode: bool, input_waiting
     let Some(slot) = s.kernel.slots.try_untracked(&RUNE_MCP_STAMP) else {
         return false;
     };
+    #[cfg(windows)]
+    if slot.computer.needs_poll(s) {
+        return false;
+    }
     if slot.held_call.borrow().is_some() {
         return false;
     }
@@ -673,6 +691,10 @@ pub(crate) fn is_quiet_settled(s: &App, now: f64, full_mode: bool, input_waiting
 /// syncs (`prev.is_none()`), unthrottled/headless ticks, and routed MCP calls (`0 ms` latency)
 /// always run immediately, flushing any deferred window sync before executing a call.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    #[cfg(windows)]
+    if let Some(slot) = s.kernel.slots.try_untracked(&RUNE_MCP_STAMP) {
+        slot.computer.poll(s);
+    }
     let now = *s.clock;
     let held = s
         .kernel
@@ -751,6 +773,8 @@ impl App {
     }
 
     pub fn close_rune_mcp(&mut self) {
+        #[cfg(windows)]
+        revoke_computer(self);
         opencode_feature_workspace_tools::rune_mcp::close_rune_mcp(self);
         if let Some(cell) = self.kernel.slots.try_untracked(&RUNE_MCP_STAMP) {
             cell.sync.set(None);

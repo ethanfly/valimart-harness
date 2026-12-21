@@ -84,6 +84,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     const env = {
         I18n,
+        computerSupported: App.Platform === "windows",
         state,
         changed,
         editors,
@@ -487,8 +488,12 @@ module.exports = plugin.defineWindow((ctx) => {
         Layout.OpenSettings("browser.browser")
     }
 
+    actions.openComputerSettings = () => {
+        // 原生电脑操作由宿主管理，直接定位到授权开关，避免误导用户安装第三方 MCP 服务。
+        Layout.OpenSettings("general#settings-computer-use")
+    }
+
     actions.openToolSettings = () => {
-        // 计算机控制与机器人集成由宿主的扩展 / MCP 设置管理，不再打开无指向的通用设置页。
         Layout.OpenSettings("extensions")
     }
 

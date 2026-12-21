@@ -485,6 +485,8 @@ impl App {
             if !rune::Tracked::untracked(&self.timeline_fx.ends).try_reopen_at_end(id) {
                 self.timeline_fx.ends.reopen(id);
             }
+            #[cfg(windows)]
+            crate::rune_mcp::revoke_computer(self);
             *self.route = target_route;
             crate::surfaces::split::on_navigation(self);
             let side = self.kernel.slots.untracked(&crate::panels::SIDE);

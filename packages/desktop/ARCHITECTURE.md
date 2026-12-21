@@ -94,6 +94,7 @@ Shell kernel, UI foundation, headless runtime, platform utilities, and embeddabl
 | `crates/terminal` | `terminal` | Ghostty-VT (`libghostty-vt`) terminal core and PTY WebSocket worker |
 | `crates/update-delta` | `update-delta` | Pure-Rust (`#![forbid(unsafe_code)]`) `ocpatch-v1` (`bidiff`/`bipatch` + Zstd) bundle delta applier (default) and CI patch generator (`--features cli`) |
 | `crates/ureq-web` | `ureq-web` | `wasm32` `ureq`-compatible HTTP shim over browser `fetch` / synchronous `XMLHttpRequest` |
+| `crates/valimart-computer` | `valimart-computer` | Revocable Win32 window selection, client capture and verified input for the local desktop client MCP. The host owns the session and permission gate. |
 | `crates/win-install` | `win-install` | Windows per-user install identity, shortcuts, uninstall/URL-scheme registration, and exe resource embedding |
 
 > Note: `rune-psychoscript` (the app-agnostic pure-Rust PsychoScript JS engine for Rune UIs) lives upstream in `anomalyco/rune` alongside `rune`, `rune-kit`, etc., and is consumed via `[workspace.dependencies]`.

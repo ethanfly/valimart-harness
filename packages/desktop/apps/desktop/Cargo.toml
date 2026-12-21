@@ -185,6 +185,7 @@ rune = { workspace = true, features = ["dbus", "gles"] }
 libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+valimart-computer = { path = "../../crates/valimart-computer" }
 browser-pane = { path = "../../crates/browser-pane", features = ["engine"] }
 # Windows Media Foundation and WASAPI playback, probing, thumbnails, audio I/O, and recording.
 rune = { workspace = true, features = ["windows-media"] }

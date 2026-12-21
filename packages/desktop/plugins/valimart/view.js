@@ -1401,7 +1401,7 @@ function extensionsView(env) {
             ui.settingsList({ key: "valimart-extensions-devices", title: I18n.T("extensions.devicesListTitle") }, [
                 extensionRow(env, "valimart-open-remote", "extensions.remote.title", "extensions.remote.description", "extensions.remote.badge", "server", "extensions.remote.action", () => actions.openRemoteDevice(), false),
                 extensionRow(env, "valimart-open-browser", "extensions.browser.title", "extensions.browser.description", "extensions.browser.badge", "globe", "extensions.browser.action", () => actions.openBrowserSettings(), false),
-                extensionRow(env, "valimart-open-computer", "extensions.computer.title", "extensions.computer.description", "extensions.computer.badge", "monitor", "extensions.computer.action", () => actions.openToolSettings(), false),
+                extensionRow(env, "valimart-open-computer", "extensions.computer.title", "extensions.computer.description", env.computerSupported ? "extensions.computer.badge" : "extensions.unavailable", "monitor", "extensions.computer.action", () => actions.openComputerSettings(), !env.computerSupported),
                 extensionRow(env, "valimart-open-automation", "extensions.automation.title", "extensions.automation.description", "extensions.automation.badge", "clock", "extensions.automation.action", () => actions.openAutomation(), false),
                 extensionRow(env, "valimart-open-bots", "extensions.bots.title", "extensions.bots.description", "extensions.bots.badge", "mcp", "extensions.bots.action", () => actions.openToolSettings(), false),
             ]),

@@ -13,7 +13,7 @@ use crate::App;
 use crate::knobs::agent::{self, Change};
 use crate::settings::{Settings, TerminalMarkShell};
 
-const PERMISSIONS_REFUSAL: &str = "permissions: permission approval policy (permissions.autoApprove, permissions.projects) is strictly user-controlled and cannot be modified by agents.";
+const PERMISSIONS_REFUSAL: &str = "permissions: auto-approval, project overrides and computer use are user-controlled and cannot be modified by agents.";
 const KEYBINDS_REFUSAL: &str = "keybinds: keyboard shortcuts (keybinds, terminal.leaderKey) are strictly user-controlled and cannot be modified by agents. Change them in Settings › Shortcuts.";
 
 /// A settings-patch refusal, outlined so the validation and merge paths keep only a call on each error edge.
