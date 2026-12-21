@@ -540,7 +540,8 @@ export const Plugin = define({
         Effect.gen(function* () {
           const params = new URLSearchParams({ scope })
           if (query.trim()) params.set("query", query.trim())
-          const reply = yield* request(`/desk/memory?${params}`)
+          // 网关有独立的 15 秒上限，留出传输时间接收真实的超时原因。
+          const reply = yield* request(`/desk/memory?${params}`, { timeoutMs: 18_000 })
           return replyResult(reply)
         }),
       )
@@ -912,7 +913,7 @@ export const Plugin = define({
       if (!state.token) return
       editor.add({
         name: "valimart_memory_recall",
-        description: "检索 Valimart 公司工作记忆。scope 可为 personal、role 或 company。",
+        description: "检索 Valimart 工作记忆。传关键词或完整 run 编号查便笺，空查询显示主题和最近便笺。主题数不含便笺。",
         input: Schema.Struct({
           scope: Schema.Literals(["personal", "role", "company"]),
           query: Schema.String,

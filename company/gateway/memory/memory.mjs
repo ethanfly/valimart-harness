@@ -133,6 +133,14 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
         }
         const reply = await readReply(response);
         if (
+          reply?.id === message.id &&
+          reply.result?.isError &&
+          Array.isArray(reply.result.content) &&
+          reply.result.content.some((part) => /^(?:vault_label: [^\n]+\n)?KRouter timed out after \d+ s\.$/.test(part?.text))
+        ) {
+          throw new DOMException("KRouter lookup timed out", "TimeoutError");
+        }
+        if (
           reply?.jsonrpc !== "2.0" ||
           reply.id !== message.id ||
           reply.error ||
@@ -173,8 +181,7 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
       if (!/^topics: \d+ in \d+ groups(?:\r?\n|$)/.test(text))
         throw new Error("Invalid KRouter topic index");
       // 主题别名可能含宿主路径或凭据；只下发索引文本，不透传运行环境信息。
-      const overview = text
-        .replaceAll(token, "[已隐藏]")
+      const overview = redactMemory(text.replaceAll(token, "[已隐藏]"))
         .replace(/\bBearer\s+\S+/gi, "Bearer [已隐藏]")
         .replace(/(\bhttps?:\/\/)[^/\s@]+:[^/\s@]+@/gi, "$1[凭据已隐藏]@")
         .replace(
@@ -191,14 +198,14 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
       if (typeof query !== "string" || !query.trim() || query.length > 2048)
         throw new Error("Invalid memory query");
       const bank = bankFor(principal, scope);
-      const { client } = await connect(principal, scope, deadline(signal));
+      const { client, token } = await connect(principal, scope, deadline(signal));
       const result = await client.ask(query);
       if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
       return {
         scope,
         refused: result.refused,
         page: result.page,
-        how: result.how,
+        how: typeof result.how === "string" ? redactMemory(result.how.replaceAll(token, "[已隐藏]")) : result.how,
         confidence: result.confidence,
       };
     },
@@ -220,7 +227,7 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
         scope,
         refused: result.refused,
         page: result.page,
-        how: result.how,
+        how: typeof result.how === "string" ? redactMemory(result.how.replaceAll(token, "[已隐藏]")) : result.how,
         confidence: result.confidence,
         excerpt,
       };

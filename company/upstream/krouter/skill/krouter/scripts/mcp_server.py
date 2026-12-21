@@ -329,7 +329,8 @@ METRICS = Metrics()
 
 WORKERS = 0                # 每个库常驻几个查询进程；0 = 每次查询起一个进程（老办法）
 REFRESH_EVERY = 2.0        # 常驻进程最多每隔几秒重新检查一次库里的文件
-LOOKUP_TIMEOUT = 120
+# 网关 15 秒即断开，默认的 120 秒会使慢查询继续占用同一个员工的两个检索槽位。
+LOOKUP_TIMEOUT = 12 if os.environ.get("VALIMART_MEMORY_NOTES") == "1" else 120
 # 每个常驻进程各自装一份语义模型和重排模型（实测 1–3 GB 一个），WORKERS 又是按库算的：库一多，进程数是
 # 库数 × WORKERS，只涨不落。所以闲久了就关掉，所有库加起来也有上限，满了先关最久没用的那个。
 IDLE_SECONDS = 600.0       # 常驻进程闲置多久就关掉（模型内存随进程还回去）；0 = 不关
@@ -372,10 +373,9 @@ def _reap_idle() -> None:
             w.close()
 
 
-def _start_worker(vault: str) -> "Worker":
+def _start_worker(vault: str, deadline: float) -> "Worker":
     """A new resident process for `vault`, marked busy, once there is room under MAX_WORKERS: makes room by closing
     the least recently used idle process (of any vault), else waits for one to come free."""
-    deadline = time.monotonic() + LOOKUP_TIMEOUT
     gone: list = []
     try:
         with _LIVE_COND:
@@ -415,7 +415,7 @@ class Worker:
     def __init__(self, vault: str) -> None:
         env = {**os.environ, "OBSIDIAN_VAULT": vault, "KROUTER_REFRESH_EVERY": str(REFRESH_EVERY),
                "PYTHONIOENCODING": "utf-8"}
-        self.proc = subprocess.Popen([sys.executable, str(HERE / "route_worker.py")], stdin=subprocess.PIPE,
+        self.proc = subprocess.Popen([sys.executable, "-B", str(HERE / "route_worker.py")], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True,
                                      encoding="utf-8", bufsize=1)
         self.replies: queue.Queue = queue.Queue()
@@ -477,6 +477,7 @@ class Pool:
         self.lock = threading.Lock()
 
     def ask(self, argv: list[str], env: dict) -> dict:
+        deadline = time.monotonic() + LOOKUP_TIMEOUT
         try:
             w = self.idle.get(timeout=LOOKUP_TIMEOUT)
         except queue.Empty:
@@ -488,10 +489,13 @@ class Pool:
                 else:
                     w = None
             if w is None:
-                w = _start_worker(self.vault)
+                w = _start_worker(self.vault, deadline)
                 with self.lock:
                     self.started = [x for x in self.started if x.alive()] + [w]
-            return w.ask(argv, env, LOOKUP_TIMEOUT)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            return w.ask(argv, env, remaining)
         finally:
             if w is not None:
                 with _LIVE_COND:
@@ -545,10 +549,10 @@ def _route(name: str, query: str, extra_env: dict | None) -> tuple[str, bool]:
             return (text, False)
     env = {**os.environ, "OBSIDIAN_VAULT": vault, **(extra_env or {})}
     try:
-        proc = subprocess.run([sys.executable, str(HERE / "route_knowledge.py"), name, query], env=env,
-                              capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        proc = subprocess.run([sys.executable, "-B", str(HERE / "route_knowledge.py"), name, query], env=env,
+                              capture_output=True, text=True, timeout=LOOKUP_TIMEOUT, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return ("KRouter timed out after 120 s.", True)
+        return (f"KRouter timed out after {LOOKUP_TIMEOUT} s.", True)
     text = (proc.stdout or "").strip()
     if proc.returncode != 0:
         return ((text + "\n" + (proc.stderr or "")).strip()[-2000:] or f"KRouter exited {proc.returncode}", True)
@@ -819,6 +823,12 @@ def call(name: str, args: dict) -> dict:
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if name == "krouter_topics" and os.environ.get("KROUTER_TOPICS") == "1":
         text, err = _route("topics", str(args.get("group") or "").strip(), None)
+        if not err and not args.get("group") and os.environ.get("VALIMART_MEMORY_NOTES") == "1":
+            # 主题与便笺有各自的生命周期，概览保留真实主题数并单列最近便笺。
+            from valimart_notes import find
+            notes = [f"- {rid}  {body}" for rid, body in find(cur_vault(), NOTES, "", 8)]
+            if notes:
+                text += "\n\n最近便笺\n" + "\n".join(notes)
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if name == "krouter_ask":
         query = str(args.get("query") or "").strip()
@@ -828,6 +838,14 @@ def call(name: str, args: dict) -> dict:
         elif rname not in ROUTES:
             text, err = f"route must be one of {', '.join(ROUTES)}", True
         else:
+            # 便笺精确命中无需排队等待语义检索，沿用 SDK 的 bank 标签和候选结果格式。
+            if rname == "search" and os.environ.get("VALIMART_MEMORY_NOTES") == "1":
+                from valimart_notes import find
+                hit = next(find(cur_vault(), NOTES, query, 1), None)
+                if hit:
+                    rid, body = hit
+                    receipt = f"recall_confidence: literal\nrecall:\n- 便笺 {rid} tier=note status=provisional\n  how: {body}"
+                    return {"content": [{"type": "text", "text": labelled(receipt)}], "isError": False}
             text, err = route(rname, query)
     elif name == "krouter_status":
         text, err = route("status", "")

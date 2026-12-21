@@ -163,6 +163,8 @@ export function createKRouterExtras({
         "-I",
         "-X",
         "utf8",
+        // 隔离模式忽略 PYTHONDONTWRITEBYTECODE，显式禁止在发行包或源码目录生成缓存。
+        "-B",
         "-c",
         pipeArguments ? STDIN_BOOTSTRAP : BOOTSTRAP,
         scriptsDir,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -108,6 +108,63 @@ async function fixture(t, externalOrigin) {
   }
   return { engine, memory, request, login, overview, tokenFor };
 }
+
+test("embedded notes are visible by text, receipt and overview across restart only in their bank", { timeout: 60000 }, async (t) => {
+  const f = await fixture(t);
+  const owner = await f.login(carol);
+  const other = await f.login(alice);
+  const note = "测试链路验证 " + "青".repeat(208) + " 蓝色水杉";
+  const save = async (text) => {
+    const res = await f.request("/desk/memory/note", owner, { scope: "personal", text });
+    assert.equal(res.status, 200);
+    return (await res.json()).run;
+  };
+  const query = async (text, cookie = owner, scope = "personal") => {
+    const res = await f.request("/desk/memory?" + new URLSearchParams({ scope, query: text }), cookie);
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const run = await save(note);
+  const second = await save("另一条独立便笺");
+  const duplicate = await save("另一条独立便笺");
+  assert.notEqual(second, duplicate);
+  assert.notEqual(run, second);
+  const summary = (await f.overview("personal", owner)).overview;
+  assert.match(summary, /^topics: 0 in 0 groups/);
+  assert.ok(summary.includes(run) && summary.includes("测试链路验证"));
+  for (const term of ["链路验证", "蓝色水杉", run]) {
+    const hit = await query(term);
+    assert.equal(hit.refused, false);
+    assert.equal(hit.how, note);
+    assert.ok(hit.page.includes(run));
+  }
+  assert.equal((await query(second)).how, "另一条独立便笺");
+  assert.ok(!(await f.overview("personal", other)).overview.includes(note));
+  assert.ok(!JSON.stringify(await query(run, other)).includes(note));
+  assert.ok(!JSON.stringify(await query("链路验证", owner, "company")).includes(note));
+  await f.engine.restart();
+  assert.equal((await query(run)).how, note);
+  const vault = await f.engine.vaultFor(bankFor(carol, "personal"));
+  const day = run.slice(0, 4) + "-" + run.slice(4, 6) + "-" + run.slice(6, 8);
+  const page = join(vault, "05 时间日志", "会话摘录", day + "｜agent 记下.md");
+  const history = join(vault, "90 系统文件", "自动化", "记忆变更记录");
+  await mkdir(history, { recursive: true });
+  await rename(history + ".md", join(history, day + " 235959.md"));
+  assert.equal((await query(run)).how, note);
+  const original = await readFile(page, "utf8");
+  await writeFile(page, original.replace(/^---\r?\n/, "---\nsecret: true\n"));
+  assert.ok(!(await f.overview("personal", owner)).overview.includes(run));
+  await writeFile(page, original);
+  await writeFile(history + ".md", "## " + day + " 23:59 · 撤销 run " + second + "\n");
+  const active = (await f.overview("personal", owner)).overview;
+  assert.ok(!active.includes("- " + second + "  "));
+  assert.ok(active.includes("- " + duplicate + "  "));
+  assert.equal((await query(duplicate)).how, "另一条独立便笺");
+  assert.ok(!JSON.stringify(await query(second)).includes("另一条独立便笺"));
+  await rm(page);
+  assert.ok(!(await f.overview("personal", owner)).overview.includes(run));
+  assert.ok(!JSON.stringify(await query(run)).includes(note));
+});
 
 test(
   "disconnect cancels only the pending memory HTTP request without replay",

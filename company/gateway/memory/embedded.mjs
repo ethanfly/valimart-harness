@@ -185,6 +185,7 @@ export function embeddedKRouter({
         PYTHONUTF8: "1",
         PYTHONDONTWRITEBYTECODE: "1",
         KROUTER_TOPICS: "1",
+        VALIMART_MEMORY_NOTES: "1",
       },
     });
     ended = once(child, "close").catch(() => {});

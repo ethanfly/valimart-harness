@@ -429,6 +429,8 @@ export function portalHandler({
         } catch (error) {
           if (res.destroyed) return;
           if (error.status) throw error;
+          // 超时需要明确提示，不能误报为该员工没有记忆，更不能自动重发写请求。
+          if (error.name === "TimeoutError" && method === "GET") return send(504, "记忆检索超时，请稍后重试。");
           return send(503, "记忆服务暂不可用。");
         } finally {
           res.off("close", cancel);

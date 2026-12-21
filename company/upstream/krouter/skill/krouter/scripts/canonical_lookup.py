@@ -34,7 +34,10 @@ PARTICLES = set("的了着过地得")
 def parse_frontmatter(path: Path) -> dict[str, str]:
     if not path.is_file():
         return {}
-    text = path.read_text(encoding="utf-8", errors="replace")
+    return parse_frontmatter_text(path.read_text(encoding="utf-8", errors="replace"))
+
+
+def parse_frontmatter_text(text: str) -> dict[str, str]:
     if not text.startswith("---"):
         return {}
     parts = text.split("---", 2)

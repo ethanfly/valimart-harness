@@ -117,6 +117,7 @@ test(
     assert.equal(launch.args[0], "-I");
     assert.equal(launch.args[launch.args.indexOf("-c") + 1].includes("sys.path[:0]"), true);
     assert.deepEqual(launch.args.slice(1, 3), ["-X", "utf8"]);
+    assert.ok(launch.args.includes("-B"));
     const child = spawn(launch.pythonBinary, launch.args, {
       env: launch.env,
       stdio: ["pipe", "pipe", "pipe"],

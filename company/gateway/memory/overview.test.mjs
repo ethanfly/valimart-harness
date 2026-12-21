@@ -63,6 +63,13 @@ async function http(t, memory) {
   return () => fetch(`${origin}/desk/memory?scope=personal`);
 }
 
+test("an expired memory read is distinct from an empty result or an unavailable bank", async (t) => {
+  const request = await http(t, { overview: async () => { throw new DOMException("expired", "TimeoutError"); } });
+  const response = await request();
+  assert.equal(response.status, 504);
+  assert.match(await response.text(), /超时/);
+});
+
 test("external KRouter without topics fails closed, never substitutes recall", async (t) => {
   const { memory, calls } = await upstream(t, { disabled: true });
   const request = await http(t, memory);
