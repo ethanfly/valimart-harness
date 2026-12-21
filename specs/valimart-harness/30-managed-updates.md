@@ -28,5 +28,5 @@
 
 1. 正式仓库在 main 构建，发布作业使用专用的 `VALIMART_UPDATE_SIGNING_KEY` 签名。每个版本的 `Valimart-Updates-<版本>.json` 绑定 5 个桌面包和 3 个终端包。密钥轮换需要先分发能够识别新公钥的过渡版。产物签名与 Windows Authenticode 和 Apple 公证相互独立。
 2. 网关服务账户配置 `HUILIMA_GATEWAY_HOME`。使用 `node company/gateway/manage-updates.mjs sync` 同步一次。设置 `VALIMART_UPDATE_SYNC=1` 时生产服务启动后和每小时自动同步，已有独立定时器的部署只使用其中一种。镜像需允许访问正式仓库的 GitHub API 和发布下载域名。保留历史版本以支持回退，定期检查磁盘可用空间。
-3. `node company/gateway/manage-updates.mjs pin 5.0.6` 校验指定版本全部缓存后切换并暂停追新。附加 `--required` 可标记更新。`resume` 重新跟踪最新版本。回退源只影响尚未安装的客户端。TUI 在可执行文件旁的 `.valimart-旧版本-随机后缀` 文件夹中保留上一份程序，退出后可手动换回。客户端设置、会话和网关数据库不参与安装替换。
+3. `node company/gateway/manage-updates.mjs pin 5.0.7` 校验指定版本全部缓存后切换并暂停追新。附加 `--required` 可标记更新。`resume` 重新跟踪最新版本。回退源只影响尚未安装的客户端。TUI 在可执行文件旁的 `.valimart-旧版本-随机后缀` 文件夹中保留上一份程序，退出后可手动换回。客户端设置、会话和网关数据库不参与安装替换。
 4. 支持原受管更新协议的 Windows x64 4.x，先把正式 Windows 安装程序和对应签名索引放到同一目录。在原发版机运行 `node company/gateway/client-releases.mjs bridge <索引文件> <新暂存目录> <原签名私钥文件>`，在隔离环境测试。只将暂存目录发送到网关，验收后才运行 `node company/gateway/client-releases.mjs publish <暂存目录> <网关数据目录> <原公钥文件>`。切换前备份旧清单，恢复时需保留同源已发布的安装器。不能将旧密钥传到网关或仓库。5.x 未安装且仍有可识别的 4.x 安装时使用新的非系统盘目录，不接管旧目录。无可用盘或没有内置原更新地址及公钥时，请手动安装。已安装 5.x 时，旧通道不会替换它。

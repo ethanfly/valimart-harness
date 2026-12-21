@@ -89,6 +89,10 @@ async function inspect(origin: string | undefined, target: string) {
   const release = parseTarget(JSON.parse(Buffer.concat(chunks).toString("utf8")), target, OPENCODE_VERSION)
   if (release) return { ...release, url: new URL(release.url, url) }
 }
+// 正式包的 --version 包含命令名和 v 前缀，直接与裸版本号比较会拒绝所有正版更新。
+export function matchesBinaryVersion(output: string, version: string) {
+  return output.trim() === "valimart v" + version
+}
 async function install(item: NonNullable<Awaited<ReturnType<typeof inspect>>>) {
   const exe = process.execPath
   const dir = dirname(exe)
@@ -115,13 +119,14 @@ async function install(item: NonNullable<Awaited<ReturnType<typeof inspect>>>) {
     const options = { cwd: tmp, windowsHide: true, timeout: 90000, maxBuffer: 65536 }
     await execute(tar, ["-xf", archive, filename], options)
     guard((await lstat(next)).isFile())
-    guard((await execute(next, ["--version"], options)).stdout.trim() === item.version)
+    guard(matchesBinaryVersion((await execute(next, ["--version"], options)).stdout, item.version))
     // 两个会话可能同时确认更新。持锁后重读磁盘版本，禁止旧进程把已更新的文件降级。
     const lock = exe + ".update-lock"
     await mkdir(lock)
     try {
       guard(
-        (await lstat(exe)).isFile() && (await execute(exe, ["--version"], options)).stdout.trim() === OPENCODE_VERSION,
+        (await lstat(exe)).isFile() &&
+          matchesBinaryVersion((await execute(exe, ["--version"], options)).stdout, OPENCODE_VERSION),
       )
       const backup = await mkdtemp(join(dir, ".valimart-" + OPENCODE_VERSION + "-"))
       const previous = join(backup, filename)

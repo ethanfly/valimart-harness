@@ -1037,13 +1037,15 @@ function App() {
         category: "System",
       },
       ...(updates.open
-        ? [{
-            name: "valimart.update",
-            title: "检查 Valimart Harness 更新",
-            slash: { name: "update" },
-            run: () => updates.open?.("manual"),
-            category: "System",
-          }]
+        ? [
+            {
+              name: "valimart.update",
+              title: "检查 Valimart Harness 更新",
+              slash: { name: "update" },
+              run: () => updates.open?.("manual"),
+              category: "System",
+            },
+          ]
         : []),
       {
         name: "opencode.status",

@@ -91,6 +91,9 @@ jobs:
           Copy-Item -LiteralPath $bin -Destination "$root/tui/valimart.exe"
           if ((& "$root/tui/valimart.exe" --version) -ne $reported) { throw 'TUI version mismatch' }
           [IO.Compression.ZipFile]::CreateFromDirectory("$root/tui", "$root/out/Valimart-TUI-$env:OPENCODE_VERSION-win-x64.zip")
+      - name: Check terminal update client and release banner
+        working-directory: packages/cli
+        run: bun test --timeout 30000 test/valimart-updater.test.ts
       - name: Set Windows desktop version
         working-directory: packages/desktop
         shell: bash

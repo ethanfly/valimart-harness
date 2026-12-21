@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { generateKeyPairSync, sign } from "node:crypto"
-import { parseTarget, targetFor } from "../src/services/managed-update"
+import { parseTarget, targetFor, matchesBinaryVersion } from "../src/services/managed-update"
 import { Effect } from "effect"
 import { Updater } from "../src/services/updater"
 
@@ -13,6 +13,12 @@ test("portable Valimart builds never manage an upstream installation", async () 
   expect(check?.type).toBe("unavailable")
   if (check?.type === "unavailable") expect(check.message).toContain("ethanfly/valimart-harness/releases")
   expect(await Effect.runPromise(Effect.flip(updater.upgrade("npm", "9.9.9")))).toBeInstanceOf(Error)
+})
+
+test("version checks accept the actual release banner and reject foreign programs", () => {
+  expect(matchesBinaryVersion("valimart v5.0.5\r\n", "5.0.5")).toBe(true)
+  expect(matchesBinaryVersion("valimart v5.0.5", "5.0.7")).toBe(false)
+  expect(matchesBinaryVersion("5.0.5", "5.0.5")).toBe(false)
 })
 
 test("managed terminal accepts only the signed newer release for this exact platform", () => {
