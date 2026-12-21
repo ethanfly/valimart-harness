@@ -7,6 +7,15 @@
   <a href="https://ethanfly.github.io/valimart-harness/">产品介绍</a>　·　<a href="https://github.com/ethanfly/valimart-harness/releases">下载发行包</a>　·　<a href="company/gateway/README.md">部署网关</a>　·　<a href="https://github.com/ethanfly/valimart-harness/actions/workflows/valimart-production.yml">构建状态</a>
 </p>
 
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
+<details>
+<summary>🌐 切换语言 · Languages</summary>
+
+<strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="README.zht.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <a href="README.br.md">Português (Brasil)</a> · <a href="README.da.md">Dansk</a> · <a href="README.no.md">Norsk</a> · <a href="README.pl.md">Polski</a> · <a href="README.bs.md">Bosanski</a> · <a href="README.gr.md">Ελληνικά</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ar.md">العربية</a> · <a href="README.bn.md">বাংলা</a> · <a href="README.th.md">ไทย</a> · <a href="README.vi.md">Tiếng Việt</a>
+
+</details>
+
 Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放进同一个工作台。在任务详情点「立即开始」，选择本地项目，任务信息会进入会话。你可以继续补充验收条件，让 AI 修改代码、打开浏览器验证页面，或在授权后操作 Windows 应用。
 
 ## 获取桌面端、TUI 与网关

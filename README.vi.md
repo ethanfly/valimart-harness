@@ -1,114 +1,81 @@
 <p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
+  <a href="https://ethanfly.github.io/valimart-harness/"><img src="docs/intro/flower.svg" width="188" alt="Valimart"></a>
 </p>
-<p align="center">Trợ lý lập trình AI mã nguồn mở.</p>
+<h1 align="center">Valimart Harness 5.0</h1>
 <p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
+  <a href="https://ethanfly.github.io/valimart-harness/">Giới thiệu</a> · <a href="https://github.com/ethanfly/valimart-harness/releases">Tải xuống</a> · <a href="company/gateway/README.md">Cổng kết nối doanh nghiệp</a> · <a href="https://github.com/ethanfly/valimart-harness/actions/workflows/valimart-production.yml">GitHub Actions</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <strong>Tiếng Việt</strong></p>
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+<details>
+<summary>🌐 Tiếng Việt · Languages</summary>
 
----
+<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zht.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <a href="README.br.md">Português (Brasil)</a> · <a href="README.da.md">Dansk</a> · <a href="README.no.md">Norsk</a> · <a href="README.pl.md">Polski</a> · <a href="README.bs.md">Bosanski</a> · <a href="README.gr.md">Ελληνικά</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ar.md">العربية</a> · <a href="README.bn.md">বাংলা</a> · <a href="README.th.md">ไทย</a> · <strong>Tiếng Việt</strong>
 
-### Cài đặt
+</details>
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+Valimart Harness tập hợp nhiệm vụ ZenTao, hội thoại dự án, kỹ năng dùng chung và mô hình của công ty. Nếu công ty đã có cổng kết nối, bạn chỉ cần tải một ứng dụng. Cả hai đều tích hợp môi trường chạy.
 
-# Các trình quản lý gói (Package managers)
-npm i -g @opencode/cli@latest      # hoặc bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS và Linux (khuyên dùng, luôn cập nhật)
-brew install opencode              # macOS và Linux (công thức brew chính thức, ít cập nhật hơn)
-sudo pacman -S opencode            # Arch Linux (Bản ổn định)
-paru -S opencode-beta              # Arch Linux (Bản mới nhất từ AUR)
-mise use -g opencode               # Mọi hệ điều hành
-nix run github:anomalyco/opencode  # Nix
-```
+## Tải xuống
 
-> [!TIP]
-> Hãy xóa các phiên bản cũ hơn 0.1.x trước khi cài đặt.
+| Nền tảng | Ứng dụng máy tính · Rust / Rune | Ứng dụng dòng lệnh · TUI | Cổng kết nối doanh nghiệp · Node.js 24 |
+| --- | --- | --- | --- |
+| Thành phần | `Valimart-Harness-*` | `Valimart-TUI-*` | `Valimart-Gateway-*` |
+| Windows x64 | EXE / ZIP | ZIP | ZIP · Python 3.13 |
+| macOS 13+ · Apple Silicon | ZIP | TAR.GZ | — |
+| Linux x64 | AppImage / TAR.ZST | TAR.GZ | TAR.GZ · Python 3.9+ |
 
-### Ứng dụng Desktop (BETA)
+Đối chiếu tệp với `SHA256SUMS.txt` của cùng phiên bản. Bộ cài Windows chưa được ký. Ứng dụng macOS được ký cục bộ và chưa được Apple xác thực. Trên Linux, cấp quyền chạy cho AppImage hoặc giải nén rồi chạy `./bin/valimart-harness`.
 
-OpenCode cũng có sẵn dưới dạng ứng dụng desktop. Tải từ [opencode.ai/download](https://opencode.ai/download).
+### Ứng dụng máy tính
 
-| Nền tảng              | Tải xuống                          |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, hoặc AppImage      |
+Xác nhận cổng được tìm thấy hoặc nhập địa chỉ do quản trị viên cung cấp. Đăng nhập bằng tài khoản nhân viên, chọn dự án và mô hình được cấp quyền. Điều khiển ứng dụng cục bộ trên Windows cần có sự cho phép. Ảnh chụp màn hình và nội dung nhập có thể được gửi đến mô hình.
 
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
+[Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
-#### Thư mục cài đặt
+### Ứng dụng dòng lệnh · Không gian nhóm
 
-Tập lệnh cài đặt sẽ cài OpenCode vào `$HOME/.opencode/bin`.
+Giải nén gói TUI và thêm thư mục chứa `valimart` hoặc `valimart.exe` vào `PATH`. Khởi chạy trong thư mục dự án rồi nhập `/valimart`. Ở trang tổng quan, nhấn `g` để đặt địa chỉ, `l` để đăng nhập và `r` để làm mới.
 
-### Agents (Đại diện)
+~~~sh
+valimart --version
+valimart
+~~~
 
-OpenCode bao gồm hai agent được tích hợp sẵn mà bạn có thể chuyển đổi bằng phím `Tab`.
+### Tìm ghi chú đã lưu
 
-- **build** - Agent mặc định, có toàn quyền truy cập cho công việc lập trình
-- **plan** - Agent chỉ đọc dùng để phân tích và khám phá mã nguồn
-  - Mặc định từ chối việc chỉnh sửa tệp
-  - Hỏi quyền trước khi chạy các lệnh bash
-  - Lý tưởng để khám phá các codebase lạ hoặc lên kế hoạch thay đổi
+Dùng cùng tài khoản và phạm vi để tìm theo từ khóa hoặc mã `run` đầy đủ. Dịch vụ tích hợp hiển thị tối đa tám ghi chú gần nhất dưới danh sách chủ đề. `topics: 0` chỉ đếm chủ đề. Nếu hết thời gian chờ, chỉ cần tìm lại.
 
-Ngoài ra còn có một subagent **general** dùng cho các tìm kiếm phức tạp và tác vụ nhiều bước.
-Agent này được sử dụng nội bộ và có thể gọi bằng cách dùng `@general` trong tin nhắn.
+## Cổng kết nối doanh nghiệp
 
-Tìm hiểu thêm về [agents](https://opencode.ai/docs/agents).
+Cài Node.js 24. Gói Windows đã kèm Python. Linux cần Python 3.9 trở lên. Chạy `start-local.cmd` hoặc `./start-local.sh` trên máy tin cậy. Người hoàn tất thiết lập đầu tiên trở thành quản trị viên. Sao lưu dữ liệu và cấu hình HTTPS trước khi chạy `start-gateway.cmd` hoặc `./start-gateway.sh`.
 
-### Tài liệu
+[http://127.0.0.1:8790/admin/](http://127.0.0.1:8790/admin/) · [GET /healthz](company/gateway/README.md) · `GET /readyz/memory` · `GET /readyz/models`
 
-Để biết thêm thông tin về cách cấu hình OpenCode, [**hãy truy cập tài liệu của chúng tôi**](https://opencode.ai/docs).
+~~~sh
+node company/gateway/server.mjs --version
+~~~
 
-### Đóng góp
+## Phát triển và phát hành
 
-Nếu bạn muốn đóng góp cho OpenCode, vui lòng đọc [tài liệu hướng dẫn đóng góp](./CONTRIBUTING.md) trước khi gửi pull request.
+[Bun 1.4.4](https://bun.sh/) · [Node.js 24](https://nodejs.org/) · [Rust 1.99.1](packages/desktop/rust-toolchain.toml)
 
-### Xây dựng trên nền tảng OpenCode
+~~~sh
+bun install --frozen-lockfile
+bun run check
+~~~
 
-Nếu bạn đang làm việc trên một dự án liên quan đến OpenCode và sử dụng "opencode" như một phần của tên dự án, ví dụ "opencode-dashboard" hoặc "opencode-mobile", vui lòng thêm một ghi chú vào README của bạn để làm rõ rằng dự án đó không được xây dựng bởi đội ngũ OpenCode và không liên kết với chúng tôi dưới bất kỳ hình thức nào.
+| Thành phần | Lệnh |
+| --- | --- |
+| [CLI / TUI](packages/cli) | `bun run dev` |
+| [Ứng dụng máy tính](packages/desktop) | `bun run dev:desktop` |
+| [Cổng kết nối doanh nghiệp](company/gateway) | `node company/gateway/server.mjs local` |
 
----
+Thay đổi mã sản phẩm trên `main` sẽ tự động tạo các gói có cùng thẻ `vX.Y.Z`. Chạy lại vẫn giữ nguyên số phiên bản. Hãy nâng cấp cổng riêng và giữ lại thư mục dữ liệu.
 
-**Tham gia cộng đồng của chúng tôi** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+[GitHub Releases](https://github.com/ethanfly/valimart-harness/releases) · [GitHub Pages](https://ethanfly.github.io/valimart-harness/) · [CI](.github/workflows/valimart-production.yml)
+
+## Giấy phép
+
+Valimart phát triển độc lập dự án này dựa trên [OpenCode](https://github.com/anomalyco/opencode). [MIT](LICENSE) · [KRouter](company/upstream/krouter/LICENSE) · [Rust / Rune](packages/desktop/THIRD_PARTY_NOTICES.md)

@@ -1,114 +1,81 @@
 <p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="Logo do OpenCode">
-    </picture>
-  </a>
+  <a href="https://ethanfly.github.io/valimart-harness/"><img src="docs/intro/flower.svg" width="188" alt="Valimart"></a>
 </p>
-<p align="center">O agente de programação com IA de código aberto.</p>
+<h1 align="center">Valimart Harness 5.0</h1>
 <p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
+  <a href="https://ethanfly.github.io/valimart-harness/">Visão geral</a> · <a href="https://github.com/ethanfly/valimart-harness/releases">Downloads</a> · <a href="company/gateway/README.md">Gateway corporativo</a> · <a href="https://github.com/ethanfly/valimart-harness/actions/workflows/valimart-production.yml">GitHub Actions</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <strong>Português (Brasil)</strong></p>
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+<details>
+<summary>🌐 Português (Brasil) · Languages</summary>
 
----
+<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zht.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <strong>Português (Brasil)</strong> · <a href="README.da.md">Dansk</a> · <a href="README.no.md">Norsk</a> · <a href="README.pl.md">Polski</a> · <a href="README.bs.md">Bosanski</a> · <a href="README.gr.md">Ελληνικά</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ar.md">العربية</a> · <a href="README.bn.md">বাংলা</a> · <a href="README.th.md">ไทย</a> · <a href="README.vi.md">Tiếng Việt</a>
 
-### Instalação
+</details>
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+O Valimart Harness reúne tarefas do ZenTao, conversas do projeto, habilidades compartilhadas e modelos da empresa. Se a equipe já tem um gateway, basta baixar um dos clientes. Os dois incluem o ambiente de execução.
 
-# Gerenciadores de pacotes
-npm i -g @opencode/cli@latest      # ou bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS e Linux (recomendado, sempre atualizado)
-brew install opencode              # macOS e Linux (fórmula oficial do brew, atualiza menos)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # qualquer sistema
-nix run github:anomalyco/opencode  # Nix
-```
+## Downloads
 
-> [!TIP]
-> Remova versões anteriores a 0.1.x antes de instalar.
+| Plataforma | Aplicativo para desktop · Rust / Rune | Cliente de terminal · TUI | Gateway corporativo · Node.js 24 |
+| --- | --- | --- | --- |
+| Componente | `Valimart-Harness-*` | `Valimart-TUI-*` | `Valimart-Gateway-*` |
+| Windows x64 | EXE / ZIP | ZIP | ZIP · Python 3.13 |
+| macOS 13+ · Apple Silicon | ZIP | TAR.GZ | — |
+| Linux x64 | AppImage / TAR.ZST | TAR.GZ | TAR.GZ · Python 3.9+ |
 
-### App desktop (BETA)
+Confira o arquivo com o `SHA256SUMS.txt` da mesma versão. O instalador do Windows não é assinado. O aplicativo para macOS tem assinatura ad hoc, sem notarização da Apple. No Linux, dê permissão de execução ao AppImage ou extraia o pacote e execute `./bin/valimart-harness`.
 
-O OpenCode também está disponível como aplicativo desktop. Baixe em [opencode.ai/download](https://opencode.ai/download).
+### Aplicativo para desktop
 
-| Plataforma            | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm` ou AppImage         |
+Confirme o gateway detectado ou informe o endereço fornecido pelo administrador. Entre com sua conta corporativa e escolha o projeto e o modelo. O controle de aplicativos locais exige permissão no Windows. Capturas de tela e dados digitados podem ser enviados ao modelo.
 
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
+[Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
-#### Diretório de instalação
+### Cliente de terminal · Espaço da equipe
 
-O script de instalação instala o OpenCode em `$HOME/.opencode/bin`.
+Extraia o pacote TUI e adicione a pasta de `valimart` ou `valimart.exe` ao `PATH`. Inicie o cliente na pasta do projeto e digite `/valimart`. Na visão geral, pressione `g` para configurar o endereço, `l` para entrar e `r` para atualizar os dados.
 
-### Agents
+~~~sh
+valimart --version
+valimart
+~~~
 
-O OpenCode inclui dois agents integrados, que você pode alternar com a tecla `Tab`.
+### Consultar notas salvas
 
-- **build** - Padrão, agent com acesso total para trabalho de desenvolvimento
-- **plan** - Agent somente leitura para análise e exploração de código
-  - Nega edições de arquivos por padrão
-  - Pede permissão antes de executar comandos bash
-  - Ideal para explorar codebases desconhecidas ou planejar mudanças
+Use a mesma conta e o mesmo escopo. Pesquise por palavra-chave ou pelo identificador `run` completo. O serviço integrado mostra até oito notas recentes abaixo do índice. `topics: 0` só informa a quantidade de tópicos. Se o tempo se esgotar, repita apenas a consulta.
 
-Também há um subagent **general** para buscas complexas e tarefas em várias etapas.
-Ele é usado internamente e pode ser invocado com `@general` nas mensagens.
+## Gateway corporativo
 
-Saiba mais sobre [agents](https://opencode.ai/docs/agents).
+Instale o Node.js 24. O pacote Windows inclui Python. No Linux, use Python 3.9 ou posterior. Execute `start-local.cmd` ou `./start-local.sh` em um computador confiável. Quem concluir a configuração inicial terá acesso administrativo. Faça backup dos dados e configure HTTPS antes de executar `start-gateway.cmd` ou `./start-gateway.sh`.
 
-### Documentação
+[http://127.0.0.1:8790/admin/](http://127.0.0.1:8790/admin/) · [GET /healthz](company/gateway/README.md) · `GET /readyz/memory` · `GET /readyz/models`
 
-Para mais informações sobre como configurar o OpenCode, [**veja nossa documentação**](https://opencode.ai/docs).
+~~~sh
+node company/gateway/server.mjs --version
+~~~
 
-### Contribuir
+## Desenvolvimento e versões
 
-Se você tem interesse em contribuir com o OpenCode, leia os [contributing docs](./CONTRIBUTING.md) antes de enviar um pull request.
+[Bun 1.4.4](https://bun.sh/) · [Node.js 24](https://nodejs.org/) · [Rust 1.99.1](packages/desktop/rust-toolchain.toml)
 
-### Construindo com OpenCode
+~~~sh
+bun install --frozen-lockfile
+bun run check
+~~~
 
-Se você estiver trabalhando em um projeto relacionado ao OpenCode e estiver usando "opencode" como parte do nome (por exemplo, "opencode-dashboard" ou "opencode-mobile"), adicione uma nota no README para deixar claro que não foi construído pela equipe do OpenCode e não é afiliado a nós de nenhuma forma.
+| Componente | Comando |
+| --- | --- |
+| [CLI / TUI](packages/cli) | `bun run dev` |
+| [Aplicativo para desktop](packages/desktop) | `bun run dev:desktop` |
+| [Gateway corporativo](company/gateway) | `node company/gateway/server.mjs local` |
 
----
+Alterações no código de produção da `main` geram os clientes e o gateway com a mesma tag `vX.Y.Z`. Reexecutar a compilação mantém o número. Atualize o gateway separadamente e preserve a pasta de dados.
 
-**Junte-se à nossa comunidade** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+[GitHub Releases](https://github.com/ethanfly/valimart-harness/releases) · [GitHub Pages](https://ethanfly.github.io/valimart-harness/) · [CI](.github/workflows/valimart-production.yml)
+
+## Licença
+
+A Valimart mantém este projeto independente baseado no [OpenCode](https://github.com/anomalyco/opencode). [MIT](LICENSE) · [KRouter](company/upstream/krouter/LICENSE) · [Rust / Rune](packages/desktop/THIRD_PARTY_NOTICES.md)

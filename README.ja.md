@@ -1,114 +1,81 @@
 <p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
+  <a href="https://ethanfly.github.io/valimart-harness/"><img src="docs/intro/flower.svg" width="188" alt="Valimart"></a>
 </p>
-<p align="center">オープンソースのAIコーディングエージェント。</p>
+<h1 align="center">Valimart Harness 5.0</h1>
 <p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
+  <a href="https://ethanfly.github.io/valimart-harness/">製品紹介</a> · <a href="https://github.com/ethanfly/valimart-harness/releases">ダウンロード</a> · <a href="company/gateway/README.md">社内ゲートウェイ</a> · <a href="https://github.com/ethanfly/valimart-harness/actions/workflows/valimart-production.yml">GitHub Actions</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <strong>日本語</strong></p>
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+<details>
+<summary>🌐 日本語 · Languages</summary>
 
----
+<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zht.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko.md">한국어</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.it.md">Italiano</a> · <a href="README.br.md">Português (Brasil)</a> · <a href="README.da.md">Dansk</a> · <a href="README.no.md">Norsk</a> · <a href="README.pl.md">Polski</a> · <a href="README.bs.md">Bosanski</a> · <a href="README.gr.md">Ελληνικά</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.ar.md">العربية</a> · <a href="README.bn.md">বাংলা</a> · <a href="README.th.md">ไทย</a> · <a href="README.vi.md">Tiếng Việt</a>
 
-### インストール
+</details>
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+Valimart Harness では、禅道（ZenTao）のタスク、プロジェクトの会話、共有スキル、社内モデルを一か所で扱えます。社内にゲートウェイがあれば、実行環境を同梱したデスクトップ版かターミナル版を選ぶだけです。
 
-# パッケージマネージャー
-npm i -g @opencode/cli@latest      # bun/pnpm/yarn でもOK
-brew install anomalyco/tap/opencode-v2 # macOS と Linux（推奨。常に最新）
-brew install opencode              # macOS と Linux（公式 brew formula。更新頻度は低め）
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # どのOSでも
-nix run github:anomalyco/opencode  # Nix
-```
+## ダウンロード
 
-> [!TIP]
-> インストール前に 0.1.x より古いバージョンを削除してください。
+| 対応環境 | デスクトップアプリ · Rust / Rune | ターミナル版 · TUI | 社内ゲートウェイ · Node.js 24 |
+| --- | --- | --- | --- |
+| コンポーネント | `Valimart-Harness-*` | `Valimart-TUI-*` | `Valimart-Gateway-*` |
+| Windows x64 | EXE / ZIP | ZIP | ZIP · Python 3.13 |
+| macOS 13+ · Apple Silicon | ZIP | TAR.GZ | — |
+| Linux x64 | AppImage / TAR.ZST | TAR.GZ | TAR.GZ · Python 3.9+ |
 
-### デスクトップアプリ (BETA)
+同じリリースの `SHA256SUMS.txt` と照合してください。Windows 版は未署名です。macOS 版はアドホック署名済みで、Apple の公証は受けていません。Linux では AppImage に実行権限を付けるか、展開後に `./bin/valimart-harness` を実行します。
 
-OpenCode はデスクトップアプリとしても利用できます。[opencode.ai/download](https://opencode.ai/download) からダウンロードしてください。
+### デスクトップアプリ
 
-| プラットフォーム      | ダウンロード                       |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`、`.rpm`、または AppImage    |
+検出されたゲートウェイを確認するか、管理者から受け取ったアドレスを入力します。社員アカウントでログインし、プロジェクトとモデルを選択します。ブラウザーの初回利用時にエンジンをダウンロードする場合があります。ローカルアプリの操作は Windows 限定で、許可が必要です。画面や入力内容がモデルに送信されることがあります。
 
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
+[Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
-#### インストールディレクトリ
+### ターミナル版 · 社内ワークスペース
 
-インストールスクリプトは、OpenCode を `$HOME/.opencode/bin` にインストールします。
+TUI を展開し、`valimart` または `valimart.exe` があるディレクトリを `PATH` に追加します。プロジェクト内で起動して `/valimart` を入力します。概要画面では `g` で接続先を設定し、`l` でログイン、`r` で更新します。タスク、通知、使用量を確認できます。
 
-### Agents
+~~~sh
+valimart --version
+valimart
+~~~
 
-OpenCode には組み込みの Agent が2つあり、`Tab` キーで切り替えられます。
+### 保存したメモの検索
 
-- **build** - デフォルト。開発向けのフルアクセス Agent
-- **plan** - 分析とコード探索向けの読み取り専用 Agent
-  - デフォルトでファイル編集を拒否
-  - bash コマンド実行前に確認
-  - 未知のコードベース探索や変更計画に最適
+保存時と同じアカウントと範囲で、キーワードか `run` 番号全体を検索します。内蔵サービスはトピック一覧の下に最新の有効なメモを 8 件まで表示します。`topics: 0` はトピック数だけを示します。タイムアウト時は検索だけをやり直してください。
 
-また、複雑な検索やマルチステップのタスク向けに **general** サブ Agent も含まれています。
-内部的に使用されており、メッセージで `@general` と入力して呼び出せます。
+## 社内ゲートウェイ
 
-[agents](https://opencode.ai/docs/agents) の詳細はこちら。
+Node.js 24 を用意します。Windows 版には Python が同梱されています。Linux では Python 3.9 以上が必要です。信頼できる端末で `start-local.cmd` または `./start-local.sh` を実行します。最初に設定を完了した人が管理者になります。本番環境ではデータをバックアップし、HTTPS を設定してから `start-gateway.cmd` または `./start-gateway.sh` を実行します。
 
-### ドキュメント
+[http://127.0.0.1:8790/admin/](http://127.0.0.1:8790/admin/) · [GET /healthz](company/gateway/README.md) · `GET /readyz/memory` · `GET /readyz/models`
 
-OpenCode の設定については [**ドキュメント**](https://opencode.ai/docs) を参照してください。
+~~~sh
+node company/gateway/server.mjs --version
+~~~
 
-### コントリビュート
+## 開発とリリース
 
-OpenCode に貢献したい場合は、Pull Request を送る前に [contributing docs](./CONTRIBUTING.md) を読んでください。
+[Bun 1.4.4](https://bun.sh/) · [Node.js 24](https://nodejs.org/) · [Rust 1.99.1](packages/desktop/rust-toolchain.toml)
 
-### OpenCode の上に構築する
+~~~sh
+bun install --frozen-lockfile
+bun run check
+~~~
 
-OpenCode に関連するプロジェクトで、名前に "opencode"（例: "opencode-dashboard" や "opencode-mobile"）を含める場合は、そのプロジェクトが OpenCode チームによって作られたものではなく、いかなる形でも関係がないことを README に明記してください。
+| コンポーネント | コマンド |
+| --- | --- |
+| [CLI / TUI](packages/cli) | `bun run dev` |
+| [デスクトップアプリ](packages/desktop) | `bun run dev:desktop` |
+| [社内ゲートウェイ](company/gateway) | `node company/gateway/server.mjs local` |
 
----
+`main` の製品コードの変更で自動ビルドが始まります。デスクトップ版、TUI、ゲートウェイは同じ `vX.Y.Z` タグを使います。再実行時も番号は同じです。稼働中のゲートウェイはデータを引き継いで別途更新します。
 
-**コミュニティに参加** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+[GitHub Releases](https://github.com/ethanfly/valimart-harness/releases) · [GitHub Pages](https://ethanfly.github.io/valimart-harness/) · [CI](.github/workflows/valimart-production.yml)
+
+## ライセンス
+
+Valimart が [OpenCode](https://github.com/anomalyco/opencode) をベースに独自に開発・保守しています。 [MIT](LICENSE) · [KRouter](company/upstream/krouter/LICENSE) · [Rust / Rune](packages/desktop/THIRD_PARTY_NOTICES.md)
