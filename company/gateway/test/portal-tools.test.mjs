@@ -138,6 +138,29 @@ async function assertJsonError(response, status, message) {
   assert.deepEqual(await response.json(), { error: { message } });
 }
 
+test("a full Qwen native generation endpoint keeps its configured prefix and receives native messages", async (t) => {
+  const model = "qwen-image-3.0-pro";
+  const path = "/team/v1/services/aigc/multimodal-generation/generation";
+  let calls = 0;
+  const upstream = await listen(t, (call, res) => {
+    if (call.path !== path) return res.writeHead(404).end();
+    assert.equal(call.body.model, model);
+    assert.deepEqual(call.body.input.messages, [{ role: "user", content: [{ text: "example prompt" }] }]);
+    assert.equal(call.body.parameters.response_format, "b64_json");
+    calls++;
+    res.end(JSON.stringify({ output: { choices: [{ finish_reason: "stop", message: { content: [{ image: "data:image/png;base64," + png }] } }] } }));
+  });
+  const { request, json, login } = await gatewayFixture(t, { settingsAdmin: "fixture.employee" }, { HUILIMA_CPA_IMAGE_MODEL: model });
+  const save = await request("/admin/settings/endpoints", { cookie: await login("admin"), data: {
+    mode: "model", action: "save-endpoint", endpoint: upstream.origin + path, "protocol-images": "on", models: model,
+  } });
+  assert.equal(save.status, 303);
+  const response = await json(imageApi, { prompt: "example prompt" }, { cookie: await login() });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 200);
+  assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"), png);
+});
+
 test("DashScope public Qwen image endpoint uses its native API and returns a bounded PNG", async (t) => {
   const host = "https://dashscope.aliyuncs.com";
   const model = "qwen-image-3.0";

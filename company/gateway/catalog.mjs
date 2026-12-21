@@ -370,19 +370,22 @@ export function modelRegistryCatalog({
       if (!route) throw new Error("Image model is unavailable");
       const payload = JSON.parse(init.body);
       const endpoint = new URL(route.endpoint);
-      // 百炼公共域名的兼容 Images 路径返回 404。Qwen Image 3.0 原生同步接口直接返回 PNG。
-      if (endpoint.protocol === "https:" && !endpoint.port &&
-          ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(endpoint.hostname) &&
-          ["/", "/compatible-mode"].includes(endpoint.pathname) &&
-          /^qwen-image-3\.0(?:-pro)?$/.test(route.rawId)) {
-        return request(route.endpoint, "/api/v1/services/aigc/multimodal-generation/generation", {
+      // 部署时可能配置了完整的原生生成路径，追加兼容接口后缀会导致上游 404、网关 502。
+      // 只有百炼公共根地址需要改写路径，私有前缀和凭据均保留在管理员选定的端点。
+      const nativePath = "/multimodal-generation/generation";
+      const complete = endpoint.pathname.replace(/\/+$/, "").endsWith(nativePath);
+      const publicRoot = endpoint.protocol === "https:" && !endpoint.port &&
+        ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(endpoint.hostname) &&
+        ["/", "/compatible-mode"].includes(endpoint.pathname);
+      if ((complete || publicRoot) && /^qwen-image-3\.0(?:-pro)?$/.test(route.rawId)) {
+        return request(route.endpoint, complete ? "" : "/api/v1/services/aigc" + nativePath, {
           ...init,
           body: JSON.stringify({
             model: route.rawId,
             input: { messages: [{ role: "user", content: [{ text: payload.prompt }] }] },
             parameters: { n: 1, size: "1024*1024", response_format: "b64_json", prompt_extend: false, enable_thinking: false },
           }),
-        }, { protocol: "images", urlRoot: endpoint.origin });
+        }, { protocol: "images", urlRoot: complete ? route.endpoint : endpoint.origin });
       }
       return forward(route, path, {
         ...init,
