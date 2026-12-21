@@ -358,6 +358,11 @@ export async function startGateway(
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  if (process.argv.length === 3 && process.argv[2] === "--version") {
+    const manifest = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
+    process.stdout.write(manifest.version + "\n");
+    process.exit(0);
+  }
   const local = process.argv.length === 3 && process.argv[2] === "local";
   const home = local ? localGatewayHome() : process.env.HUILIMA_GATEWAY_HOME;
   const tenantId = local ? "local" : process.env.HUILIMA_TENANT_ID;

@@ -43,7 +43,8 @@ await cp(join(root, "company/models"), join(output, "company/models"), {
   filter: omit,
 });
 await mkdir(join(output, "company/upstream/krouter"), { recursive: true });
-for (const path of ["sdk", "skill", "template", "LICENSE", "README.md", "CHANGELOG.md"]) {
+// 5.0 只随项目分发 KRouter 运行目录和许可证，旧版的上游说明文件没有随源码迁入。
+for (const path of ["sdk", "skill", "template", "LICENSE"]) {
   await cp(
     join(root, "company/upstream/krouter", path),
     join(output, "company/upstream/krouter", path),
@@ -75,7 +76,7 @@ async function copyRuntimeDependency(name, require, nodeModules) {
   }
 }
 const require = createRequire(import.meta.url);
-for (const dependency of ["ws", "mysql2"]) {
+for (const dependency of ["ws", "mysql2", "yaml"]) {
   await copyRuntimeDependency(dependency, require, join(output, "node_modules"));
 }
 await cp(join(root, "LICENSE"), join(output, "LICENSE"));

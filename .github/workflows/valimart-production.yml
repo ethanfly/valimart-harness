@@ -1,0 +1,148 @@
+name: Valimart production
+run-name: Windows x64 · Valimart Harness · ${{ github.run_number }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - "company/**"
+      - "script/**"
+      - "patches/**"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - ".github/actions/setup-bun/**"
+      - ".github/workflows/valimart-production.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: valimart-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'ethanfly/valimart-harness' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
+    env:
+      HUSKY: "0"
+      OPENCODE_CHANNEL: latest
+      OPENCODE_RUNE_BUILD_CHANNEL: stable
+      OPENCODE_RUNE_WINDOW_TITLE: Valimart Harness
+      OPENCODE_RUNE_BUNDLE_ID: net.valimart.harness
+      OPENCODE_RUNE_URL_SCHEME: valimart-harness
+      OPENCODE_TARGET: windows-x64-baseline
+      CARGO_BUILD_JOBS: "3"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Enable Windows long paths
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          cache: "false"
+      - name: Verify release rules and stamp this checkout
+        id: stamp
+        run: |
+          node --test script/valimart-release.test.mjs
+          if ($LASTEXITCODE) { throw 'Release checks failed' }
+          $version = node script/valimart-release.mjs --stamp
+          if ($LASTEXITCODE -or !$version) { throw 'Could not calculate version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "OPENCODE_VERSION=$version" >> $env:GITHUB_ENV
+          "OPENCODE_RUNE_VERSION=$version" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/out" | Out-Null
+      - name: Package gateway and verify isolated startup
+        run: |
+          $root = $env:RUNNER_TEMP
+          $zip = "$root/python.zip"
+          Invoke-WebRequest 'https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip' -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash $zip).Hash -ne '76F238F606250C87C6BEAC75DCCD35EE99070A13490555936ABB6CB64ECCE3D0') { throw 'Python checksum mismatch' }
+          Expand-Archive $zip "$root/python"
+          node company/gateway/package-windows.mjs "--output=$root/gateway" "--python=$root/python"
+          if ($LASTEXITCODE) { throw 'Gateway packaging failed' }
+          $reported = node "$root/gateway/company/gateway/server.mjs" --version
+          if ($LASTEXITCODE -or $reported -ne $env:OPENCODE_VERSION) { throw 'Gateway version mismatch' }
+          node script/valimart-gateway-smoke.mjs "$root/gateway"
+          if ($LASTEXITCODE) { throw 'Gateway startup failed' }
+          [IO.Compression.ZipFile]::CreateFromDirectory("$root/gateway", "$root/out/Valimart-Gateway-$reported-win-x64.zip")
+      - name: Compile the Valimart CLI from this commit
+        run: |
+          bun packages/cli/script/build.ts --skip-install --skip-web-ui
+          if ($LASTEXITCODE) { throw 'CLI compilation failed' }
+          $bin = (Resolve-Path packages/cli/dist/cli-windows-x64-baseline/bin/opencode.exe).Path
+          $reported = (& $bin --version | Out-String).Trim()
+          if ($LASTEXITCODE -or $reported -ne "opencode v$env:OPENCODE_VERSION") { throw "Unexpected CLI version $reported" }
+          "OPENCODE_RUNE_CLI_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Set Windows desktop version
+        working-directory: packages/desktop
+        shell: bash
+        run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+      - name: Compile and package the stable desktop
+        working-directory: packages/desktop
+        run: |
+          $root = $env:RUNNER_TEMP
+          $v = $env:OPENCODE_VERSION
+          cargo --version
+          if ($LASTEXITCODE) { throw 'Rust toolchain missing' }
+          ./apps/installer/scripts/package.ps1 -Out "$root/client" -Arch x64 -Profile release-thin -NoPgo
+          if ($LASTEXITCODE) { throw 'Desktop packaging failed' }
+          $stem = "$root/client/OpenCode-Rune-$v-windows-x64"
+          Copy-Item -LiteralPath "$stem-setup.exe" -Destination "$root/out/Valimart-Harness-$v-win-x64.exe"
+          Copy-Item -LiteralPath "$stem.zip" -Destination "$root/out/Valimart-Harness-$v-win-x64.zip"
+          $zip = [IO.Compression.ZipFile]::OpenRead("$stem.zip")
+          try {
+            foreach ($file in @('opencode-cli.exe','opencode-cli.version','opencode-desktop.exe','opencode-desktop.dll')) {
+              if (!$zip.GetEntry($file).Length) { throw "Missing $file" }
+            }
+          } finally { $zip.Dispose() }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: valimart-production
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: valimart-production
+          path: out
+      - name: Verify both packages and publish one release
+        working-directory: out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          for asset in Valimart-Harness-"$VERSION"-win-x64.{exe,zip} Valimart-Gateway-"$VERSION"-win-x64.zip; do
+            test -s "$asset"
+          done
+          sha256sum Valimart-* > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            test "$(gh release view "$tag" --json isDraft,targetCommitish --jq '.isDraft and (.targetCommitish == env.GITHUB_SHA)')" = true
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Valimart Harness $VERSION" \
+              --notes "Windows x64 · 客户端与网关 $VERSION。桌面端可选择安装程序或 ZIP 包。网关需要 Node.js 24，随包提供 Python 和 KRouter。安装程序未做代码签名，请核对 SHA256SUMS.txt。"
+          fi
+          gh release upload "$tag" Valimart-* SHA256SUMS.txt --clobber
+          gh release edit "$tag" --draft=false --latest
