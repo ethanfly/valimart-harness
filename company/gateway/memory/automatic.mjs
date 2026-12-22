@@ -31,7 +31,9 @@ export function createAutomaticMemory({
   distill,
   clock = Date.now,
   idleMs = IDLE_MS,
-  recallTimeoutMs = 5500,
+  // 三个 bank 可能同时唤醒 KRouter 常驻进程并刷新冷索引。6 秒会把正常冷启动误判成失败。
+  // 这是有界预算，调用方断开、退出或隐私撤销仍由 requestSignal 立即取消。
+  recallTimeoutMs = 45_000,
 }) {
   const store = automaticMemoryStore(file, tenantId, clock);
   const lifetime = new AbortController();

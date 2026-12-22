@@ -563,8 +563,8 @@ export const Plugin = define({
         Effect.gen(function* () {
           const params = new URLSearchParams({ scope })
           if (query.trim()) params.set("query", query.trim())
-          // 网关有独立的 15 秒上限，留出传输时间接收真实的超时原因。
-          const reply = yield* request(`/desk/memory?${params}`, { timeoutMs: 18_000 })
+          // 网关记忆检索允许冷启动和索引刷新，客户端预算略高于网关上限以接收明确结果。
+          const reply = yield* request(`/desk/memory?${params}`, { timeoutMs: 48_000 })
           return replyResult(reply)
         }),
       )

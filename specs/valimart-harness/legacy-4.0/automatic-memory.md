@@ -81,6 +81,7 @@ sequenceDiagram
 回环 relay 固定路径 POST /v1/company-memory/{recall,turn,seal}、GET /v1/company-memory/status；映射网关 /desk/memory/automatic/{recall,turn,seal,status}。沿用严格 Host、进程 Bearer、无 Origin/查询、同源 Cookie 与退出撤销规则，凭据不下发 renderer。网关 POST 必须同源 Origin；所有操作重新验证当前员工。
 
 - recall: {sessionID,turnID,query} -> {enabled,memories:[{scope,page,how?,confidence?}]}。query 最多2048字符；跨三个范围总片段最多6000字符，超时降级。仅在自动记录开启且员工具有个人写权限时，将个人 bank 的成功召回或明确拒答写入个人查询日志，供再整理读取；角色/公司结果不写日志。日志按 sessionID/turnID 幂等、脱敏，不记录失败/超时/取消或隐私会话。停记取消该会话在途查询日志写入，不授权写共享范围。
+- 召回的服务端总预算为 45 秒，覆盖 KRouter 常驻进程首次启动、索引刷新和三个 bank 的并行读取。客户端断开、员工退出、关闭服务或隐私撤销仍立即取消。单个范围失败时保留其他已完成范围，不能把超时伪装成“没有记忆”，下一次查询可以重新尝试。
 - turn: {sessionID,turnID,user,assistant,outcome} -> {accepted:true,...}。ID 为1..128字符安全标识；user/assistant 最大16000/24000 Unicode字符，HTTP JSON有界；outcome为completed/cancelled/failed。仅文本。默认成功/中断轮次均可归档，只有completed作为提炼事实输入；失败轮次不产生成功经验。若 user 精确为固定隐私标记 `#不记` 或 `#no-memory`（大小写不敏感），gateway 只设置会话排除 tombstone，不保存该 turn，不接收其他正文；重复通知幂等。
 - seal: {sessionID} -> {accepted:true}。将已完成记录置为可提炼，不同步等待模型。
 - status: 返回员工个人自动记忆状态/待处理数量/固定错误分类/最近成功时间，不返回其他员工或宿主路径、原始异常/密钥。

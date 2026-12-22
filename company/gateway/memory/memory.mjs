@@ -154,7 +154,8 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
     return { client: new KRouter(transport), transport, token };
   }
   function deadline(signal) {
-    const limit = AbortSignal.timeout(15000);
+    // KRouter 首次加载语义/重排索引可能超过 15 秒。保持有界等待，并让上游取消信号优先。
+    const limit = AbortSignal.timeout(45_000);
     return signal ? AbortSignal.any([signal, limit]) : limit;
   }
   return {
