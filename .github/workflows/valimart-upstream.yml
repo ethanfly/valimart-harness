@@ -1,0 +1,113 @@
+name: OpenCode stable sync
+run-name: Sync stable OpenCode releases into Valimart
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      validate:
+        description: "Run the full validation even when no new stable version exists"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: valimart-upstream
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'ethanfly/valimart-harness' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/opencode-sync
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test .github/opencode-sync/sync.test.mjs
+      - name: Compare upstream releases and pinned source
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/opencode-sync/sync.mjs check
+
+  validate:
+    needs: check
+    if: needs.check.outputs.tag != '' || inputs.validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      tree: ${{ steps.stage.outputs.tree }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Prepare the candidate from a verified tag
+        if: needs.check.outputs.tag != ''
+        id: stage
+        env:
+          UPSTREAM_TAG: ${{ needs.check.outputs.tag }}
+          UPSTREAM_SHA: ${{ needs.check.outputs.commit }}
+        run: node .github/opencode-sync/sync.mjs stage
+      - uses: ./.github/actions/setup-bun
+        with:
+          cache: 'false'
+      - name: Check Valimart release rules and gateway
+        run: |
+          node --test script/valimart-release.test.mjs company/gateway/test/{managed-updates,zentao,task-pages}.test.mjs
+          node company/gateway/package-unix.mjs "--output=$RUNNER_TEMP/gateway"
+          node script/valimart-gateway-smoke.mjs "$RUNNER_TEMP/gateway"
+      - name: Check the client and migrated conversations
+        run: |
+          bun run check
+          (cd packages/core && bun test --timeout 30000 test/valimart-legacy.test.ts test/plugin/valimart.test.ts test/v1-migration.test.ts)
+          (cd packages/cli && bun test --timeout 30000 test/valimart-updater.test.ts)
+      - name: Check desktop architecture, locales and plugin contracts
+        working-directory: packages/desktop
+        run: bash scripts/guardrails.sh
+      - name: Report a blocked sync
+        if: failure()
+        run: echo 'Upstream validation failed. The source pin and main are unchanged. Inspect conflicts and test output before retrying.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [check, validate]
+    if: needs.check.outputs.tag != '' && needs.validate.outputs.tree != ''
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Rebuild the tested tree from trusted main and push without force
+        id: merge
+        env:
+          UPSTREAM_TAG: ${{ needs.check.outputs.tag }}
+          UPSTREAM_SHA: ${{ needs.check.outputs.commit }}
+          TESTED_TREE: ${{ needs.validate.outputs.tree }}
+        run: node .github/opencode-sync/sync.mjs publish
+      # GITHUB_TOKEN pushes do not trigger another push workflow.
+      - name: Trigger the existing production build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED: ${{ steps.merge.outputs.published }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$PUBLISHED"
+          gh workflow run valimart-production.yml --ref main
+          echo "Published $PUBLISHED and dispatched the production build." >> "$GITHUB_STEP_SUMMARY"

@@ -110,6 +110,12 @@ bun run dev:desktop
 - 版本号只写入构建副本与发行产物。成功后，GitHub Release 的标签指向对应提交。发布不会自动替换现有网关服务或员工安装。详见 [发布规格](specs/valimart-harness/26-production.md)。
 - [介绍页源码](docs/intro) 通过独立的 [Pages 工作流](.github/workflows/pages.yml) 发布。仅修改文档与介绍页不会触发生产打包。
 
+## OpenCode 正式版同步
+
+[自动同步工作流](https://github.com/ethanfly/valimart-harness/actions/workflows/valimart-upstream.yml) 每两小时检查一次 OpenCode 正式版，跳过开发分支、预览版和独立组件。当前已集成的标签和源码提交见[基线记录](.github/opencode-sync/upstream.json)。Valimart 独立维护产品版本号。
+
+新版本通过三方合并和验证后自动进入 main，并触发生产构建。遇到代码冲突或校验失败，工作流保留原有主线并在 Actions 显示原因。维护者可以手动运行该工作流，或在已登录 GitHub CLI 的仓库根目录执行 `node .github/opencode-sync/sync.mjs check` 只读检查。详见[同步规则](specs/valimart-harness/32-opencode-sync.md)。
+
 ## 开源与许可
 
 本项目基于 [OpenCode](https://github.com/anomalyco/opencode) 独立开发，由 Valimart 维护，与上游团队无隶属关系。遵循 [MIT 许可](LICENSE)，另见 [KRouter 许可](company/upstream/krouter/LICENSE) 与 [桌面第三方声明](packages/desktop/THIRD_PARTY_NOTICES.md)。
