@@ -29,4 +29,12 @@
 1. 正式仓库在 main 构建，发布作业使用专用的 `VALIMART_UPDATE_SIGNING_KEY` 签名。每个版本的 `Valimart-Updates-<版本>.json` 绑定 5 个桌面包和 3 个终端包。密钥轮换需要先分发能够识别新公钥的过渡版。产物签名与 Windows Authenticode 和 Apple 公证相互独立。
 2. 网关服务账户配置 `HUILIMA_GATEWAY_HOME`。使用 `node company/gateway/manage-updates.mjs sync` 同步一次。设置 `VALIMART_UPDATE_SYNC=1` 时生产服务启动后和每小时自动同步，已有独立定时器的部署只使用其中一种。镜像需允许访问正式仓库的 GitHub API 和发布下载域名。保留历史版本以支持回退，定期检查磁盘可用空间。
 3. `node company/gateway/manage-updates.mjs pin 5.0.7` 校验指定版本全部缓存后切换并暂停追新。附加 `--required` 可标记更新。`resume` 重新跟踪最新版本。回退源只影响尚未安装的客户端。TUI 在可执行文件旁的 `.valimart-旧版本-随机后缀` 文件夹中保留上一份程序，退出后可手动换回。客户端设置、会话和网关数据库不参与安装替换。
-4. 支持原受管更新协议的 Windows x64 4.x，先把正式 Windows 安装程序和对应签名索引放到同一目录。在原发版机运行 `node company/gateway/client-releases.mjs bridge <索引文件> <新暂存目录> <原签名私钥文件>`，在隔离环境测试。只将暂存目录发送到网关，验收后才运行 `node company/gateway/client-releases.mjs publish <暂存目录> <网关数据目录> <原公钥文件>`。切换前备份旧清单，恢复时需保留同源已发布的安装器。不能将旧密钥传到网关或仓库。5.x 未安装且仍有可识别的 4.x 安装时使用新的非系统盘目录，不接管旧目录。无可用盘或没有内置原更新地址及公钥时，请手动安装。已安装 5.x 时，旧通道不会替换它。
+4. 支持原受管更新协议的 Windows x64 4.x，先把正式 Windows 安装程序和对应签名索引放到同一目录。在原发版机运行 `node company/gateway/client-releases.mjs bridge <索引文件> <新暂存目录> <原签名私钥文件>`，在隔离环境测试。只将暂存目录发送到网关，验收后才运行 `node company/gateway/client-releases.mjs publish <暂存目录> <网关数据目录> <原公钥文件>`。切换前备份旧清单，恢复时需保留同源已发布的安装器。不能将旧密钥传到网关或仓库。5.x 未安装且仍有可识别的 4.x 安装时使用新的非系统盘目录，不接管旧目录。无可用盘或没有内置原更新地址及公钥时，请手动安装。并存时见下方的交接规则。
+
+### Windows 4.x 安装器交接
+
+4.x 校验下载 → 关闭 Host → Electron 调用 `--updated /S --force-run` → 5.x 安装器校验安装身份、目录与版本 → 独立安装或打开已有客户端。
+
+- 同时检查当前用户和整机卸载项。正式 4.x 的 DisplayName 可以是 Valimart Harness，也可以是该名称、一个空格和完整 DisplayVersion。版本须是 4.x 数字版本，且 InstallLocation 中有旧版 EXE 和 resources/app.asar。不接受 Preview、Dev、版本不符或残缺安装。
+- 旧版的 /D= 只指向旧程序，不能作为 5.x 的安装路径。仅当 5.x 未运行且已有版本严格更早时才原位更新 5.x。相同或更新版本收到启动请求时，校验正式安装目录、安装回执及版本，按需重新打开，不重复安装。没有旧安装或已在运行时退出，不启动额外实例。
+- 验收覆盖真实整机版本后缀、无后缀的用户安装、旧目录嵌套、缺失文件、版本不匹配、仅有旧版、两版并存、同版重入和运行中保护。分别核对清单验签与安装目标选择。旧版在退出阶段可能显示数据进程连接中断，仅凭提示不能断定数据库损坏。

@@ -6,6 +6,20 @@ use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::core::PCWSTR;
 use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
+fn legacy_name(name: &str, version: &str) -> bool {
+    // 4.x 的 NSIS 整机安装把版本拼进 DisplayName。只比对裸名称会令 --updated 静默跳过。
+    // 后缀必须与同一项的 DisplayVersion 完全相符，避免误认 Preview、Dev 等并行安装。
+    let Some(rest) = version.strip_prefix("4.") else {
+        return false;
+    };
+    let mut fields = rest.split('.');
+    let number = |v: &str| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit());
+    fields.next().is_some_and(number)
+        && fields.next().is_some_and(number)
+        && fields.next().is_none()
+        && (name == "Valimart Harness" || name.strip_prefix("Valimart Harness ") == Some(version))
+}
+
 fn legacy_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     for hive in [CURRENT_USER, LOCAL_MACHINE] {
@@ -15,12 +29,9 @@ fn legacy_roots() -> Vec<PathBuf> {
         let Ok(names) = key.keys() else { continue };
         for name in names {
             let Ok(entry) = key.open(&name) else { continue };
-            if entry
-                .get_string("DisplayName")
-                .is_ok_and(|s| s == "Valimart Harness")
-                && entry
-                    .get_string("DisplayVersion")
-                    .is_ok_and(|s| s.starts_with("4."))
+            if let Ok(name) = entry.get_string("DisplayName")
+                && let Ok(version) = entry.get_string("DisplayVersion")
+                && legacy_name(&name, &version)
                 && let Ok(path) = entry.get_string("InstallLocation")
             {
                 let path = PathBuf::from(path);
@@ -41,9 +52,29 @@ fn existing(p: &Product) -> Option<PathBuf> {
         .filter(|r| r.is_absolute() && r.join(EXE).is_file() && r.join(crate::DLL).is_file())
 }
 
+impl InstallLocation {
+    /// A 4.x shortcut can still be opened after migration. Honor Electron's relaunch
+    /// request only for a verified, stopped, already up-to-date setup installation.
+    pub fn updated_launch_root(p: &Product) -> Option<PathBuf> {
+        if p.id() != "net.valimart.harness" || legacy_roots().is_empty() {
+            return None;
+        }
+        let root = existing(p)?;
+        let spec = p.to_spec();
+        let root = ru::checked_path_for(&spec, &root).ok()?;
+        validate_location(p, &spec, &root, &InstallMode::SideBySide).ok()?;
+        let version = super::super::bundle_version(&root)?;
+        (ru::is_superseded_version(p.version(), &version)
+            && ru::has_receipt(&spec, &root)
+            && ru::running_under(&root).is_empty())
+        .then_some(root)
+    }
+}
+
 fn writable_drives() -> impl Iterator<Item = PathBuf> {
-    let system = std::env::var("SystemDrive")
+    let system = std::env::var_os("SystemDrive")
         .unwrap_or_default()
+        .to_string_lossy()
         .to_ascii_uppercase();
     ('D'..='Z').chain(['A', 'B']).filter_map(move |letter| {
         if system.starts_with(letter) {
@@ -75,7 +106,9 @@ pub(super) fn resolve(
             return Ok(None);
         }
         if let Some(root) = &registered {
-            let Some(version) = super::super::bundle_version(root) else { return Ok(None) };
+            let Some(version) = super::super::bundle_version(root) else {
+                return Ok(None);
+            };
             if !ru::running_under(root).is_empty()
                 || ru::is_superseded_version(p.version(), &version)
                 || !ru::is_superseded_version(&version, p.version())

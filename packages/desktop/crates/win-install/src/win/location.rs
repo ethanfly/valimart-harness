@@ -37,7 +37,7 @@ pub struct InstallLocation {
 }
 
 impl InstallLocation {
-    /// `None` means Electron launched a queued update after the user uninstalled the app.
+    /// `None` means a queued update must not replace any files, including an existing current version.
     pub fn resolve(p: &Product, dir: Option<&Path>, updated: bool) -> Result<Option<Self>, String> {
         if p.id() == "net.valimart.harness" {
             return valimart::resolve(p, dir, updated);

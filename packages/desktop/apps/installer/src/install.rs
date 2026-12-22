@@ -145,7 +145,11 @@ pub fn run() -> i32 {
     let location = match InstallLocation::resolve(&p, args.dir.as_deref(), args.updated) {
         Ok(Some(location)) => location,
         Ok(None) => {
-            args.log("update skipped: no installed copy remains");
+            // 旧入口可能指向仍保留的 4.x；已有同版或更新版时仅交接启动，不覆盖安装。
+            if args.updated && args.launch && let Some(root) = InstallLocation::updated_launch_root(&p) {
+                return launch(&root, &args);
+            }
+            args.log("update skipped: no eligible installation or already running");
             return 0;
         }
         Err(e) if (!args.silent || args.updated) && p.id() == "net.valimart.harness" => {
