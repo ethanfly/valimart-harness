@@ -557,6 +557,7 @@
   "rune.session.status.waitingSubagent": "Aguardando subagente",
   "rune.session.status.waitingSubagents": "Aguardando subagentes",
   "rune.session.untitled": "Sessão sem título",
+  "rune.settings.about.thanks": "Obrigado à equipe do OpenCode e a todos que contribuem.",
   "rune.settings.developer.rewind.title": "Retroceder",
   "rune.settings.developer.title": "Desenvolvedor",
   "rune.settings.experimental.row.readability.description": "Texto mais estreito, código embutido mais discreto e tipografia e espaçamento de tabelas ajustados.",

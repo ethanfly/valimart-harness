@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Atkārtoti savienojas…",
   "rune.session.slowCopy": "Šis serveris atbild lēni · rāda saglabāto",
   "rune.session.untitled": "Sesija bez nosaukuma",
+  "rune.settings.about.thanks": "Paldies OpenCode komandai un visiem, kas piedalījās projektā.",
   "rune.settings.experimental.row.smoothTimeline.description": "Plūstoši ievietot gaidošos un rindā esošos ziņojumus, kad tie pienāk.",
   "rune.settings.experimental.row.smoothTimeline.title": "Plūstoša laika skala",
   "rune.settings.general.row.terminalMarks.description": "Palaiž {{shell}} ar skriptu, kas atzīmē katru komandu, tās iznākumu un mapi, lai varētu pārlēkt starp tām. Jūsu profils netiek mainīts.",

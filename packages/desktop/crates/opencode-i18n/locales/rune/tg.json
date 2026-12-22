@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Аз нав пайваст шуда истодааст…",
   "rune.session.slowCopy": "Ин сервер суст ҷавоб медиҳад · он чи нигоҳ дошта шуда буд, нишон дода мешавад",
   "rune.session.untitled": "Сессияи бе ном",
+  "rune.settings.about.thanks": "Ташаккур ба дастаи OpenCode ва ҳамаи саҳмгузорон.",
   "rune.settings.experimental.row.smoothTimeline.description": "Паёмҳои интизор ва дар навбат бударо ҳангоми расидан ба таври ҳамвор ҷойгир кунед.",
   "rune.settings.experimental.row.smoothTimeline.title": "Ҷадвали замонии ҳамвор",
   "rune.settings.general.row.terminalMarks.description": "{{shell}}-ро бо скрипте оғоз мекунад, ки ҳар фармон, чӣ гуна анҷом ёфтан ва ҷузвдони онро қайд мекунад, то байни онҳо гузаред. Профили шумо тағйир намеёбад.",

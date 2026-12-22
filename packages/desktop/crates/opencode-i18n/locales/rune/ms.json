@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Menyambung semula…",
   "rune.session.slowCopy": "Pelayan ini lambat menjawab · menunjukkan apa yang disimpan",
   "rune.session.untitled": "Sesi tanpa tajuk",
+  "rune.settings.about.thanks": "Terima kasih kepada pasukan OpenCode dan semua penyumbang.",
   "rune.settings.experimental.row.smoothTimeline.description": "Gerakkan mesej belum selesai dan dalam giliran ke tempatnya secara lancar apabila tiba.",
   "rune.settings.experimental.row.smoothTimeline.title": "Garis masa lancar",
   "rune.settings.general.row.terminalMarks.description": "Memulakan {{shell}} dengan skrip yang menandakan setiap arahan, cara ia berakhir dan foldernya, supaya anda boleh melompat antaranya. Profil anda tidak diubah.",

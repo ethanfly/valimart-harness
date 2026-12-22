@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "फिर से कनेक्ट हो रहा है…",
   "rune.session.slowCopy": "यह सर्वर जवाब देने में धीमा है · जो सहेजा गया था वह दिख रहा है",
   "rune.session.untitled": "बिना शीर्षक वाला सेशन",
+  "rune.settings.about.thanks": "OpenCode टीम और सभी योगदानकर्ताओं का धन्यवाद।",
   "rune.settings.experimental.row.smoothTimeline.description": "लंबित और कतारबद्ध संदेशों को आते ही सहजता से जगह पर लाएँ।",
   "rune.settings.experimental.row.smoothTimeline.title": "सहज टाइमलाइन",
   "rune.settings.general.row.terminalMarks.description": "{{shell}} को एक स्क्रिप्ट के साथ शुरू करता है जो हर कमांड, वह कैसे ख़त्म हुई और उसका फ़ोल्डर चिह्नित करती है, ताकि आप उनके बीच जा सकें। आपकी प्रोफ़ाइल नहीं बदलती।",

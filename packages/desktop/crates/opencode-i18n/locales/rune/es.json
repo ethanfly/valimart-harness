@@ -346,6 +346,7 @@
   "rune.session.status.waitingSubagent": "Esperando al subagente",
   "rune.session.status.waitingSubagents": "Esperando a los subagentes",
   "rune.session.untitled": "Sesión sin título",
+  "rune.settings.about.thanks": "Gracias al equipo de OpenCode y a quienes contribuyen al proyecto.",
   "rune.settings.developer.rewind.title": "Rebobinar",
   "rune.settings.developer.title": "Desarrollador",
   "rune.settings.experimental.row.smoothTimeline.description": "Acomodar suavemente los mensajes pendientes y en cola a medida que llegan.",

@@ -401,6 +401,7 @@
   "rune.session.status.waitingSubagent": "正在等待子智能体",
   "rune.session.status.waitingSubagents": "正在等待子智能体",
   "rune.session.untitled": "未命名会话",
+  "rune.settings.about.thanks": "感谢 OpenCode 开源项目及其贡献者。",
   "rune.settings.developer.rewind.title": "回退",
   "rune.settings.developer.title": "开发者",
   "rune.settings.experimental.row.readability.description": "更窄的正文行宽、更柔和的行内代码，以及经过调优的排版和表格间距。",

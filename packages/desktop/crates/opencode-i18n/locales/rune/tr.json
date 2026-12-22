@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Yeniden bağlanılıyor…",
   "rune.session.slowCopy": "Bu sunucu yavaş yanıt veriyor · kaydedilenler gösteriliyor",
   "rune.session.untitled": "Adsız oturum",
+  "rune.settings.about.thanks": "OpenCode ekibine ve katkıda bulunan herkese teşekkürler.",
   "rune.settings.experimental.row.smoothTimeline.description": "Bekleyen ve sıradaki iletileri ulaştıkça yerlerine yumuşakça yerleştirin.",
   "rune.settings.experimental.row.smoothTimeline.title": "Akıcı zaman akışı",
   "rune.settings.general.row.terminalMarks.description": "{{shell}} uygulamasını her komutu, nasıl bittiğini ve klasörünü işaretleyen bir betikle başlatır; böylece komutlar arasında atlayabilirsiniz. Profiliniz değişmez.",

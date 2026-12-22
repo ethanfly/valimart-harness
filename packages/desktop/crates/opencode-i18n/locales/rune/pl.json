@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Ponowne łączenie…",
   "rune.session.slowCopy": "Ten serwer wolno odpowiada · pokazuję to, co zostało zapisane",
   "rune.session.untitled": "Sesja bez tytułu",
+  "rune.settings.about.thanks": "Dziękujemy zespołowi OpenCode i wszystkim współtwórcom.",
   "rune.settings.experimental.row.smoothTimeline.description": "Płynnie wsuwaj oczekujące i zakolejkowane wiadomości na miejsce, gdy docierają.",
   "rune.settings.experimental.row.smoothTimeline.title": "Płynna oś czasu",
   "rune.settings.general.row.closeToTray.description": "Przy zamykaniu ostatniego okna ukryj je w zasobniku. Kliknij ikonę, aby przywrócić okno, lub kliknij ją prawym przyciskiem, aby zakończyć Valimart Harness.",

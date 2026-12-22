@@ -83,6 +83,7 @@
   "rune.session.header.openParent": "{{title}} ހުޅުވާ",
   "rune.session.mention.open": "ސެޝަން {{id}} ހުޅުވާ",
   "rune.session.untitled": "ނަމެއް ނެތް ސެޝަން",
+  "rune.settings.about.thanks": "OpenCode ޓީމަށާއި ބައިވެރިވި ހުރިހާ ފަރާތްތަކަށް ޝުކުރިއްޔާ.",
   "rune.settings.experimental.row.smoothTimeline.description": "Ease pending and queued messages into place as they arrive.",
   "rune.settings.experimental.row.smoothTimeline.title": "Smooth timeline",
   "rune.settings.general.row.terminalMarks.description": "ކޮންމެ ކޮމާންޑެއް، އެއީ ނިމުނު ގޮތާއި ފޯލްޑަރު ފާހަގަކުރާ ސްކްރިޕްޓަކާއެކު {{shell}} ފަށާނެ، ކޮމާންޑުތަކުގެ ދެމެދު ފުންމާލެވޭނެހެން. ތިބާގެ ޕްރޮފައިލް ބަދަލެއް ނުކުރެވޭނެ.",

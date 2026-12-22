@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Opätovné pripájanie…",
   "rune.session.slowCopy": "Tento server odpovedá pomaly · zobrazuje sa, čo sa uložilo",
   "rune.session.untitled": "Relácia bez názvu",
+  "rune.settings.about.thanks": "Ďakujeme tímu OpenCode a všetkým prispievateľom.",
   "rune.settings.experimental.row.smoothTimeline.description": "Plynulo usádzať čakajúce a zaradené správy na miesto pri ich príchode.",
   "rune.settings.experimental.row.smoothTimeline.title": "Plynulá časová os",
   "rune.settings.general.row.terminalMarks.description": "Spustí {{shell}} so skriptom, ktorý označí každý príkaz, ako skončil a jeho priečinok, aby ste medzi nimi mohli preskakovať. Váš profil sa nemení.",

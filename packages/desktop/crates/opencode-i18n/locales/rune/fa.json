@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "در حال اتصال دوباره…",
   "rune.session.slowCopy": "این سرور دیر پاسخ می‌دهد · آنچه ذخیره شده نمایش داده می‌شود",
   "rune.session.untitled": "جلسه بی‌عنوان",
+  "rune.settings.about.thanks": "از تیم OpenCode و همهٔ مشارکت‌کنندگان سپاسگزاریم.",
   "rune.settings.experimental.row.smoothTimeline.description": "پیام‌های در انتظار و در صف را هنگام رسیدن به‌نرمی در جای خود قرار دهید.",
   "rune.settings.experimental.row.smoothTimeline.title": "خط زمانی روان",
   "rune.settings.general.row.terminalMarks.description": "‏{{shell}} را با اسکریپتی اجرا می‌کند که هر فرمان، نحوهٔ پایانش و پوشه‌اش را علامت می‌زند تا بین فرمان‌ها جابه‌جا شوید. نمایهٔ شما تغییر نمی‌کند.",

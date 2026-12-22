@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Opnieuw verbinden…",
   "rune.session.slowCopy": "Deze server reageert traag · toont wat bewaard was",
   "rune.session.untitled": "Naamloze sessie",
+  "rune.settings.about.thanks": "Dank aan het OpenCode-team en iedereen die bijdraagt.",
   "rune.settings.experimental.row.smoothTimeline.description": "Laat wachtende en in de wachtrij geplaatste berichten vloeiend op hun plek glijden zodra ze binnenkomen.",
   "rune.settings.experimental.row.smoothTimeline.title": "Vloeiende tijdlijn",
   "rune.settings.general.row.terminalMarks.description": "Start {{shell}} met een script dat elke opdracht, de afloop en de map markeert, zodat je ertussen kunt springen. Je profiel blijft ongewijzigd.",

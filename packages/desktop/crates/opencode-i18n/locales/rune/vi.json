@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Đang kết nối lại…",
   "rune.session.slowCopy": "Máy chủ này phản hồi chậm · đang hiển thị nội dung đã lưu",
   "rune.session.untitled": "Phiên không có tiêu đề",
+  "rune.settings.about.thanks": "Cảm ơn đội ngũ OpenCode và những người đóng góp.",
   "rune.settings.experimental.row.smoothTimeline.description": "Đưa các tin nhắn đang chờ và trong hàng đợi vào vị trí một cách mượt mà khi chúng đến.",
   "rune.settings.experimental.row.smoothTimeline.title": "Dòng thời gian mượt",
   "rune.settings.general.row.terminalMarks.description": "Khởi động {{shell}} với một tập lệnh đánh dấu mỗi lệnh, cách nó kết thúc và thư mục của nó, để bạn nhảy giữa các lệnh. Hồ sơ của bạn không bị thay đổi.",

@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Yenidən qoşulur…",
   "rune.session.slowCopy": "Bu server gec cavab verir · saxlanılanlar göstərilir",
   "rune.session.untitled": "Adsız sessiya",
+  "rune.settings.about.thanks": "OpenCode komandasına və bütün töhfə verənlərə təşəkkür edirik.",
   "rune.settings.experimental.row.smoothTimeline.description": "Gözləyən və növbədəki mesajları gəldikcə yerinə axıcı şəkildə yerləşdirin.",
   "rune.settings.experimental.row.smoothTimeline.title": "Axıcı zaman xətti",
   "rune.settings.general.row.terminalMarks.description": "{{shell}}-i hər əmri, necə bitdiyini və qovluğunu işarələyən skriptlə başladır ki, onların arasında keçə biləsiniz. Profiliniz dəyişmir.",

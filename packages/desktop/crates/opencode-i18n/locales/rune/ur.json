@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "دوبارہ جڑ رہا ہے…",
   "rune.session.slowCopy": "یہ سرور جواب دینے میں سست ہے · جو محفوظ کیا گیا تھا وہ دکھایا جا رہا ہے",
   "rune.session.untitled": "بلا عنوان سیشن",
+  "rune.settings.about.thanks": "OpenCode ٹیم اور تمام معاونین کا شکریہ۔",
   "rune.settings.experimental.row.smoothTimeline.description": "زیرِ التوا اور قطار میں موجود پیغامات کو موصول ہوتے ہی نرمی سے اپنی جگہ پر لائیں۔",
   "rune.settings.experimental.row.smoothTimeline.title": "ہموار ٹائم لائن",
   "rune.settings.general.row.terminalMarks.description": "‏{{shell}} کو ایک اسکرپٹ کے ساتھ شروع کرتا ہے جو ہر کمانڈ، اس کے اختتام اور اس کے فولڈر پر نشان لگاتا ہے، تاکہ آپ ان کے درمیان جا سکیں۔ آپ کی پروفائل تبدیل نہیں ہوتی۔",

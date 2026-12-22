@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Повторное подключение…",
   "rune.session.slowCopy": "Этот сервер отвечает медленно · показано то, что было сохранено",
   "rune.session.untitled": "Сессия без названия",
+  "rune.settings.about.thanks": "Спасибо команде OpenCode и всем участникам проекта.",
   "rune.settings.experimental.row.smoothTimeline.description": "Плавно перемещать ожидающие и поставленные в очередь сообщения на место по мере поступления.",
   "rune.settings.experimental.row.smoothTimeline.title": "Плавная лента",
   "rune.settings.general.row.terminalMarks.description": "Запускает {{shell}} со скриптом, который отмечает каждую команду, её результат и папку, чтобы переходить между ними. Ваш профиль не меняется.",

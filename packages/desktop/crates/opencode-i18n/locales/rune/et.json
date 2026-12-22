@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Ühendatakse uuesti…",
   "rune.session.slowCopy": "See server vastab aeglaselt · kuvatakse salvestatud sisu",
   "rune.session.untitled": "Nimetu seanss",
+  "rune.settings.about.thanks": "Täname OpenCode’i meeskonda ja kõiki panustajaid.",
   "rune.settings.experimental.row.smoothTimeline.description": "Libista ootel ja järjekorras olevad sõnumid saabumisel sujuvalt paika.",
   "rune.settings.experimental.row.smoothTimeline.title": "Sujuv ajajoon",
   "rune.settings.general.row.terminalMarks.description": "Käivitab {{shell}} skriptiga, mis märgib iga käsu, selle tulemuse ja kausta, et saaksid nende vahel hüpata. Sinu profiili ei muudeta.",

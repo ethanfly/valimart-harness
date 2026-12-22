@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Vnovično povezovanje…",
   "rune.session.slowCopy": "Ta strežnik se odziva počasi · prikazano je, kar je bilo shranjeno",
   "rune.session.untitled": "Neimenovana seja",
+  "rune.settings.about.thanks": "Hvala ekipi OpenCode in vsem sodelujočim.",
   "rune.settings.experimental.row.smoothTimeline.description": "Čakajoča in uvrščena sporočila ob prihodu gladko postavi na mesto.",
   "rune.settings.experimental.row.smoothTimeline.title": "Gladka časovnica",
   "rune.settings.general.row.terminalMarks.description": "Zažene {{shell}} s skriptom, ki označi vsak ukaz, kako se je končal in njegovo mapo, da lahko skačete med njimi. Vaš profil se ne spremeni.",

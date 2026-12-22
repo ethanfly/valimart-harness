@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "กำลังเชื่อมต่อใหม่…",
   "rune.session.slowCopy": "เซิร์ฟเวอร์นี้ตอบช้า · กำลังแสดงสิ่งที่บันทึกไว้",
   "rune.session.untitled": "เซสชันไม่มีชื่อ",
+  "rune.settings.about.thanks": "ขอบคุณทีม OpenCode และผู้ร่วมพัฒนาทุกคน",
   "rune.settings.experimental.row.smoothTimeline.description": "เลื่อนข้อความที่รอดำเนินการและอยู่ในคิวเข้าที่อย่างนุ่มนวลเมื่อมาถึง",
   "rune.settings.experimental.row.smoothTimeline.title": "ไทม์ไลน์นุ่มนวล",
   "rune.settings.general.row.terminalMarks.description": "เริ่ม {{shell}} พร้อมสคริปต์ที่ทำเครื่องหมายแต่ละคำสั่ง ผลลัพธ์ และโฟลเดอร์ เพื่อให้กระโดดไปมาระหว่างคำสั่งได้ โปรไฟล์ของคุณจะไม่ถูกแก้ไข",

@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Tengist aftur…",
   "rune.session.slowCopy": "Þessi netþjónn er seinn að svara · sýni það sem var vistað",
   "rune.session.untitled": "Ónefnd lota",
+  "rune.settings.about.thanks": "Þökkum OpenCode-teyminu og öllum sem lögðu sitt af mörkum.",
   "rune.settings.experimental.row.smoothTimeline.description": "Láta bið- og raðsett skilaboð renna mjúklega á sinn stað þegar þau berast.",
   "rune.settings.experimental.row.smoothTimeline.title": "Mjúk tímalína",
   "rune.settings.general.row.terminalMarks.description": "Ræsir {{shell}} með skriftu sem merkir hverja skipun, hvernig hún endaði og möppu hennar, svo þú getir hoppað á milli þeirra. Prófílnum þínum er ekki breytt.",

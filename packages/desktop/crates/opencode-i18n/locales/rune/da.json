@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Genopretter forbindelse…",
   "rune.session.slowCopy": "Denne server er langsom til at svare · viser det gemte",
   "rune.session.untitled": "Unavngiven session",
+  "rune.settings.about.thanks": "Tak til OpenCode-teamet og alle bidragydere.",
   "rune.settings.experimental.row.smoothTimeline.description": "Lad ventende og køsatte beskeder glide blødt på plads, når de ankommer.",
   "rune.settings.experimental.row.smoothTimeline.title": "Blød tidslinje",
   "rune.settings.general.row.terminalMarks.description": "Starter {{shell}} med et script, der markerer hver kommando, hvordan den sluttede og dens mappe, så du kan springe mellem dem. Din profil ændres ikke.",

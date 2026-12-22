@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Повторно свързване…",
   "rune.session.slowCopy": "Този сървър отговаря бавно · показва се запазеното",
   "rune.session.untitled": "Сесия без заглавие",
+  "rune.settings.about.thanks": "Благодарим на екипа на OpenCode и на всички сътрудници.",
   "rune.settings.experimental.row.smoothTimeline.description": "Плавно наместване на чакащите и поставените на опашка съобщения при пристигането им.",
   "rune.settings.experimental.row.smoothTimeline.title": "Плавна хронология",
   "rune.settings.general.row.terminalMarks.description": "Стартира {{shell}} със скрипт, който отбелязва всяка команда, как е завършила и папката ѝ, за да прескачате между тях. Профилът ви не се променя.",

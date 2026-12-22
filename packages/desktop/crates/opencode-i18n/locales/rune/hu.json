@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Újracsatlakozás…",
   "rune.session.slowCopy": "Ez a kiszolgáló lassan válaszol · a mentett tartalom látható",
   "rune.session.untitled": "Névtelen munkamenet",
+  "rune.settings.about.thanks": "Köszönjük az OpenCode csapatának és minden közreműködőnek.",
   "rune.settings.experimental.row.smoothTimeline.description": "A függőben lévő és sorba állított üzenetek finom helyre csúsztatása érkezéskor.",
   "rune.settings.experimental.row.smoothTimeline.title": "Finom idővonal",
   "rune.settings.general.row.terminalMarks.description": "A(z) {{shell}} egy olyan szkripttel indul, amely megjelöli minden parancsot, az eredményét és a mappáját, hogy ugrálhass köztük. A profilod nem változik.",

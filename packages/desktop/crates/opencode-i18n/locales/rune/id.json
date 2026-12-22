@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Menghubungkan ulang…",
   "rune.session.slowCopy": "Server ini lambat menjawab · menampilkan yang tersimpan",
   "rune.session.untitled": "Sesi tanpa judul",
+  "rune.settings.about.thanks": "Terima kasih kepada tim OpenCode dan semua kontributor.",
   "rune.settings.experimental.row.smoothTimeline.description": "Tempatkan pesan tertunda dan dalam antrean secara halus saat tiba.",
   "rune.settings.experimental.row.smoothTimeline.title": "Linimasa halus",
   "rune.settings.general.row.terminalMarks.description": "Memulai {{shell}} dengan skrip yang menandai setiap perintah, cara berakhirnya, dan foldernya, agar Anda bisa melompat di antaranya. Profil Anda tidak diubah.",

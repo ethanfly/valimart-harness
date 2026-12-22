@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Վերամիացում…",
   "rune.session.slowCopy": "Այս սերվերը դանդաղ է պատասխանում · ցուցադրվում է պահվածը",
   "rune.session.untitled": "Անանուն նիստ",
+  "rune.settings.about.thanks": "Շնորհակալություն OpenCode թիմին և բոլոր ներդրողներին։",
   "rune.settings.experimental.row.smoothTimeline.description": "Սահուն կերպով տեղավորել սպասվող և հերթագրված հաղորդագրությունները ստանալուն պես։",
   "rune.settings.experimental.row.smoothTimeline.title": "Սահուն ժամանակագիծ",
   "rune.settings.general.row.terminalMarks.description": "Գործարկում է {{shell}}-ը սկրիպտով, որը նշում է յուրաքանչյուր հրաման, ինչպես ավարտվեց և դրա թղթապանակը, որպեսզի անցնեք դրանց միջև։ Ձեր պրոֆիլը չի փոխվում։",

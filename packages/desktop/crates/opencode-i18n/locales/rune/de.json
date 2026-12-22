@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Erneut verbinden…",
   "rune.session.slowCopy": "Dieser Server antwortet langsam · zeigt, was gespeichert wurde",
   "rune.session.untitled": "Unbenannte Sitzung",
+  "rune.settings.about.thanks": "Vielen Dank an das OpenCode-Team und alle Mitwirkenden.",
   "rune.settings.experimental.row.smoothTimeline.description": "Ausstehende und eingereihte Nachrichten beim Eintreffen sanft einblenden.",
   "rune.settings.experimental.row.smoothTimeline.title": "Sanfter Verlauf",
   "rune.settings.general.row.terminalMarks.description": "Startet {{shell}} mit einem Skript, das jeden Befehl, sein Ergebnis und seinen Ordner markiert, damit du zwischen Befehlen springen kannst. Dein Profil bleibt unverändert.",

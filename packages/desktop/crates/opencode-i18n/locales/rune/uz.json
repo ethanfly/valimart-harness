@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Qayta ulanmoqda…",
   "rune.session.slowCopy": "Bu server sekin javob bermoqda · saqlangani ko‘rsatilmoqda",
   "rune.session.untitled": "Nomsiz sessiya",
+  "rune.settings.about.thanks": "OpenCode jamoasi va barcha hissa qoʻshganlarga rahmat.",
   "rune.settings.experimental.row.smoothTimeline.description": "Kutilayotgan va navbatdagi xabarlar kelganda ularni silliq joylashtirish.",
   "rune.settings.experimental.row.smoothTimeline.title": "Silliq vaqt chizigʻi",
   "rune.settings.general.row.terminalMarks.description": "{{shell}}ni har bir buyruq, u qanday tugagani va jildini belgilaydigan skript bilan ishga tushiradi, ular orasida o‘tishingiz uchun. Profilingiz o‘zgarmaydi.",

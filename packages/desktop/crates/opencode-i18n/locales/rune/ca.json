@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "S'està tornant a connectar…",
   "rune.session.slowCopy": "Aquest servidor tarda a respondre · es mostra el que s'ha desat",
   "rune.session.untitled": "Sessió sense títol",
+  "rune.settings.about.thanks": "Gràcies a l’equip d’OpenCode i a tothom qui hi contribueix.",
   "rune.settings.experimental.row.smoothTimeline.description": "Col·loca suaument els missatges pendents i en cua a mesura que arriben.",
   "rune.settings.experimental.row.smoothTimeline.title": "Cronologia suau",
   "rune.settings.general.row.terminalMarks.description": "Inicia {{shell}} amb un script que marca cada ordre, com ha acabat i la seva carpeta, per saltar d'una a l'altra. El vostre perfil no canvia.",

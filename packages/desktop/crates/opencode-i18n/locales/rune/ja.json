@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "再接続しています…",
   "rune.session.slowCopy": "このサーバーの応答が遅れています · 保存済みの内容を表示しています",
   "rune.session.untitled": "無題のセッション",
+  "rune.settings.about.thanks": "OpenCode の開発チームと貢献者の皆さまに感謝します。",
   "rune.settings.experimental.row.smoothTimeline.description": "保留中およびキュー内のメッセージが到着した際に滑らかに配置します。",
   "rune.settings.experimental.row.smoothTimeline.title": "スムーズなタイムライン",
   "rune.settings.general.row.terminalMarks.description": "各コマンドとその終了状態、実行したフォルダーに印を付けるスクリプト付きで {{shell}} を起動し、コマンド間を移動できるようにします。プロファイルは変更しません。",

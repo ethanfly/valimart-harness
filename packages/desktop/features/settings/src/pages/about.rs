@@ -7,7 +7,7 @@ pub mod notices;
 use std::cell::Cell;
 
 use opencode_i18n::t;
-use rune::{Cursor, El, Icon, Link, LinkPaint, TextStyle, Tx, col, el, icon, row, text};
+use rune::{Cursor, El, Icon, Link, LinkPaint, Span, TextStyle, Tx, col, el, icon, row, text};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 use opencode_ui::provider_mark::VALIMART as PETAL;
@@ -103,6 +103,19 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, version_button: E
     let wordmark = wordmark(&s.settings_pages().wordmark.letters, 178.0 / 234.0, stem, weak).key("settings-about-wordmark");
     let clipped = |key: &str, glyph: rune::IconSource, w: f32, h: f32| el().key(key.to_owned()).size(w, h).clip_soft(0.0).child(icon(glyph, w));
     let petal = clipped("settings-about-valimart-petal", (&PETAL).into(), 40.0, 40.0);
+    let thanks = t!("rune.settings.about.thanks");
+    let credit = line("settings-about-opencode", thanks, false);
+    // 译文中项目名的位置不同，按 UTF-8 字节范围只给项目名添加链接。
+    let credit = if let Some(start) = thanks.find("OpenCode") {
+        let end = start + "OpenCode".len();
+        credit
+            .spans(vec![Span::new(start, end).color(p.accent)])
+            .link(Link::new(start..end, "https://github.com/anomalyco/opencode")
+                .role("link").label("OpenCode").hover(LinkPaint::new().color(p.accent_hover).underline(p.accent_hover)))
+            .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx))
+    } else {
+        credit
+    };
     let content = col()
         .key("settings-about-content")
         .w_full()
@@ -135,6 +148,7 @@ fn build_about_page<H: SettingsHost + 'static>(s: &H, p: &Pal, version_button: E
                 .items_center()
                 .gap(12.0)
                 .child(line("copyright", t!("settings.about.copyright"), false))
+                .child(credit)
                 .child(petal),
         );
     col().key("settings-about").w_full().px(24.0).items_center().child(content)

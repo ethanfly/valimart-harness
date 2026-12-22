@@ -78,7 +78,7 @@ crates/session-view/src/tools/plain.rs | link | 1 | a URL in a tool's text: offi
 features/connect/src/steps/auth.rs | link | 1 | a provider sign-in notice's Learn more ExternalLink: packages/app/src/providers/connect/dialog.tsx:506 (plain <a>, packages/ui/src/styles/base.css:84): link_cursor(Cursor::Default) follows it
 features/connect/src/welcome.rs | link | 1 | the usage link, with a pointer (see its Pointer above)
 features/settings/src/rows.rs | link | 1 | a.settings-link: packages/app/src/settings/settings.css:777 pointer
-features/settings/src/pages/about.rs | link | 1 | .settings-about-content a: packages/app/src/settings/settings.css:395 pointer
+features/settings/src/pages/about.rs | link | 2 | Company website and OpenCode credit in .settings-about-content a: packages/app/src/settings/settings.css:395 pointer
 features/settings/src/pages/about/notices.rs | link | 1 | a versioned notice's name, with the arrow (see its Default above)
 features/settings/src/pages/appearance.rs | link | 1 | a.settings-link (the themes docs): packages/app/src/settings/settings.css:777 pointer
 features/settings/src/pages/console_link.rs | link | 1 | .settings-extension-link (shared skills_link): packages/desktop/src/renderer/styles.css:47-49 pointer

@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "እንደገና በመገናኘት ላይ…",
   "rune.session.slowCopy": "ይህ አገልጋይ ለመመለስ ዘግይቷል · የተቀመጠው እየታየ ነው",
   "rune.session.untitled": "ርዕስ የሌለው ክፍለ ጊዜ",
+  "rune.settings.about.thanks": "ለOpenCode ቡድንና ለሁሉም አበርካቾች እናመሰግናለን።",
   "rune.settings.experimental.row.smoothTimeline.description": "በመጠባበቅ ላይ ያሉ እና የተሰለፉ መልዕክቶች ሲደርሱ በለስላሳ እንቅስቃሴ ወደ ቦታቸው ያስገቡ።",
   "rune.settings.experimental.row.smoothTimeline.title": "ለስላሳ የጊዜ መስመር",
   "rune.settings.general.row.terminalMarks.description": "እያንዳንዱን ትዕዛዝ፣ እንዴት እንዳበቃ እና አቃፊውን ምልክት በሚያደርግ ስክሪፕት {{shell}}ን ያስጀምራል፣ በመካከላቸው እንዲዘሉ። መገለጫዎ አይቀየርም።",

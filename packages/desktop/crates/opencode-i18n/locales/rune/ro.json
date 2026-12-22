@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Se reconectează…",
   "rune.session.slowCopy": "Acest server răspunde lent · se afișează ce s-a salvat",
   "rune.session.untitled": "Sesiune fără titlu",
+  "rune.settings.about.thanks": "Mulțumim echipei OpenCode și tuturor colaboratorilor.",
   "rune.settings.experimental.row.smoothTimeline.description": "Așază lin la locul lor mesajele în așteptare și din coadă pe măsură ce sosesc.",
   "rune.settings.experimental.row.smoothTimeline.title": "Cronologie lină",
   "rune.settings.general.row.terminalMarks.description": "Pornește {{shell}} cu un script care marchează fiecare comandă, cum s-a încheiat și dosarul ei, ca să poți sări între ele. Profilul tău nu se schimbă.",

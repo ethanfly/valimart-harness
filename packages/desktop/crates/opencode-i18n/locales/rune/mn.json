@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Дахин холбогдож байна…",
   "rune.session.slowCopy": "Энэ сервер удаан хариулж байна · хадгалсан зүйлийг харуулж байна",
   "rune.session.untitled": "Гарчиггүй сесс",
+  "rune.settings.about.thanks": "OpenCode баг болон хувь нэмэр оруулсан бүх хүнд баярлалаа.",
   "rune.settings.experimental.row.smoothTimeline.description": "Хүлээгдэж буй болон дараалалд орсон зурвасуудыг ирэх үед нь зөөлөн байрлуулна.",
   "rune.settings.experimental.row.smoothTimeline.title": "Зөөлөн цагийн шугам",
   "rune.settings.general.row.terminalMarks.description": "{{shell}}-ийг тушаал бүр, хэрхэн дууссан, хавтсыг нь тэмдэглэх скрипттэйгээр эхлүүлж, тэдгээрийн хооронд үсрэх боломж олгоно. Таны профайл өөрчлөгдөхгүй.",

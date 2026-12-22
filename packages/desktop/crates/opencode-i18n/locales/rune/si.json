@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "නැවත සම්බන්ධ වෙමින්…",
   "rune.session.slowCopy": "මෙම සේවාදායකය පිළිතුරු දීමට ප්‍රමාදයි · සුරැකි දේ පෙන්වමින්",
   "rune.session.untitled": "මාතෘකාවක් නැති සැසිය",
+  "rune.settings.about.thanks": "OpenCode කණ්ඩායමට සහ සියලු දායකයින්ට ස්තූතියි.",
   "rune.settings.experimental.row.smoothTimeline.description": "පොරොත්තු සහ පෝලිම්ගත පණිවිඩ ලැබෙන විට සුමටව ස්ථානගත කරන්න.",
   "rune.settings.experimental.row.smoothTimeline.title": "සුමට කාලරේඛාව",
   "rune.settings.general.row.terminalMarks.description": "සෑම විධානයක්ම, එය අවසන් වූ ආකාරය සහ එහි ෆෝල්ඩරය සලකුණු කරන ස්ක්‍රිප්ටයක් සමඟ {{shell}} ආරම්භ කරයි, ඒවා අතර පැනීමට. ඔබේ පැතිකඩ වෙනස් නොවේ.",

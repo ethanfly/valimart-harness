@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Reconnexion…",
   "rune.session.slowCopy": "Ce serveur tarde à répondre · affichage de ce qui a été enregistré",
   "rune.session.untitled": "Session sans titre",
+  "rune.settings.about.thanks": "Merci à l’équipe OpenCode et à toutes les personnes qui y contribuent.",
   "rune.settings.experimental.row.smoothTimeline.description": "Faire glisser en douceur les messages en attente et en file à leur arrivée.",
   "rune.settings.experimental.row.smoothTimeline.title": "Chronologie fluide",
   "rune.settings.general.row.terminalMarks.description": "Lance {{shell}} avec un script qui marque chaque commande, son résultat et son dossier, pour passer de l'une à l'autre. Votre profil n'est pas modifié.",

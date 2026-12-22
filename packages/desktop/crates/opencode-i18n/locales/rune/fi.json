@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "Yhdistetään uudelleen…",
   "rune.session.slowCopy": "Tämä palvelin vastaa hitaasti · näytetään tallennettu sisältö",
   "rune.session.untitled": "Nimetön istunto",
+  "rune.settings.about.thanks": "Kiitos OpenCode-tiimille ja kaikille projektiin osallistuneille.",
   "rune.settings.experimental.row.smoothTimeline.description": "Aseta odottavat ja jonossa olevat viestit sulavasti paikalleen niiden saapuessa.",
   "rune.settings.experimental.row.smoothTimeline.title": "Sulava aikajana",
   "rune.settings.general.row.terminalMarks.description": "Käynnistää kohteen {{shell}} skriptillä, joka merkitsee jokaisen komennon, sen tuloksen ja kansion, jotta voit hypätä niiden välillä. Profiiliasi ei muuteta.",

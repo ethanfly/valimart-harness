@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "ხელახლა დაკავშირება…",
   "rune.session.slowCopy": "ეს სერვერი ნელა პასუხობს · ნაჩვენებია შენახული",
   "rune.session.untitled": "უსათაურო სესია",
+  "rune.settings.about.thanks": "მადლობა OpenCode-ის გუნდსა და ყველა მონაწილეს.",
   "rune.settings.experimental.row.smoothTimeline.description": "მოლოდინში და რიგში მყოფი შეტყობინებების რბილად ჩასმა მიღებისთანავე.",
   "rune.settings.experimental.row.smoothTimeline.title": "გლუვი ქრონოლოგია",
   "rune.settings.general.row.terminalMarks.description": "უშვებს {{shell}}-ს სკრიპტით, რომელიც მონიშნავს ყოველ ბრძანებას, როგორ დასრულდა და მის საქაღალდეს, რომ მათ შორის გადახტეთ. თქვენი პროფილი არ იცვლება.",

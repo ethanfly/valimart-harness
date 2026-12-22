@@ -180,6 +180,7 @@
   "rune.session.reconnecting": "ກຳລັງເຊື່ອມຕໍ່ຄືນ…",
   "rune.session.slowCopy": "ເຊີບເວີນີ້ຕອບຊ້າ · ກຳລັງສະແດງສິ່ງທີ່ບັນທຶກໄວ້",
   "rune.session.untitled": "ເຊດຊັນບໍ່ມີຊື່",
+  "rune.settings.about.thanks": "ຂອບໃຈທີມ OpenCode ແລະຜູ້ຮ່ວມພັດທະນາທຸກຄົນ.",
   "rune.settings.experimental.row.smoothTimeline.description": "ເລື່ອນຂໍ້ຄວາມທີ່ລໍຖ້າ ແລະ ຢູ່ໃນຄິວເຂົ້າບ່ອນຢ່າງລື່ນໄຫຼເມື່ອມາຮອດ.",
   "rune.settings.experimental.row.smoothTimeline.title": "ໄທມ໌ໄລນ໌ລື່ນໄຫຼ",
   "rune.settings.general.row.terminalMarks.description": "ເລີ່ມ {{shell}} ພ້ອມສະຄຣິບທີ່ໝາຍແຕ່ລະຄຳສັ່ງ, ຜົນ ແລະ ໂຟນເດີ ເພື່ອໃຫ້ກະໂດດລະຫວ່າງຄຳສັ່ງໄດ້. ໂປຣໄຟລ໌ຂອງທ່ານບໍ່ຖືກປ່ຽນ.",
