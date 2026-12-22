@@ -283,7 +283,7 @@ function makeRoutes(
           }),
         ),
       )
-      return Layer.merge(api, V1Migration.layer.pipe(Layer.provide(services)))
+      return Layer.merge(api, V1Migration.desktopLayer.pipe(Layer.provide(services)))
     }),
   )
 }

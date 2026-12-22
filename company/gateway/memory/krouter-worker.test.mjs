@@ -223,7 +223,25 @@ test(
         `---\ntitle: unrelated ${i}\nstatus: imported\n---\nOrchid quartz tabletop inventory ${i}.\n`,
       );
     await worker.record({ vault, sessionID: "mcp-source", turns });
-    const distilled = await worker.distill({ vault, sessionID: "mcp-source", turns, digest });
+    const distilled = await worker.distill({
+      vault,
+      sessionID: "mcp-source",
+      turns,
+      digest: { ...digest, preferences: ["我的花园项目默认使用珊瑚色标题。"] },
+    });
+    const live = await engine.ensureStarted();
+    const reader = companyMemory({
+      origin: live,
+      tokenFor: async () => (await readFile(engine.tokenFileFor("reader"), "utf8")).trim(),
+    });
+    const early = await reader.recallContext(
+      principal,
+      "personal",
+      "还记得之前花园项目的标题用什么颜色吗？",
+    );
+    assert.match(early.excerpt, /自动提炼/);
+    assert.match(early.excerpt, /珊瑚色/);
+    assert.doesNotMatch(early.excerpt, /Confirmed:|signed release tags/);
     const maintained = await worker.maintain({ vault });
     assert.equal(maintained.maintenance.index.status, "ok");
     assert.equal(maintained.maintenance.compile.status, "ok");
@@ -256,6 +274,16 @@ test(
     );
     assert.equal(missing.refused, true);
     assert.doesNotMatch(missing.excerpt, /Confirmed: Nebulacoral/);
+    await reader.remember(principal, "personal", "周报模板必须附带鸢尾图表");
+    const note = await reader.recallContext(principal, "personal", "上次的周报模板需要什么图表？");
+    assert.match(note.excerpt, /鸢尾/);
+    await worker.record({
+      vault,
+      sessionID: "mcp-source",
+      turns: [{ ...turns[0], turnID: "private", user: "#不记" }],
+    });
+    const gone = await reader.recallContext(principal, "personal", "花园项目的标题用什么颜色？");
+    assert.doesNotMatch(gone.excerpt, /珊瑚色/);
     assert.doesNotMatch(JSON.stringify(maintained), new RegExp(home.replaceAll("\\", "\\\\")));
   },
 );

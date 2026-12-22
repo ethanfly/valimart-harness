@@ -19,6 +19,7 @@ import { Agent } from "@opencode/schema/agent"
 import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import { ProjectTable } from "../project/sql.js"
+import { migrateLegacy } from "./valimart-legacy.bun.js"
 
 export type SourceMessage = {
   readonly id: string
@@ -509,24 +510,28 @@ export function status(): Effect.Effect<Status, never, Database.Service> {
   })
 }
 
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    runtimeState = { status: "running", progress: { label: "Clearing old events" } }
-    yield* run().pipe(
-      Effect.matchCauseEffect({
-        onFailure: (cause) =>
-          Effect.sync(() => {
-            runtimeState = { status: "error", error: errorText(Cause.squash(cause)) }
-          }).pipe(Effect.andThen(Effect.logError("V1 migration failed", { cause }))),
-        onSuccess: () =>
-          Effect.sync(() => {
-            runtimeState = { status: "idle" }
-          }),
-      }),
-      Effect.forkScoped({ startImmediately: true }),
-    )
-  }),
-)
+const start = <R>(after: Effect.Effect<void, never, R>) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      runtimeState = { status: "running", progress: { label: "Clearing old events" } }
+      yield* run().pipe(
+        Effect.matchCauseEffect({
+          onFailure: (cause) =>
+            Effect.sync(() => {
+              runtimeState = { status: "error", error: errorText(Cause.squash(cause)) }
+            }).pipe(Effect.andThen(Effect.logError("V1 migration failed", { cause }))),
+          onSuccess: () =>
+            Effect.sync(() => {
+              runtimeState = { status: "idle" }
+            }).pipe(Effect.andThen(after)),
+        }),
+        Effect.forkScoped({ startImmediately: true }),
+      )
+    }),
+  )
+
+export const layer = start(Effect.void)
+export const desktopLayer = start(migrateLegacy)
 
 function errorText(input: unknown): string {
   if (!(input instanceof Error)) return String(input)

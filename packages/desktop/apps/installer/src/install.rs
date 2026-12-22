@@ -85,6 +85,10 @@ impl Args {
         }
         if a.updated {
             a.launch = a.force_run || !a.explicit_silent;
+            // 4.x 的桌面入口仍指向旧程序，受管升级成功后需将入口切到独立的 5.x 目录。
+            if product().id() == "net.valimart.harness" {
+                a.desktop_shortcut = true;
+            }
         }
         a
     }
@@ -144,7 +148,7 @@ pub fn run() -> i32 {
             args.log("update skipped: no installed copy remains");
             return 0;
         }
-        Err(e) if !args.silent && p.id() == "net.valimart.harness" => {
+        Err(e) if (!args.silent || args.updated) && p.id() == "net.valimart.harness" => {
             args.log(&e);
             let Some(location) = crate::pages::choose(&p, Some(&e)) else { return 2 };
             location

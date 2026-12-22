@@ -825,10 +825,14 @@ def call(name: str, args: dict) -> dict:
         text, err = _route("topics", str(args.get("group") or "").strip(), None)
         if not err and not args.get("group") and os.environ.get("VALIMART_MEMORY_NOTES") == "1":
             # 主题与便笺有各自的生命周期，概览保留真实主题数并单列最近便笺。
-            from valimart_notes import find
+            from itertools import islice
+            from valimart_notes import find, summaries
             notes = [f"- {rid}  {body}" for rid, body in find(cur_vault(), NOTES, "", 8)]
             if notes:
                 text += "\n\n最近便笺\n" + "\n".join(notes)
+            recent = [f"- {rid}  {body}" for rid, body in islice(summaries(cur_vault()), 8)]
+            if recent:
+                text += "\n\n最近自动提炼（待确认，不计入主题数）\n" + "\n".join(recent)
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if name == "krouter_ask":
         query = str(args.get("query") or "").strip()
@@ -840,11 +844,11 @@ def call(name: str, args: dict) -> dict:
         else:
             # 便笺精确命中无需排队等待语义检索，沿用 SDK 的 bank 标签和候选结果格式。
             if rname == "search" and os.environ.get("VALIMART_MEMORY_NOTES") == "1":
-                from valimart_notes import find
-                hit = next(find(cur_vault(), NOTES, query, 1), None)
+                from valimart_notes import search
+                hit = search(cur_vault(), NOTES, query)
                 if hit:
-                    rid, body = hit
-                    receipt = f"recall_confidence: literal\nrecall:\n- 便笺 {rid} tier=note status=provisional\n  how: {body}"
+                    label, rid, body = hit
+                    receipt = f"recall_confidence: literal\nrecall:\n- {label} {rid} tier=note status=provisional\n  how: {body}"
                     return {"content": [{"type": "text", "text": labelled(receipt)}], "isError": False}
             text, err = route(rname, query)
     elif name == "krouter_status":

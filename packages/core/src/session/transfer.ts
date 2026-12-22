@@ -12,6 +12,7 @@ import { App } from "../app.js"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
 import { DatabaseBatch } from "../database/batch.js"
+import { KVTable } from "../kv/sql.js"
 import { Instance } from "../instance/service.js"
 import { Location } from "../location.js"
 import { Project } from "../project.js"
@@ -47,6 +48,8 @@ export interface Interface {
   readonly import: (input: {
     data: Data
     location: Location.Ref
+    /** Internal 4.x import only. Committed atomically even if the session is later deleted. */
+    legacyReceipt?: string
   }) => Effect.Effect<Session.Info, ImportConflictError | MessageConflictError | Session.NotFoundError>
 }
 
@@ -82,8 +85,7 @@ const layer = Layer.effect(
         if (recorded) return yield* new ImportConflictError({ sessionID })
         const settled = input.data.messages.filter(isSettled)
         const messageIDs = settled.map((message) => message.id)
-        if (new Set(messageIDs).size !== messageIDs.length)
-          return yield* new MessageConflictError({ sessionID })
+        if (new Set(messageIDs).size !== messageIDs.length) return yield* new MessageConflictError({ sessionID })
         for (const batch of batches(messageIDs)) {
           const taken = yield* db
             .select({ id: SessionMessageTable.id })
@@ -114,7 +116,8 @@ const layer = Layer.effect(
         })
         // Only inline media the import carries becomes blobs, and only its blobs get refs: refs it carried in
         // could otherwise keep or expose blobs it never held. The destination's config is loaded only when needed.
-        const split = messages.map((message) => SessionBlob.split(message.data))
+        // 迁移历史附件时保留内联数据，不为加载配置而启动旧项目实例。
+        const split = input.legacyReceipt ? [] : messages.map((message) => SessionBlob.split(message.data))
         const media =
           split.some((row) => row.moved) &&
           (yield* SessionBlob.enabledFor(instances, {
@@ -179,7 +182,9 @@ const layer = Layer.effect(
                       tokens_cache_read: input.data.info.tokens.cache.read,
                       tokens_cache_write: input.data.info.tokens.cache.write,
                       time_created: DateTime.toEpochMillis(input.data.info.time.created),
-                      time_updated: importedAt,
+                      time_updated: input.legacyReceipt
+                        ? DateTime.toEpochMillis(input.data.info.time.updated)
+                        : importedAt,
                       time_busy:
                         input.data.info.time.idle && input.data.info.time.busy
                           ? Math.min(
@@ -203,6 +208,8 @@ const layer = Layer.effect(
                     .where(eq(SessionTable.id, sessionID))
                     .run()
                     .pipe(Effect.orDie)
+                  if (input.legacyReceipt)
+                    yield* db.insert(KVTable).values({ key: input.legacyReceipt, value: true }).run().pipe(Effect.orDie)
                 }),
             },
           )
@@ -232,7 +239,9 @@ function isSettled(message: SessionMessage.Info) {
 }
 
 function batches<T>(items: T[]) {
-  return Array.from({ length: Math.ceil(items.length / 500) }, (_, index) => items.slice(index * 500, (index + 1) * 500))
+  return Array.from({ length: Math.ceil(items.length / 500) }, (_, index) =>
+    items.slice(index * 500, (index + 1) * 500),
+  )
 }
 
 function redact(kind: string, id: string, value: string) {

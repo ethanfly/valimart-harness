@@ -6,7 +6,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createServer } from "node:http"
-import { createIndex, validateIndex, mirror, serveUpdate, updatePath, selectVersion } from "../managed-updates.mjs"
+import {
+  createIndex,
+  validateIndex,
+  mirror,
+  serveUpdate,
+  updatePath,
+  selectVersion,
+  requireCurrent,
+} from "../managed-updates.mjs"
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519")
 const bytes = (name) => Buffer.from("bin " + name)
@@ -51,9 +59,15 @@ test("atomic mirror retains working release after corruption, blocks downgrade a
   assert.equal((await get(name, "HEAD")).headers.get("content-length"), String(bytes(name).length))
   assert.equal((await get("current.json")).status, 404)
   assert.equal((await get(name, "POST")).status, 405)
+  await assert.rejects(requireCurrent(dir, "5.0.8", publicKey))
+  await requireCurrent(dir, "5.0.7", publicKey)
+  await mirror(dir, a, load, publicKey)
+  assert.equal((await (await get("desktop.json")).json()).release.required, true)
   await mirror(dir, b, load, publicKey)
+  assert.equal((await (await get("desktop.json")).json()).release.required, false)
   await assert.rejects(mirror(dir, a, load, publicKey))
   await selectVersion(dir, "5.0.7", true, publicKey)
+  await assert.rejects(requireCurrent(dir, "5.0.7", publicKey))
   assert.equal((await (await get("tui.json")).json()).release.required, true)
   assert.equal((await (await get("tui.json")).json()).release.version, "5.0.7")
 })

@@ -76,6 +76,27 @@ test("automatic recall is scoped, bounded, and unavailable banks do not block ot
   );
   assert.ok(result.memories[0].page.length <= 6000);
 });
+test("one expired bank preserves earlier personal hits, but caller cancellation discards all", async (t) => {
+  const { automation } = await fixture(t, {
+    recallTimeoutMs: 30,
+    memory: {
+      recall: async (_p, scope, _q, signal) => {
+        if (scope === "personal") return { scope, page: "retained" };
+        return new Promise((resolve) =>
+          signal.addEventListener("abort", () => resolve(null), { once: true }),
+        );
+      },
+    },
+  });
+  const request = { sessionID: "s", turnID: "t", query: "发布" };
+  const keep = setTimeout(() => {}, 8000);
+  t.after(() => clearTimeout(keep));
+  assert.equal((await automation.recall(person, request)).memories[0]?.page, "retained");
+  assert.deepEqual(
+    (await automation.recall(person, request, AbortSignal.timeout(10))).memories,
+    [],
+  );
+});
 test("durable admission is idempotent and conflicting contents fail closed", async (t) => {
   const { automation, calls } = await fixture(t);
   assert.equal(automation.record(person, turn).accepted, true);
@@ -409,7 +430,10 @@ test("private markers cancel an in-flight recall receipt and suppress further re
   assert.equal(aborted, true);
   assert.deepEqual(
     await automation.recall(person, { sessionID: turn.sessionID, turnID: "again", query: "发布" }),
-    { enabled: false, memories: [] },
+    {
+      enabled: false,
+      memories: [],
+    },
   );
 });
 

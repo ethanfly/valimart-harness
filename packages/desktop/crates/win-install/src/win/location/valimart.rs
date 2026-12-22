@@ -69,9 +69,20 @@ pub(super) fn resolve(
     updated: bool,
 ) -> Result<Option<InstallLocation>, String> {
     let registered = existing(p);
-    // 旧版会传 /D=旧目录。只允许在仍有 4.x 且尚未安装 5.x 时独立安装，避免覆盖或降级已安装的新版。
-    if updated && (registered.is_some() || legacy_roots().is_empty()) {
-        return Ok(None);
+    // 4.x 的 /D= 指向 Electron，不能作为目标。并存的早期 5.x 也需要升级才能迁移会话。
+    if updated {
+        if legacy_roots().is_empty() {
+            return Ok(None);
+        }
+        if let Some(root) = &registered {
+            let Some(version) = super::super::bundle_version(root) else { return Ok(None) };
+            if !ru::running_under(root).is_empty()
+                || ru::is_superseded_version(p.version(), &version)
+                || !ru::is_superseded_version(&version, p.version())
+            {
+                return Ok(None);
+            }
+        }
     }
     let spec = p.to_spec();
     let checked = |path: &Path| {

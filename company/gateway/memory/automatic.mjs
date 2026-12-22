@@ -31,6 +31,7 @@ export function createAutomaticMemory({
   distill,
   clock = Date.now,
   idleMs = IDLE_MS,
+  recallTimeoutMs = 5500,
 }) {
   const store = automaticMemoryStore(file, tenantId, clock);
   const lifetime = new AbortController();
@@ -227,7 +228,14 @@ export function createAutomaticMemory({
       active.add(controller);
       recallWork.set(recallKey, active);
       try {
-        const timeout = AbortSignal.timeout(5500);
+        const timeout = AbortSignal.timeout(recallTimeoutMs);
+        // 查询预算耗尽只停止尚未完成的检索。退出、隐私撤销与关闭服务仍应丢弃全部结果。
+        const cancelled = () =>
+          closing ||
+          signal?.aborted ||
+          controller.signal.aborted ||
+          !store.config().recall ||
+          store.excluded(employee, value.sessionID);
         const requestSignal = AbortSignal.any([
           lifetime.signal,
           controller.signal,
@@ -252,8 +260,7 @@ export function createAutomaticMemory({
         );
         let remaining = MAX_RECALL_CHARS;
         const memories = [];
-        if (closing || requestSignal.aborted || store.excluded(employee, value.sessionID))
-          return { enabled: true, memories: [] };
+        if (cancelled()) return { enabled: true, memories: [] };
         const personal = hits[0];
         if (
           personal &&
@@ -287,8 +294,7 @@ export function createAutomaticMemory({
             /* 查询记录不可用时保留正常召回；不写岗位或公司范围。 */
           }
         }
-        if (closing || requestSignal.aborted || store.excluded(employee, value.sessionID))
-          return { enabled: true, memories: [] };
+        if (cancelled()) return { enabled: true, memories: [] };
         for (const hit of hits) {
           if (!remaining || !hit || hit.refused || typeof hit.page !== "string" || !hit.page.trim())
             continue;

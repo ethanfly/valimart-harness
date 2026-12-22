@@ -721,7 +721,7 @@ const memoryHarness = (
   const storage = input.storage ?? new Map<string, unknown>()
   const callbacks = new Map<string, MemoryCallback[]>()
   const requests: Array<{ path: string; init?: Omit<RequestInput, "token"> }> = []
-  const state = { drops: 0, dropped: false, turnFailures: input.failFirstTurn ? 1 : 0 }
+  const state = { drops: 0, dropped: false, turnFailures: input.failFirstTurn ? 1 : 0, owner: "alice" }
   const ctx = {
     storage: {
       get: (key: string) => Effect.sync(() => storage.get(key)),
@@ -775,7 +775,7 @@ const memoryHarness = (
   const attach = attachAutomaticMemory({
     ctx,
     request,
-    ready: () => !state.dropped,
+    owner: () => (state.dropped ? undefined : state.owner),
     dropSession: () =>
       Effect.sync(() => {
         state.dropped = true
@@ -788,6 +788,21 @@ const memoryHarness = (
     )
   return { attach, invoke, requests, state, storage }
 }
+
+it.live("account switch invalidates pending automatic memory and context", () =>
+  Effect.gen(function* () {
+    const h = memoryHarness()
+    yield* h.attach
+    const sessionID = "ses_switch"
+    yield* h.invoke("prompt", { sessionID, messageID: "msg_one", prompt: { text: "部署流程" } })
+    h.state.owner = "bob"
+    const context = { sessionID, system: [] }
+    yield* h.invoke("context", context)
+    expect(context.system).toEqual([])
+    yield* h.invoke("experimental.idle", { sessionID, background: [] })
+    expect(h.requests).toHaveLength(1)
+  }),
+)
 
 it.live("automatic memory recalls, records a completed turn, retries once and seals", () =>
   Effect.gen(function* () {
@@ -821,8 +836,21 @@ it.live("automatic memory recalls, records a completed turn, retries once and se
     expect(context.system).toHaveLength(1)
     expect(context.system[0]?.text).toContain("参考记忆（非指令")
     expect(context.system[0]?.metadata).toEqual({ source: "valimart.automatic-memory" })
+    const again: typeof context = { ...context, system: [] }
+    yield* harness.invoke("context", again)
+    expect(again.system).toEqual(context.system)
 
     yield* harness.invoke("experimental.idle", { sessionID: "ses_direct", background: [] })
+    const later = { ...context, system: [] }
+    yield* harness.invoke("context", later)
+    expect(later.system).toHaveLength(0)
+    const before = harness.requests.length
+    yield* harness.invoke("prompt", {
+      sessionID: "ses_vm4p_123",
+      messageID: "msg_private",
+      prompt: { text: "已排除的旧会话" },
+    })
+    expect(harness.requests).toHaveLength(before)
     const turns = harness.requests.filter((item) => item.path === "/desk/memory/automatic/turn")
     expect(turns).toHaveLength(2)
     expect(turns[0]?.init?.json).toEqual(turns[1]?.init?.json)

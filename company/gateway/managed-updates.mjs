@@ -144,7 +144,7 @@ async function activate(home, version, required, pinned) {
   await writeFile(tmp, JSON.stringify({ version, required, pinned }), { flag: "wx", mode: 0o600 })
   await rename(tmp, join(root(home), "current.json"))
 }
-export async function selectVersion(home, version, required = false, key = publicKey) {
+async function verifyCache(home, version, key) {
   sequence(version)
   const index = validateIndex(await read(file(home, version, "index.json")), key)
   ensure(version === index.version)
@@ -153,7 +153,18 @@ export async function selectVersion(home, version, required = false, key = publi
       /* digest only */
     }
   }
+}
+export async function selectVersion(home, version, required = false, key = publicKey) {
+  await verifyCache(home, version, key)
   await activate(home, version, required, true)
+}
+export async function requireCurrent(home, version, key = publicKey) {
+  const prior = await current(home)
+  ensure(prior?.version === version && !prior.pinned)
+  await verifyCache(home, version, key)
+  ensure(JSON.stringify(await current(home)) === JSON.stringify(prior))
+  // 必需标记只跟随当前版本，同版本同步保留标记，下一版仍可正常自动发布。
+  await activate(home, version, true, false)
 }
 export async function mirror(home, raw, load, key = publicKey, resume = false) {
   const index = validateIndex(raw, key)
