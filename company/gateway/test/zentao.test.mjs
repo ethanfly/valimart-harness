@@ -8,6 +8,19 @@ import { tmpdir } from "node:os";
 import { employeeDirectory } from "../employees.mjs";
 import { bankFor } from "../memory/memory.mjs";
 import { startGateway } from "../server.mjs";
+import { finishPayload } from "../zentao.mjs";
+
+test("finish accepts server wall time to seconds and checks the complete calendar", () => {
+  const data = (start, end) => finishPayload(new URLSearchParams({ realStarted: start, finishedDate: end, currentConsumed: "1" }));
+  const parsed = data("2028-02-29 12:23:12", "2028-02-29T12:23:13");
+  assert.equal(parsed.realStarted, "2028-02-29 12:23:12");
+  assert.equal(parsed.finishedDate, "2028-02-29 12:23:13");
+  assert.doesNotThrow(() => data("2026-01-01T12:23:00", "2026-01-01T12:23"));
+  assert.equal(data("2026-01-01T12:23", "2026-01-01T12:23:12.000").finishedDate, "2026-01-01 12:23:12");
+  for (const end of ["2026-01-01 12:23:11", "2026-02-29 12:23:12", "2026-01-01 24:00:00", "2026-01-01 12:23:60", "2026-01-01 12:23:12Z"]) {
+    assert.throws(() => data("2026-01-01T12:23:12", end));
+  }
+});
 
 test(
   "authenticated employee workflows use their own verified token, native actions and persistent channel",
@@ -426,7 +439,7 @@ test(
       ["restart", { consumed: "1", left: "2" }],
       [
         "finish",
-        { realStarted: "2026-11-01T09:30", finishedDate: "2026-11-01T11:30", currentConsumed: "2" },
+        { realStarted: "2026-11-01T09:30:37", finishedDate: "2026-11-01 11:30:12", currentConsumed: "2" },
       ],
       ["close", { comment: "验收" }],
     ]) {
@@ -441,8 +454,8 @@ test(
         assert.equal(last.data.desc, "<p>保留 <strong>富文本</strong> 描述</p>");
       }
       if (action === "finish") {
-        assert.equal(last.data.realStarted, "2026-11-01 09:30");
-        assert.equal(last.data.finishedDate, "2026-11-01 11:30");
+        assert.equal(last.data.realStarted, "2026-11-01 09:30:37");
+        assert.equal(last.data.finishedDate, "2026-11-01 11:30:12");
         assert.equal(last.data.assignedTo, "reviewer");
       }
     }

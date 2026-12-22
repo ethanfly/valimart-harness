@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import dgram from "node:dgram"
 import { Effect, Option, Schema } from "effect"
 import { optional } from "@opencode/schema/schema"
+import { gatewayTls } from "@opencode/util/valimart-gateway"
 
 export const LOCAL_GATEWAY = "http://127.0.0.1:8790"
 const DISCOVERY_GROUP = "239.255.77.34"
@@ -183,6 +184,7 @@ export function requestEffect(origin: string, path: string, input: RequestInput 
         body = input.form
       }
       const response = await fetch(`${origin}${path}`, {
+        tls: gatewayTls(origin),
         method: input.method ?? "GET",
         headers,
         body,

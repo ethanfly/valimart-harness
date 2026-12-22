@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { $ } from "bun"
-import { createHash } from "node:crypto"
+import { createHash, X509Certificate } from "node:crypto"
 import { mkdir, rm } from "fs/promises"
 import path from "path"
 import { Script } from "@opencode/script"
@@ -19,6 +19,17 @@ import { bundledModelsSnapshot, modelsSnapshotPlugin } from "../../core/script/m
 
 const dir = path.resolve(import.meta.dirname, "..")
 const binary = "opencode"
+// 本机未跟踪的网关配置不会出现在 CI 上。正式构建缺少地址或公有 CA 时阻止发布。
+const origin = process.env.VALIMART_DEFAULT_GATEWAY_ORIGIN?.trim() ?? ""
+const ca = process.env.VALIMART_GATEWAY_CA_PEM?.trim() ?? ""
+if (process.env.VALIMART_REQUIRE_GATEWAY === "1" || ca) {
+  const target = URL.parse(origin)
+  if (!target || target.protocol !== "https:" || target.origin !== origin || !ca || ca.includes("PRIVATE KEY"))
+    throw new Error("Missing or invalid company gateway deployment settings")
+  const cert = new X509Certificate(ca)
+  if (!cert.ca || Date.parse(cert.validTo) <= Date.now() || Date.parse(cert.validFrom) > Date.now())
+    throw new Error("Invalid gateway CA")
+}
 const outdir = path.resolve(
   dir,
   process.argv.find((arg) => arg.startsWith("--outdir="))?.slice("--outdir=".length) ?? "dist",
@@ -240,6 +251,8 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
       windows: {},
     },
     define: {
+      VALIMART_BUILD_ORIGIN: JSON.stringify(origin),
+      VALIMART_BUILD_CA: JSON.stringify(ca),
       OPENCODE_VERSION: `'${Script.version}'`,
       OPENCODE_CLI_NAME: "'valimart'",
       OPENCODE_CHANNEL: `'${Script.channel}'`,

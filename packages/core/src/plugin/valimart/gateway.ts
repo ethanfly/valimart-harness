@@ -18,6 +18,7 @@ interface State {
   employee?: GatewayEmployee
   expiresAt?: number
   gatewayHealth: "ready" | "degraded" | "unknown"
+  gatewayReachable?: boolean
   models: readonly ModelCatalog["data"][number][]
   defaultModel?: string
   notices: readonly Notice[]

@@ -17,7 +17,8 @@ const task = {
   deadline: "2026-11-30",
   estimate: 3.5,
   executionName: "门店交付",
-  realStarted: "2026-11-24 08:00:00",
+  realStarted: "2026-11-24 08:00:32",
+  serverTime: "2026-11-24 12:23:12",
   consumed: 1.5,
   left: 0,
   description: `
@@ -144,7 +145,10 @@ test("each allowed action has one collapsed, manual POST with exactly its labele
     }
     if (action === "finish") {
       assert.equal(form.elements.realStarted.type, "datetime-local");
-      assert.equal(form.elements.realStarted.value, "2026-11-24T08:00");
+      assert.equal(form.elements.realStarted.getAttribute("value"), "2026-11-24T08:00:32");
+      assert.equal(form.elements.realStarted.step, "1");
+      assert.equal(form.elements.finishedDate.getAttribute("value"), "2026-11-24T12:23:12");
+      assert.equal(form.elements.finishedDate.step, "1");
       assert.equal(form.elements.finishedDate.type, "datetime-local");
     }
   }

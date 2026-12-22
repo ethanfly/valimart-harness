@@ -365,6 +365,12 @@ enum Source<'a> {
     Preloaded(prestage::Cached),
 }
 
+enum Placement {
+    Renamed,
+    HeldStage,
+    HeldRoot,
+}
+
 /// Put the bundle in place on the same volume. `false` means a cache donor couldn't move;
 /// the old install has been restored and it is safe to retry from the embedded archive.
 fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn Fn(&str)) -> Result<bool, String> {
@@ -382,23 +388,35 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
     // crash recovery (`repair_interrupted`) and sweep logic.
     let old = beside(root, &format!("old-{}", std::process::id()));
     prepare_old_dir(root, &old)?;
-    let (replaced, in_place) = match rename_if_present(root, &old) {
+    let (replaced, placement) = match rename_if_present(root, &old) {
         Ok(replaced) => {
             let placed = match &mut source {
-                Source::Unpacked(app) => rename(app, root).map_err(|e| path_error(app, &e)),
-                Source::Preloaded(stage) => stage.publish(root),
+                Source::Unpacked(app) => match rename(app, root) {
+                    Ok(()) => Ok(Placement::Renamed),
+                    Err(e) if win_install::is_dir_hold_error(&e) => {
+                        log("staging folder held; publishing its contents under the install lock");
+                        win_install::publish_held_stage(app, root)
+                            .map(|()| Placement::HeldStage)
+                            .map_err(|why| format!("{}; {why}. 请关闭占用安装目录的程序，或选择当前用户可写的安装位置。", path_error(app, &e)))
+                    }
+                    Err(e) => Err(path_error(app, &e)),
+                },
+                Source::Preloaded(stage) => stage.publish(root).map(|()| Placement::Renamed),
             };
-            if let Err(e) = placed {
-                if replaced {
-                    rename(&old, root).map_err(|why| format!("{e}; couldn't restore {}: {why}", root.display()))?;
+            let placement = match placed {
+                Ok(placement) => placement,
+                Err(e) => {
+                    if replaced {
+                        rename(&old, root).map_err(|why| format!("{e}; couldn't restore {} from {}: {why}", root.display(), old.display()))?;
+                    }
+                    if matches!(source, Source::Preloaded(_)) {
+                        log(&format!("couldn't use the preloaded update: {e}; unpacking the embedded archive"));
+                        return Ok(false);
+                    }
+                    return Err(format!("couldn't put the app in {}: {e}", root.display()));
                 }
-                if matches!(source, Source::Preloaded(_)) {
-                    log(&format!("couldn't use the preloaded update: {e}; unpacking the embedded archive"));
-                    return Ok(false);
-                }
-                return Err(format!("couldn't put the app in {}: {e}", root.display()));
-            }
-            (replaced, false)
+            };
+            (replaced, placement)
         }
         Err(e) if win_install::is_dir_hold_error(&e) && root.is_dir() => {
             // An open directory handle (Explorer, Defender, or a watcher) pins `root` against
@@ -428,14 +446,14 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
                 }
                 return Err(format!("couldn't put the app in {}: {diag}", root.display()));
             }
-            (true, true)
+            (true, Placement::HeldRoot)
         }
         Err(e) => return Err(format!("couldn't move the installed version aside: {e}")),
     };
     // Keep Electron's files (including its registered uninstaller) until the new install
     // has a receipt. A failed receipt can then be retried from the same NSIS invocation.
     if replaces_electron && let Err(e) = win_install::write_receipt(root) {
-        if in_place {
+        if matches!(placement, Placement::HeldRoot) {
             let discard = beside(root, &format!("revert-{}", std::process::id()));
             let created_discard_here = matches!(
                 std::fs::symlink_metadata(&discard),
@@ -449,19 +467,25 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
             }
             win_install::remove_dir(&discard);
         } else {
-            let app = match &source {
-                Source::Unpacked(app) => *app,
-                Source::Preloaded(stage) => stage.path.as_path(),
+            // 逐项发布后原暂存目录可能仍被占用，回滚不能再把新目录移回该位置。
+            let discard = beside(root, &format!("revert-{}", std::process::id()));
+            let app = match (&placement, &source) {
+                (Placement::HeldStage, _) => discard.as_path(),
+                (_, Source::Unpacked(app)) => *app,
+                (_, Source::Preloaded(stage)) => stage.path.as_path(),
             };
-            rename(root, app).map_err(|why| format!("{e}; couldn't move the new app back to staging: {why}"))?;
+            rename(root, app).map_err(|why| format!("{e}; couldn't move the new app back to staging: {why}; backup: {}", old.display()))?;
             if replaced {
                 rename(&old, root).map_err(|why| format!("{e}; couldn't restore {} from {}: {why}", root.display(), old.display()))?;
+            }
+            if matches!(placement, Placement::HeldStage) {
+                win_install::remove_dir(&discard);
             }
         }
         return Err(e);
     }
     if replaced {
-        log(if in_place { "replaced the installed version in place" } else { "replaced the installed version" });
+        log(if matches!(placement, Placement::HeldRoot) { "replaced the installed version in place" } else { "replaced the installed version" });
         win_install::remove_dir(&old);
     }
     Ok(true)

@@ -1,5 +1,6 @@
 import { Database } from "@opencode/core/database/database"
 import { V1Migration } from "@opencode/core/database/v1-migration"
+import { LegacyImport } from "@opencode/core/database/legacy-import"
 import { App } from "@opencode/core/app"
 import { CodeModeApi } from "@opencode/core/codemode/api"
 import { ServerHandoff } from "@opencode/core/codemode/handoff-signal"
@@ -101,6 +102,7 @@ const applicationServiceNodes = [
   Session.node,
   Instance.node,
   SessionTransfer.node,
+  LegacyImport.node,
   SessionAsset.node,
   InstructionEntry.node,
   SdkPlugins.node,

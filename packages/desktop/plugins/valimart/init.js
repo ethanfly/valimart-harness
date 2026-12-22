@@ -67,6 +67,7 @@ module.exports = plugin.defineWindow((ctx) => {
         pending: null,
         error: null,
         login: { phase: "closed" },
+        legacy: { phase: "closed" },
         bindingError: null,
         memoryScope: "personal",
         memoryQuery: "",
@@ -294,7 +295,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     actions.configure = async () => {
-        if (disposed || state.pending || state.status?.originSource === "environment") return
+        if (disposed || state.pending || state.status?.originSource === "environment" || !machine.gatewayFailed(state.status)) return
         const origin = editors.origin.Text().trim()
         if (!origin) {
             Toast.Error(I18n.T("toast.originRequired"), I18n.T("placeholder.gatewayOrigin"))
@@ -335,7 +336,7 @@ module.exports = plugin.defineWindow((ctx) => {
         const status = state.status
         if (machine.signedIn(status) && status.employee) return actions.closeLogin()
         // 连接状态先于或晚于窗口就绪都可以。后台刷新不能覆盖员工正在修改的地址。
-        if (before.phase === "address" && status?.originSource !== "environment" &&
+        if (before.phase === "address" && machine.gatewayFailed(status) && status?.originSource !== "environment" &&
             editors.loginOrigin.Text().trim() !== before.origin) return
         loginEvent(state.statusRequest === "unavailable" ? { type: "service" } : { type: "status", status })
         const next = state.login
@@ -424,7 +425,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 if (machine.signedIn(next) && next.employee && next.gatewayOrigin === origin) {
                     actions.closeLogin()
                     toastSuccess("toast.loginSuccess", next.employee.displayName)
-                } else if (next?.gatewayOrigin !== origin || next.gatewayHealth === "degraded") {
+                } else if (next?.gatewayOrigin !== origin || machine.gatewayFailed(next)) {
                     syncLogin()
                 } else {
                     loginEvent({ type: "fail", field: "credentials", message: next.lastError || I18n.T("login.failed") })
@@ -667,7 +668,7 @@ module.exports = plugin.defineWindow((ctx) => {
             values,
             error: null,
             invalidField: null,
-            submitting: false,
+            phase: "editing",
         }
         const fields = visibleFields(form)
         fields.forEach((field, index) => {
@@ -698,13 +699,20 @@ module.exports = plugin.defineWindow((ctx) => {
         fire()
     }
 
+    actions.taskTime = (event) => {
+        if (!state.taskAction) return
+        state.taskAction = machine.timeStep(state.taskAction, event)
+        fire()
+    }
+
     actions.submitTaskAction = async () => {
         const current = state.taskAction
-        if (!current || current.submitting) return
+        if (!current || current.phase !== "editing") return
         const fields = visibleFields(current.form)
         let values = { ...current.values }
         fields.forEach((field, index) => {
-            if (field.type === "select" || field.type === "checkbox") return
+            // 选择器拥有时间草稿，不能在提交时被隐藏的旧文本编辑器覆盖。
+            if (["select", "checkbox", "datetime-local"].includes(field.type)) return
             const editor = editors.taskFields[index]
             if (editor) values[field.name] = editor.Text()
         })
@@ -714,33 +722,33 @@ module.exports = plugin.defineWindow((ctx) => {
                 ...current,
                 values,
                 invalidField: validation.field,
-                error: I18n.T("tasks.form.invalid"),
+                error: I18n.T(validation.error || "tasks.form.invalid"),
             }
             fire()
             return
         }
         const payload = machine.taskPayload(current.form, values)
-        state.taskAction = { ...current, values, submitting: true, error: null, invalidField: null }
+        const pending = { ...current, values, phase: "submitting", error: null, invalidField: null }
+        state.taskAction = pending
         fire()
         try {
             const value = await rpc("taskAction", { id: current.taskId, action: current.form.id, fields: payload }, 20)
+            if (state.taskAction !== pending) return
             const result = machine.gateway(value, I18n.T("error.taskAction"))
             const data = machine.asObject(result.data)
             if (!result.ok) {
-                if (!state.taskAction) return
                 state.taskAction = {
                     ...state.taskAction,
-                    submitting: false,
+                    phase: "editing",
                     error: machine.gatewayError(result, I18n.T("error.taskAction")),
                 }
                 fire()
                 return
             }
             if (data.kind && data.kind !== "saved") {
-                if (!state.taskAction) return
                 state.taskAction = {
                     ...state.taskAction,
-                    submitting: false,
+                    phase: "editing",
                     error: I18n.T("error.taskAction"),
                 }
                 fire()
@@ -754,10 +762,10 @@ module.exports = plugin.defineWindow((ctx) => {
             await actions.loadTasks(state.taskPage)
             if (!handedOff && state.selectedTaskId === current.taskId) await actions.loadTask(current.taskId)
         } catch (error) {
-            if (state.taskAction) {
+            if (state.taskAction === pending) {
                 state.taskAction = {
                     ...state.taskAction,
-                    submitting: false,
+                    phase: "editing",
                     error: machine.errorMessage(error, I18n.T("error.taskAction")),
                 }
                 fire()
@@ -1063,6 +1071,7 @@ module.exports = plugin.defineWindow((ctx) => {
         description: I18n.T("settings.workbenchDescription"),
         entries: [
             { id: "valimart-overview", title: I18n.T("settings.entryOverview"), description: I18n.T("settings.entryOverviewDescription"), keywords: "valimart company gateway employee sign in" },
+            { id: "valimart-legacy", title: I18n.T("legacy.title"), description: I18n.T("legacy.description"), keywords: "4.0 zcode import history 迁移 导入 历史会话" },
             { id: "valimart-models", title: I18n.T("settings.entryModels"), description: I18n.T("settings.entryModelsDescription"), keywords: "valimart company models provider" },
             { id: "valimart-memory", title: I18n.T("settings.entryMemory"), description: I18n.T("settings.entryMemoryDescription"), keywords: "valimart krouter memory recall note" },
             { id: "valimart-tasks", title: I18n.T("settings.entryTasks"), description: I18n.T("settings.entryTasksDescription"), keywords: "valimart zentao tasks work hours" },
@@ -1103,6 +1112,35 @@ module.exports = plugin.defineWindow((ctx) => {
     })
 
     require("./task-draft")(ctx, env, { Server, Dialog, Layout, Toast })
+
+    actions.legacy = async (type, field) => {
+        const current = state.legacy
+        if (disposed || ["scanning", "importing", "choosing"].includes(current.phase)) return
+        if (type === "confirm" && (current.phase !== "preview" || !current.result.pending)) return
+        const step = (event) => {
+            state.legacy = machine.legacyStep(state.legacy, event)
+            fire()
+        }
+        step({ type })
+        const pending = state.legacy
+        try {
+            if (type === "choose") {
+                const path = await ctx.GetService("Workspace").PickDirectoryAsync({ title: I18n.T("legacy." + field) })
+                if (!disposed && state.legacy === pending) step({ type: "chosen", field, path })
+                return
+            }
+            if (type !== "preview" && type !== "confirm") return
+            // 即使当前项目连接到远程服务器，备份路径也只能发送给本机服务。
+            const input = type === "confirm"
+                ? { action: "import", ...current.source, stamp: current.result.stamp }
+                : { action: "preview", ...current.source }
+            const response = await Server.RpcAsync("valimart.harness", "legacySessions", input, { server: "local", timeout: 300 })
+            const result = machine.unwrapRpc(response, I18n.T("error.request"))
+            if (!disposed && state.legacy === pending) step({ type: "result", result })
+        } catch {
+            if (!disposed && state.legacy === pending) step({ type: "result", result: { phase: "error", issue: "unavailable" } })
+        }
+    }
 
     ctx.AddDialog({
         id: "task-action",

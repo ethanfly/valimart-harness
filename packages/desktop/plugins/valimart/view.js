@@ -359,7 +359,7 @@ function renderHeader(env, compact) {
                     onPress: () => actions.logout(),
                 }),
             )
-        } else if (status.gatewayHealth !== "degraded" && state.tab !== "overview") {
+        } else if (!machine.gatewayFailed(status) && state.tab !== "overview") {
             actionChildren.push(
                 button(I18n.T("action.login"), {
                     key: "valimart-login",
@@ -393,10 +393,59 @@ function renderTabs(env) {
     ])
 }
 
+function legacySection({ I18n, state, actions }) {
+    const { phase, source, result } = state.legacy
+    const busy = ["choosing", "scanning", "importing"].includes(phase)
+    const t = (key, args) => I18n.T("legacy." + key, args || {})
+    const control = (key, action, props, field) => button(t(key, { count: result?.pending || 0 }), {
+        key: "legacy-" + key, disabled: busy, onPress: () => actions.legacy(action, field), ...props,
+    })
+    const row = (key, nodes) => ui.row({ key, w: "full", wrap: true, align: "center", gap: 8 }, nodes)
+    const children = [row("legacy-heading", [
+        ui.icon("archive", { size: 18, color: "icon-weak", shrink: false }),
+        ui.col({ grow: 1, minW: 144, gap: 3 }, [
+            ui.text(t("title"), { ...BODY, weight: "semibold", color: "text-strong" }),
+            ui.text(t("description"), MUTED),
+        ]),
+        phase === "closed" ? control("open", "open", {}) : button(I18n.T("action.close"), {
+            key: "legacy-close", variant: "ghost", disabled: busy, onPress: () => actions.legacy("close"),
+        }),
+    ])]
+    if (phase !== "closed") {
+        const fields = [ui.text(t("source"), MUTED)]
+        for (const key of ["directory", "history"]) {
+            fields.push(row("legacy-" + key + "-row", [
+                control(key, "choose", { icon: "folder" }, key),
+                ...(source[key] ? [ui.text(source[key], { ...MUTED_GROW, minW: 120, selectable: true })] : []),
+            ]))
+        }
+        children.push(ui.col({ ...SUB_CARD, key: "legacy-source" }, fields))
+        if (phase === "error") children.push(errorBlock(t(result.issue)))
+        if (phase === "preview" || phase === "done") {
+            const details = [ui.text(t(phase === "done" ? "done" : "counts", result), { ...BODY, weight: "medium" })]
+            if (result.roots) details.push(ui.text(t("summary", result), MUTED))
+            if (!result.roots) details.push(ui.text(t("empty"), MUTED))
+            else if (phase === "done" || !result.pending) details.push(ui.text(t("where"), MUTED))
+            if (result.failed || result.skipped) details.push(ui.text(t("partial"), MUTED))
+            children.push(ui.col({ key: "legacy-counts", w: "full", gap: 4 }, details))
+        }
+        const buttons = []
+        if (source.directory || source.history) buttons.push(control("auto", "open", { variant: "ghost" }))
+        if (phase === "importing" || phase === "scanning") buttons.push(control(phase, "preview", { loading: true }))
+        else {
+            const confirm = phase === "preview" && result.pending > 0
+            buttons.push(control(result ? "again" : "preview", "preview", { variant: confirm ? "neutral" : "primary" }))
+            if (confirm) buttons.push(control("confirm", "confirm", { variant: "primary" }))
+        }
+        children.push(row("legacy-actions", buttons))
+    }
+    return ui.col({ ...CARD, key: "valimart-legacy" }, children)
+}
+
 function overviewView(env, compact) {
     const { I18n, state, actions } = env
     const status = state.status
-    const children = [gatewaySection(env)]
+    const children = [gatewaySection(env), legacySection(env)]
     if (!status?.gatewayOrigin || state.statusRequest === "unavailable" || status.phase === "discovering") {
         return ui.col({ key: "valimart-overview", w: "full", gap: 14 }, children)
     }
@@ -414,7 +463,7 @@ function overviewView(env, compact) {
                 ]),
             ], "valimart-employee"),
         )
-    } else if (status.gatewayHealth !== "degraded") {
+    } else if (!machine.gatewayFailed(status)) {
         children.push(
             calloutStyle("lock", I18n.T("overview.signedOutTitle"), I18n.T("overview.signedOutBody"), "info", [
                 button(I18n.T("action.login"), { key: "overview-login", icon: "lock", variant: "primary", disabled: !!state.pending, onPress: () => actions.openLogin() }),
@@ -454,11 +503,12 @@ function gatewaySection(env) {
     const status = state.status
     const fixed = status?.originSource === "environment"
     const offline = state.statusRequest === "unavailable"
+    const editable = !fixed && !offline && machine.gatewayFailed(status)
     const editor = editors.origin
     const empty = editor.Text().trim() === ""
     const buttons = []
     const fields = []
-    if (!fixed) {
+    if (editable) {
         // 校验提示会在输入框与按钮之间插入，固定各行标识以免 Rune 复用错误的控件。
         fields.push(ui.col({ key: "valimart-address", w: "full", gap: 6 }, [
             ui.text(I18n.T("field.gatewayOrigin"), LABEL),
@@ -488,7 +538,7 @@ function gatewaySection(env) {
         loading: state.pending === "discover",
         onPress: () => offline ? actions.refreshStatus(true) : actions.discover(),
     }))
-    if (!fixed) {
+    if (editable) {
         buttons.push(button(I18n.T("action.clearOrigin"), {
             key: "valimart-clear-origin",
             variant: "ghost",
@@ -513,7 +563,7 @@ function gatewaySection(env) {
             valueRow(I18n.T("overview.originSource"), I18n.T(`origin.${status.originSource || "unknown"}`)),
         ]))
     }
-    return section(I18n.T("overview.connectionTitle"), I18n.T(fixed ? "overview.managed" : "overview.connectionDescription"), fields, "valimart-gateway")
+    return section(I18n.T("overview.connectionTitle"), fixed ? I18n.T("overview.managed") : editable ? I18n.T("overview.connectionDescription") : null, fields, "valimart-gateway")
 }
 
 function modelsView(env) {

@@ -284,6 +284,7 @@ it.live("checks the deployment gateway without pinning it as a manual choice", (
         expect(status.originSource).toBe("default")
         expect(status.gatewayOrigin).toBe(origin)
         expect(status.gatewayHealth).not.toBe("degraded")
+        expect(status.gatewayReachable).toBe(true)
         expect((yield* client.discover({})).originSource).toBe("default")
         const storage = PluginHost.storage(yield* KV.Service, "test")
         expect(yield* storage.get("valimart.gateway-origin")).toBeUndefined()
@@ -301,10 +302,12 @@ it.live("keeps an unreachable deployment address for retry and accepts a verifie
         expect(status.originSource).toBe("default")
         expect(status.gatewayOrigin).toBe("https://127.0.0.1:1")
         expect(status.gatewayHealth).toBe("degraded")
+        expect(status.gatewayReachable).toBe(false)
         expect(status.lastError).toBeTruthy()
         expect((yield* client.configure({ origin })).originSource).toBe("manual")
         const next = yield* client.discover({})
         expect(next.gatewayOrigin).toBe(origin)
+        expect(next.gatewayReachable).toBe(true)
         expect(next.lastError).toBeUndefined()
       }),
     ),

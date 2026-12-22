@@ -79,6 +79,10 @@ jobs:
           if ($LASTEXITCODE) { throw 'Gateway startup failed' }
           [IO.Compression.ZipFile]::CreateFromDirectory("$root/gateway", "$root/out/Valimart-Gateway-$reported-win-x64.zip")
       - name: Compile the Valimart CLI from this commit
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         run: |
           $root = $env:RUNNER_TEMP
           bun packages/cli/script/build.ts --skip-install --skip-web-ui
@@ -99,6 +103,10 @@ jobs:
         shell: bash
         run: bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
       - name: Compile and package the stable desktop
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         working-directory: packages/desktop
         run: |
           $root = $env:RUNNER_TEMP
@@ -165,6 +173,10 @@ jobs:
           node script/valimart-gateway-smoke.mjs "$RUNNER_TEMP/gateway"
           tar -C "$RUNNER_TEMP/gateway" -czf "$RUNNER_TEMP/out/Valimart-Gateway-$reported-linux-x64.tar.gz" .
       - name: Compile the Linux CLI/TUI from this commit
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         run: |
           bun packages/cli/script/build.ts --skip-install --skip-web-ui
           bin="$GITHUB_WORKSPACE/packages/cli/dist/cli-linux-x64-baseline/bin/opencode"
@@ -182,6 +194,10 @@ jobs:
             libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev squashfs-tools
           bash scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
       - name: Compile and package the Linux desktop
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         working-directory: packages/desktop
         run: |
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_VERSION"
@@ -244,6 +260,10 @@ jobs:
           echo "OPENCODE_RUNE_VERSION=$VERSION" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/out"
       - name: Compile the macOS CLI/TUI from this commit
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         run: |
           bun packages/cli/script/build.ts --skip-install --skip-web-ui
           test "$(uname -m)" = arm64
@@ -257,6 +277,10 @@ jobs:
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/out/Valimart-TUI-$OPENCODE_VERSION-macos-arm64.tar.gz" valimart
           echo "OPENCODE_RUNE_CLI_BIN=$bin" >> "$GITHUB_ENV"
       - name: Compile and package the macOS desktop
+        env:
+          VALIMART_DEFAULT_GATEWAY_ORIGIN: ${{ secrets.VALIMART_DEFAULT_GATEWAY_ORIGIN }}
+          VALIMART_GATEWAY_CA_PEM: ${{ secrets.VALIMART_GATEWAY_CA_PEM }}
+          VALIMART_REQUIRE_GATEWAY: "1"
         working-directory: packages/desktop
         run: |
           bash apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_VERSION"

@@ -17,6 +17,9 @@ test("terminal archives expose one valimart command across all platforms", async
   const pkg = JSON.parse(await readFile("packages/cli/package.json", "utf8"))
   assert.equal(pkg.bin.valimart, "./src/index.ts")
   const workflow = await readFile(".github/workflows/valimart-production.yml", "utf8")
+  for (const key of ["VALIMART_DEFAULT_GATEWAY_ORIGIN", "VALIMART_GATEWAY_CA_PEM"]) {
+    assert.equal(workflow.split("secrets." + key).length - 1, 6, "desktop and CLI builds on all three platforms")
+  }
   assert.match(workflow, /valimart\.exe/)
   assert.match(workflow, /valimart v\$/)
   assert.match(workflow, /linux-x64\.tar\.gz/)

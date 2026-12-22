@@ -21,6 +21,7 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 /// certificate refusal and an isolated debug-only loopback agent.
 pub(crate) struct NetTrustTransport {
     https_agent: OnceLock<ureq::Agent>,
+    gateway_agent: OnceLock<Option<ureq::Agent>>,
     builtin_agent: OnceLock<ureq::Agent>,
     #[cfg(debug_assertions)]
     loopback_agent: OnceLock<ureq::Agent>,
@@ -30,6 +31,7 @@ impl NetTrustTransport {
     pub(crate) fn new() -> Self {
         Self {
             https_agent: OnceLock::new(),
+            gateway_agent: OnceLock::new(),
             builtin_agent: OnceLock::new(),
             #[cfg(debug_assertions)]
             loopback_agent: OnceLock::new(),
@@ -46,6 +48,16 @@ impl NetTrustTransport {
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .build();
         net_trust::build_agent(cfg)
+    }
+
+    fn build_gateway() -> Option<ureq::Agent> {
+        let pem = option_env!("VALIMART_GATEWAY_CA_PEM")?.trim();
+        let cfg = net_trust::private_ca::config(pem)?
+            .max_idle_connections(1)
+            .http_status_as_error(false)
+            .timeout_connect(Some(CONNECT_TIMEOUT))
+            .build();
+        Some(net_trust::build_agent(cfg))
     }
 
     fn build_builtin() -> ureq::Agent {
@@ -113,6 +125,13 @@ impl NetTrustTransport {
         deadline: Instant,
     ) -> Result<ureq::http::Response<ureq::Body>, TransportError> {
         Self::remaining(deadline)?;
+        // 新电脑可能尚未安装公司 CA。此信任只用于构建时指定的 HTTPS 源，不影响其他更新源。
+        if let Some(origin) = option_env!("VALIMART_DEFAULT_GATEWAY_ORIGIN")
+            && url::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.origin().ascii_serialization() == origin.trim())
+            && let Some(agent) = self.gateway_agent.get_or_init(Self::build_gateway)
+        {
+            return Self::send_once(agent, url, headers, deadline).map_err(map_ureq_err);
+        }
         let primary = self.https_agent.get_or_init(Self::build_https);
         match Self::send_once(primary, url, headers, deadline) {
             Ok(resp) => Ok(resp),

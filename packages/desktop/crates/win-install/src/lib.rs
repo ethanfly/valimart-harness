@@ -20,7 +20,7 @@ pub use win::{
     close_running, default_root, documents,
     downloads, file_sha256, has_receipt, installed_by_setup, installed_root, is_dir_hold_error,
     is_superseded_version, local_app_data, other_installs, parse_ready_owner, process_gone,
-    protected_folders, raw_command_line, read_stage_receipt, refresh, register,
+    protected_folders, publish_held_stage, raw_command_line, read_stage_receipt, refresh, register,
     registered_product_for_root, remove_dir, repair_scheme, replace_root_dir, roaming_app_data,
     running_under, settle_identity,
     should_retire_legacy_staged, should_retire_ready, stage_receipt_path, strip_prefix_ci,

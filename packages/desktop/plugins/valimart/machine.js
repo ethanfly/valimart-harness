@@ -2,6 +2,27 @@
 
 const machine = {}
 
+// 模型目录降级、员工密码错误、本地服务未启动都不代表需要更换网关。
+machine.gatewayFailed = (status) => !!status && status.phase !== "discovering" && (
+    status.gatewayReachable === false || status.phase === "needs-origin" ||
+    (status.gatewayReachable === undefined && status.phase === "signed-out" && status.gatewayHealth === "degraded")
+)
+
+machine.legacyStep = (current, event) => {
+    switch (event.type) {
+        case "open": return { phase: "source", source: {} }
+        case "close": return { phase: "closed" }
+        case "choose": return { phase: "choosing", source: current.source, previous: current }
+        case "chosen": return event.path
+            ? { phase: "source", source: { ...current.source, [event.field]: event.path } }
+            : current.previous
+        case "preview": return { phase: "scanning", source: current.source }
+        case "confirm": return { phase: "importing", source: current.source, result: current.result }
+        case "result": return { phase: event.result.phase, source: current.source, result: event.result }
+        default: return current
+    }
+}
+
 // 登录只在网关探测完成后展示输入框。后台刷新与登录提交共用同一组状态转换。
 machine.loginStep = (current, event) => {
     switch (event.type) {
@@ -12,7 +33,7 @@ machine.loginStep = (current, event) => {
             const next = event.status
             if (!next || next.phase === "discovering") return { phase: "checking" }
             const origin = next.gatewayOrigin || ""
-            if (!origin || next.gatewayHealth === "degraded") {
+            if (!origin || machine.gatewayFailed(next)) {
                 return { phase: next.originSource === "environment" ? "managed" : "address", origin }
             }
             if (current.phase === "credentials" && current.origin === origin) return current
@@ -178,12 +199,59 @@ machine.usageRows = (totals) => {
 
 // Task action values are kept as strings while editing, then converted according to the field
 // metadata at the single submission boundary.
+// 禅道时间是服务器日历值。使用数字选择，不经过本机时区和夏令时换算。
+const two = (n) => (n < 10 ? "0" : "") + n
+const days = (year, month) => {
+    if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28
+    return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+const parts = (value) => {
+    const match = /^([1-9]\d{3})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value || "")
+    if (!match) return
+    const [y, m, d, h, min, s] = match.slice(1).map((v) => Number(v || 0))
+    if (m < 1 || m > 12 || d < 1 || d > days(y, m) || h > 23 || min > 59 || s > 59) return
+    return [y, m, d, h, min, s]
+}
+machine.timeText = (values) => {
+    if (!values || values.includes(null)) return ""
+    return values.slice(0, 3).map(two).join("-") + " " + values.slice(3).map(two).join(":")
+}
+machine.timeOptions = (values, index) => {
+    const [year, month] = values
+    const start = index === 0 ? Math.min(2000, year || 2000) : index < 3 ? 1 : 0
+    const end = [Math.max(2100, year || 2100), 12, days(year || 2000, month), 23, 59, 59][index]
+    const options = []
+    for (let n = start; n <= end; n++) options.push({ value: String(n), label: two(n) })
+    return options
+}
+
+machine.timeStep = (current, event) => {
+    if (current.phase === "editing" && event.type === "pick") {
+        const data = current.values
+        const draft = parts(data[event.field.name]) || parts(data.finishedDate) || parts(data.realStarted)
+        return { ...current, phase: "picking", field: event.field, draft: draft || [null, null, null, 0, 0, 0] }
+    }
+    if (current.phase !== "picking") return current
+    const { field, draft, ...form } = current
+    if (event.type === "cancel") return { ...form, phase: "editing" }
+    if (event.type === "change") {
+        const next = draft.slice()
+        next[event.index] = Number(event.value)
+        if (next[2]) next[2] = Math.min(next[2], days(next[0] || 2000, next[1]))
+        return { ...current, draft: next }
+    }
+    const value = machine.timeText(draft)
+    if (event.type !== "apply" || !parts(value)) return current
+    return { ...form, phase: "editing", error: null, invalidField: null, values: { ...form.values, [field.name]: value } }
+}
+
 machine.taskInitialValues = (form) => {
     const values = {}
     const fields = machine.asArray(form && form.fields)
     for (const field of fields) {
         if (!field || typeof field.name !== "string") continue
         if (field.type === "checkbox") values[field.name] = field.value === true || field.value === "1" ? "1" : ""
+        else if (field.type === "datetime-local") values[field.name] = machine.timeText(parts(field.value))
         else values[field.name] = field.value === undefined || field.value === null ? "" : String(field.value)
     }
     return values
@@ -224,6 +292,7 @@ machine.validateTask = (form, values) => {
         }
         if (field.required && String(raw).trim() === "") return { ok: false, message: label, field: field.name }
         if (String(raw).trim() === "") continue
+        if (field.type === "datetime-local" && !parts(raw)) return { ok: false, field: field.name }
         if (field.type === "number") {
             const numeric = Number(raw)
             if (!Number.isFinite(numeric)) return { ok: false, message: label, field: field.name }
@@ -234,6 +303,9 @@ machine.validateTask = (form, values) => {
         if (field.maxLength !== undefined && [...String(raw)].length > Number(field.maxLength)) {
             return { ok: false, message: label, field: field.name }
         }
+    }
+    if (form.id === "finish" && values.realStarted > values.finishedDate) {
+        return { ok: false, field: "finishedDate", error: "tasks.time.order" }
     }
     return { ok: true }
 }

@@ -11,6 +11,7 @@ import { Valimart } from "@opencode/schema/valimart"
 import { WebSearch } from "@opencode/schema/websearch"
 import { Effect, Option, Schema } from "effect"
 import { Credential } from "../../credential.js"
+import { LegacyImport } from "../../database/legacy-import.js"
 import { Variant } from "../../variant.js"
 import {
   LOCAL_GATEWAY,
@@ -31,6 +32,7 @@ import {
   type RequestInput,
 } from "./client.js"
 import { Gateway, type SessionMode } from "./gateway.js"
+import { embeddedOrigin } from "@opencode/util/valimart-gateway"
 import { attachAutomaticMemory } from "./memory.js"
 
 const PROVIDER_ID = "valimart"
@@ -71,6 +73,7 @@ export const Plugin = define({
   effect: Effect.fn("ValimartPlugin")(function* (ctx: Context) {
     const credentials = yield* Credential.Service
     const gateway = yield* Gateway.Service
+    const legacy = yield* LegacyImport.Service
     const state = gateway.state
     const connection = gateway.connection
     const storage = ctx.storage
@@ -84,6 +87,7 @@ export const Plugin = define({
       ...(state.employee ? { employee: state.employee } : {}),
       ...(state.expiresAt !== undefined ? { expiresAt: state.expiresAt } : {}),
       gatewayHealth: state.gatewayHealth,
+      gatewayReachable: state.gatewayReachable,
       modelCount: state.models.length,
       ...(state.defaultModel ? { defaultModel: state.defaultModel } : {}),
       noticeCount: state.notices.length,
@@ -167,6 +171,7 @@ export const Plugin = define({
       // 目录必须包含 images 协议模型，否则宿主生图工具找不到公司生图模型；
       // 会话模型选择器和默认模型仍只允许聊天协议，避免生图模型污染聊天目录。
       const reply = yield* request("/desk/model-api/v1/models")
+      state.gatewayReachable = reply.status !== 0
       if (reply.status === 401) {
         yield* dropSession()
         return
@@ -233,6 +238,7 @@ export const Plugin = define({
       if (state.authMode === "cookie") {
         // 4.0 网关没有 /desk/api/session，使用同源 Cookie 读取员工身份；过期时 401 走统一清理。
         const reply = yield* request("/desk/me")
+        state.gatewayReachable = reply.status !== 0
         if (reply.status === 401) return yield* dropSession()
         if (!reply.ok) {
           state.gatewayHealth = "degraded"
@@ -254,6 +260,7 @@ export const Plugin = define({
         return
       }
       const reply = yield* request("/desk/api/session")
+      state.gatewayReachable = reply.status !== 0
       if (reply.status === 401) return yield* dropSession()
       if (!reply.ok) {
         state.gatewayHealth = "degraded"
@@ -275,9 +282,10 @@ export const Plugin = define({
       const stored = configured ? undefined : yield* storage.get(ORIGIN_KEY)
       const manual = typeof stored === "string" ? normalizeOrigin(stored) : undefined
       // 部署默认值只能补充空配置。连接失败后保留地址供重试，不悄悄切换到其他主机。
-      const target = configured ?? manual ?? normalizeOrigin(process.env.VALIMART_DEFAULT_GATEWAY_ORIGIN ?? "")
+      const target = configured ?? manual ?? normalizeOrigin(process.env.VALIMART_DEFAULT_GATEWAY_ORIGIN || embeddedOrigin)
       if (target) {
         const reachable = yield* probeGateway(target)
+        state.gatewayReachable = reachable
         state.origin = target
         state.originSource = configured ? "environment" : manual ? "manual" : "default"
         state.gatewayHealth = reachable ? "unknown" : "degraded"
@@ -291,6 +299,7 @@ export const Plugin = define({
         return
       }
       if (yield* probeGateway(LOCAL_GATEWAY)) {
+        state.gatewayReachable = true
         state.origin = LOCAL_GATEWAY
         state.originSource = "local"
         state.gatewayHealth = "unknown"
@@ -304,6 +313,7 @@ export const Plugin = define({
           catch: (error) => (error instanceof Error ? error : new Error(String(error))),
         }).pipe(Effect.catch(() => Effect.succeed(undefined)))
         if (discovered) {
+          state.gatewayReachable = true
           state.origin = discovered
           state.originSource = "discovery"
           state.gatewayHealth = "unknown"
@@ -311,6 +321,7 @@ export const Plugin = define({
         }
       }
       state.origin = undefined
+      state.gatewayReachable = false
       state.originSource = undefined
       state.phase = "needs-origin"
       state.lastError = "未找到公司网关。请填写网关地址，或确认本机网关已启动。"
@@ -454,10 +465,12 @@ export const Plugin = define({
         state.phase = "signed-out"
         // 仅网络连接失败才允许登录页改址，密码错误仍留在当前网关。
         state.gatewayHealth = outcome.unreachable ? "degraded" : "unknown"
+        state.gatewayReachable = !outcome.unreachable
         state.lastError = outcome.message
         yield* publish()
         return snapshot()
       }
+      state.gatewayReachable = true
       if (previous) yield* endSession(origin, previous.token, previous.mode, previous.cookieName)
       yield* removeCredentials()
       yield* credentials.create({
@@ -519,6 +532,7 @@ export const Plugin = define({
       }
       state.origin = origin
       state.originSource = "manual"
+      state.gatewayReachable = true
       if (!state.token) state.gatewayHealth = "unknown"
       state.lastError = undefined
       yield* publish()
@@ -639,6 +653,7 @@ export const Plugin = define({
 
     const rpc = yield* ctx.rpc
       .register(Valimart.Definition, {
+        legacySessions: (input) => legacy.request(input),
         status: () => Effect.sync(snapshot),
         configure: (input) => connection.withPermit(configure(input.origin)),
         discover: () => connection.withPermit(discover()),

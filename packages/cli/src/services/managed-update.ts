@@ -6,6 +6,7 @@ import { basename, dirname, join } from "node:path"
 import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 import { Effect } from "effect"
+import { gatewayTls } from "@opencode/util/valimart-gateway"
 import { OPENCODE_LOCAL, OPENCODE_VERSION } from "../version"
 import type { Interface, RunResult } from "./updater"
 
@@ -69,7 +70,12 @@ export function parseTarget(data: unknown, target: string, current: string, key:
   return { version, url, size, sha256 }
 }
 async function request(url: URL, timeout: number) {
-  const response = await fetch(url, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(timeout) })
+  const response = await fetch(url, {
+    tls: gatewayTls(url.href),
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(timeout),
+  })
   if (response.status !== 200 || !response.body) throw new Error("网关暂未提供可用的更新包。")
   return response.body
 }

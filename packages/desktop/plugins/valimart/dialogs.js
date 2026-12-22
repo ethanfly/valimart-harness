@@ -148,10 +148,50 @@ function visibleTaskFields(form) {
     )
 }
 
+function timePicker({ I18n, actions }, current) {
+    const t = (name) => I18n.T("tasks.time." + name)
+    const labels = ["year", "month", "day", "hour", "minute", "second"]
+    const preview = machine.timeText(current.draft)
+    const row = (start) => ui.row({ key: "time-row-" + start, w: "full", gap: 10, wrap: true },
+        labels.slice(start, start + 3).map((unit, offset) => {
+            const index = start + offset
+            const label = t(unit)
+            const value = current.draft[index]
+            return ui.col({ key: unit, grow: 1, minW: index === 0 ? 84 : 68, gap: 6 }, [
+                ui.text(label, LABEL),
+                ui.col({ w: "full", pad: 4, radius: 8, fill: "surface-1", border: "border-weak", borderWidth: 1 }, [
+                    ui.select({
+                        key: "time-" + unit, label, w: "full", dir: "ltr",
+                        value: value === null ? "" : String(value), placeholder: "—",
+                        options: machine.timeOptions(current.draft, index),
+                        onChange: (event) => actions.taskTime({ type: "change", index, value: event.value }),
+                    }),
+                ]),
+            ])
+        }),
+    )
+    return ui.col({ key: "task-time-picker", w: "full" }, [
+        ui.dialogHeader({ title: current.field.label, closeLabel: I18n.T("action.close") }),
+        ui.col({ key: "time-body", w: "full", h: 256, px: 18, gap: 16, pb: 18, shrink: true, scrollY: true }, [
+            ui.row({ key: "time-preview", w: "full", pad: 12, radius: 10, fill: "surface-2", gap: 10, align: "center", justify: "center" }, [
+                ui.icon("clock", { size: 18, color: "icon-weak" }),
+                ui.text(preview || t("choose"), { size: 16, lineHeight: 24, weight: "semibold", tabular: true, color: "text-strong" }),
+            ]),
+            row(0), row(3),
+        ]),
+        ui.row({ key: "time-actions", w: "full", gap: 8, px: 18, pb: 16, pt: 8, justify: "end", wrap: true }, [
+            ui.button({ key: "time-back", text: I18n.T("action.cancel"), variant: "ghost", onPress: () => actions.taskTime({ type: "cancel" }) }),
+            ui.button({ key: "time-use", text: t("accept"), variant: "contrast", icon: "check", disabled: !preview, onPress: () => actions.taskTime({ type: "apply" }) }),
+        ]),
+    ])
+}
+
 view.taskAction = function (env) {
     const { I18n, state, actions, editors } = env
     const current = state.taskAction
     if (!current || !current.form) return null
+    if (current.phase === "picking") return timePicker(env, current)
+    const submitting = current.phase === "submitting"
     const fields = visibleTaskFields(current.form)
     const children = []
     const values = current.values || {}
@@ -161,6 +201,19 @@ view.taskAction = function (env) {
         const value = values[name] ?? ""
         const editor = editors.taskFields[index]
         const invalid = current.invalidField === name
+        if (field.type === "datetime-local") {
+            children.push(ui.col({ key: "time-field-" + name, w: "full", gap: 7 }, [
+                ui.text(label, LABEL),
+                ui.button({
+                    key: "pick-" + name, text: value || I18n.T("tasks.time.choose"), icon: "clock",
+                    label: label + " " + value, variant: "outline", size: "large", w: "full", dir: "ltr",
+                    disabled: submitting || field.readOnly === true,
+                    onPress: () => actions.taskTime({ type: "pick", field }),
+                }),
+                ...(invalid && !value ? [ui.text(I18n.T("tasks.time.choose"), { ...BODY, color: "status-danger" })] : []),
+            ]))
+            return
+        }
         if (field.type === "checkbox") {
             children.push(
                 ui.col({ w: "full", gap: 4 }, [
@@ -169,7 +222,7 @@ view.taskAction = function (env) {
                         text: label,
                         description: field.required ? I18n.T("tasks.form.required") : undefined,
                         checked: value === "1",
-                        disabled: current.submitting,
+                        disabled: submitting,
                         surface: "base",
                         onChange: (event) => actions.setTaskField(name, event.checked === true ? "1" : ""),
                     }),
@@ -200,7 +253,7 @@ view.taskAction = function (env) {
                         label,
                         value: String(value),
                         options,
-                        disabled: current.submitting,
+                        disabled: submitting,
                         w: "full",
                         onChange: (event) => actions.setTaskField(name, event.value || ""),
                     }),
@@ -229,7 +282,7 @@ view.taskAction = function (env) {
                       ? I18n.T("placeholder.maxLength", { max: field.maxLength })
                       : label,
                 multiline,
-                disabled: current.submitting || field.readOnly === true,
+                disabled: submitting || field.readOnly === true,
                 invalid,
                 mono: numeric,
                 onSubmit: multiline ? undefined : () => actions.submitTaskAction(),
@@ -257,7 +310,7 @@ view.taskAction = function (env) {
         children.push(ui.text(I18n.T("tasks.form.noFields"), BODY))
     }
     if (current.error) children.push(errorLine(current.error))
-    const submitText = current.submitting ? I18n.T("tasks.form.submitting") : I18n.T("tasks.form.submit")
+    const submitText = submitting ? I18n.T("tasks.form.submitting") : I18n.T("tasks.form.submit")
     // 内容自适应的弹窗无法给 grow 滚动区分配高度，导致只露出第一个标签。
     const height = fields.reduce((sum, field) => sum + (field.type === "textarea" || field.type === "multiline" ? 110 : 76), 24)
     return ui.col({ key: "valimart-task-dialog", w: "full", gap: 0 }, [
@@ -296,7 +349,7 @@ view.taskAction = function (env) {
                     key: "valimart-task-cancel",
                     text: I18n.T("action.cancel"),
                     variant: "ghost",
-                    disabled: current.submitting,
+                    disabled: submitting,
                     onPress: () => actions.closeTaskForm(),
                 }),
                 ui.button({
@@ -304,8 +357,8 @@ view.taskAction = function (env) {
                     text: submitText,
                     icon: "check",
                     variant: "contrast",
-                    disabled: current.submitting,
-                    loading: current.submitting,
+                    disabled: submitting,
+                    loading: submitting,
                     onPress: () => actions.submitTaskAction(),
                 }),
             ],

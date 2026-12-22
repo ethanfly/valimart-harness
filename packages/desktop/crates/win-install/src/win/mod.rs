@@ -49,6 +49,20 @@ pub fn acquire_install_lock(root: &Path, blocking: bool) -> Result<InstallLock, 
     InstallLock::acquire(root, blocking).map_err(|e| e.to_string())
 }
 
+/// Called under the install lock, after the previous bundle has been moved aside.
+pub fn publish_held_stage(staged: &Path, root: &Path) -> Result<(), String> {
+    // Windows 可能只锁定暂存目录本身。只向本次独占创建的空目录逐项发布，
+    // 复用更新器的重解析点检查、失败回滚和最后放置 EXE 的顺序。
+    std::fs::create_dir(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    tx_win::merge_into_dir(staged, root, Some(EXE), Some(DLL)).map_err(|e| {
+        let detail = format!("{}: {}", e.path.display(), e.io);
+        match std::fs::remove_dir(root) {
+            Ok(()) => detail,
+            Err(why) => format!("{detail}; couldn't clear {}: {why}", root.display()),
+        }
+    })
+}
+
 /// Replaces the contents of `root` in place from `staged` (evacuating the prior bundle to `old`)
 /// when an external directory handle prevents renaming `root` itself.
 ///

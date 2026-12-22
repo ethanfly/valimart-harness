@@ -162,11 +162,23 @@ export const withParts = Effect.fnUntraced(function* (
 })
 
 // Every stored message row decodes through here, so rows written in older shapes are upgraded in one place.
-const rowInput = (row: typeof SessionMessageTable.$inferSelect) => ({
-  ...SessionLegacy.message(row.type, row.data),
-  id: row.id,
-  type: row.type,
-})
+const rowInput = (row: typeof SessionMessageTable.$inferSelect) => {
+  const data = SessionLegacy.message(row.type, row.data)
+  // 5.0.8 把 4.x 本地调用误记成了托管工具，导致 Chat 把工具结果塞进助手消息。
+  // 限定旧导入器生成的两种 ID，避免改变用户在导入后新产生的真实托管调用。
+  if (
+    row.type === "assistant" &&
+    /^ses_vm4p?_[a-f0-9]{24}$/.test(row.session_id) &&
+    /^msg_[a-f0-9]{28}$/.test(row.id) &&
+    Array.isArray(data.content)
+  ) {
+    const content = data.content.map((part: unknown) =>
+      isRecord(part) && part.type === "tool" && part.executed === true ? { ...part, executed: false } : part,
+    )
+    return { ...data, content, id: row.id, type: row.type }
+  }
+  return { ...data, id: row.id, type: row.type }
+}
 
 export const decodePartRowSync = (row: typeof SessionPartTable.$inferSelect) =>
   decodePartSync(SessionLegacy.part({ ...row.data, type: row.type }))

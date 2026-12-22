@@ -3,7 +3,12 @@ import { Database } from "bun:sqlite"
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { readLegacy } from "../src/database/valimart-legacy.bun"
+import { Schema } from "effect"
+import { readLegacy, scanLegacy } from "../src/database/valimart-legacy.bun"
+import { SessionHistory } from "../src/session/history"
+import { SessionMessage } from "../src/session/message"
+import { SessionMessageTable } from "../src/session/sql"
+import { toLLMMessages } from "../src/session/runner/to-llm-message"
 
 test("only owned 4.x sessions and descendants migrate, keeping order, privacy and local attachments", async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), "vm-upgrade-"))
@@ -93,7 +98,25 @@ test("only owned 4.x sessions and descendants migrate, keeping order, privacy an
       JSON.stringify({ type: "tool", tool: "example", callID: "request", state: { status: "running", input: {} } }),
       0,
     ])
+    db.run("INSERT INTO part VALUES (?,?,?,?,?)", [
+      "result",
+      "ses_a",
+      "a",
+      JSON.stringify({
+        type: "tool",
+        tool: "example",
+        callID: "ok",
+        state: { status: "completed", input: {}, output: "done" },
+      }),
+      1,
+    ])
     db.close()
+    const preview = await scanLegacy(custom, [cli], new Set())
+    expect(preview.stats).toMatchObject({ projects: 1, roots: 1, children: 1, archived: 1, pending: 2, existing: 0 })
+    expect((await scanLegacy(path.join(custom, ".zcode"), [cli], new Set())).stamp).toBe(preview.stamp)
+    expect((await scanLegacy(home, [cli], new Set())).issue).toBe("index")
+    expect((await scanLegacy(custom, [work], new Set())).issue).toBe("database")
+    expect((await scanLegacy("relative", [cli], new Set())).issue).toBe("path")
     const rows = await Array.fromAsync(readLegacy(home, profile, new Set()), (row) => row.read())
     expect(rows).toHaveLength(2)
     const data = rows[0]!
@@ -104,12 +127,42 @@ test("only owned 4.x sessions and descendants migrate, keeping order, privacy an
     expect(data.messages[0]).toHaveProperty("text", expect.stringContaining("**hello**"))
     expect(data.messages[1]).toMatchObject({
       type: "assistant",
-      content: [{ type: "tool", state: { status: "error" } }],
+      content: [
+        { type: "tool", state: { status: "error" } },
+        { type: "tool", state: { status: "completed" } },
+      ],
     })
+    const assistant = data.messages[1]!
+    if (assistant.type !== "assistant") throw new Error("missing assistant")
+    expect(toLLMMessages([assistant], assistant.model).map((m) => m.role)).toEqual(["assistant", "tool"])
+    const encoded = Schema.encodeSync(SessionMessage.Info)(assistant)
+    if (encoded.type !== "assistant") throw new Error("missing encoded assistant")
+    const row = {
+      id: assistant.id,
+      type: "assistant",
+      session_id: data.info.id,
+      seq: 2,
+      time_created: 3,
+      time_updated: 4,
+      data: { ...encoded, content: encoded.content.map((part) => ({ ...part, executed: true })) },
+    } satisfies typeof SessionMessageTable.$inferSelect
+    const replay = (input: typeof row) => toLLMMessages([SessionHistory.decodeMessageRowSync(input)], assistant.model)
+    expect(replay(row)).toMatchObject([
+      { role: "assistant", content: [{ type: "tool-call", id: "ok" }] },
+      { role: "tool", content: [{ type: "tool-result", id: "ok", result: { type: "text", value: "done" } }] },
+    ])
+    expect(replay({ ...row, id: SessionMessage.ID.make("msg_native") })).toHaveLength(1)
+    expect(
+      replay({ ...row, session_id: data.info.id.replace("vm4p", "native") as typeof row.session_id }),
+    ).toHaveLength(1)
+    expect(row.data.content[1]?.executed).toBe(true)
     const child = rows[1]!
     expect(child.info.parentID).toBe(data.info.id)
     expect(child.info.id.startsWith("ses_vm4p_")).toBe(true)
     expect(child.messages[0]!.id).not.toBe(data.messages[0]!.id)
+    const done = await scanLegacy(custom, [cli], new Set(rows.map((x) => x.info.id)))
+    expect(done.stats).toMatchObject({ pending: 0, existing: 2 })
+    expect(done.stamp).not.toBe(preview.stamp)
     expect(await Array.fromAsync(readLegacy(home, profile, new Set(rows.map((x) => x.info.id))))).toEqual([])
   } finally {
     await rm(home, { recursive: true, force: true })

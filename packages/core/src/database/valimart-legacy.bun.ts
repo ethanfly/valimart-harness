@@ -4,6 +4,8 @@ import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises"
 import path from "node:path"
 import { Effect, Schema } from "effect"
 import { Global } from "@opencode/util/global"
+import type { Valimart } from "@opencode/schema/valimart"
+import { LegacyImport } from "./legacy-import.js"
 import { App } from "../app.js"
 import { SessionTransfer } from "../session/transfer.js"
 import { KV } from "../kv.js"
@@ -56,7 +58,7 @@ async function open(file: string) {
 
 async function tasks(root: string) {
   const db = await open(path.join(root, "v2/tasks-index.sqlite"))
-  if (!db) return []
+  if (!db) return
   try {
     // CLI 的库由多个产品共享。必须先从本机桌面任务索引确认归属，不能只按项目路径导入。
     return db
@@ -133,7 +135,7 @@ function tool(p: Record<string, unknown>, fallback: string, time: { created: num
     name: str(p.tool) || "legacy",
     id: str(p.callID) || fallback,
     time,
-    executed: true,
+    // 本地工具的终态已经记录在 state，executed 专用于供应商托管工具。
     state: success
       ? { status: "completed", input, content: [{ type: "text", text: str(state.output) }] }
       : { status: "error", input, error },
@@ -232,26 +234,31 @@ async function convert(
   })
 }
 
-export async function* readLegacy(home: string, profile: string, done: Set<string>, override?: string) {
-  if (!local(profile)) return
-  const setting = await readFile(path.join(profile, ".zcode/v2/setting.json"), "utf8").catch(
-    (e: NodeJS.ErrnoException) => {
-      if (e.code !== "ENOENT") throw e
-      return "{}"
-    },
-  )
-  const base = override || str(object(JSON.parse(setting)).dataBaseDir) || profile
-  if (!local(base)) return
-  const root = path.join(base, ".zcode")
-  const owned = await tasks(root)
-  if (!owned.length) return
-  const mapped = new Map<string, string>()
+type Candidate = { cli: string; source: Legacy; task?: Task; hash: string; existing?: string }
+const zcode = (base: string) => (path.basename(base) === ".zcode" ? path.normalize(base) : path.join(base, ".zcode"))
+const historyDir = (base: string) => (path.basename(base) === "cli" ? base : path.join(zcode(base), "cli"))
+
+export async function scanLegacy(base: string, directories: string[], done: Set<string>) {
+  const entries: Candidate[] = []
+  const stats = { projects: 0, roots: 0, children: 0, archived: 0, existing: 0, pending: 0 }
+  const result = (issue?: "index" | "database" | "path") => ({
+    entries,
+    stats,
+    issue,
+    stamp: digest(JSON.stringify([base && zcode(base), directories, entries])),
+  })
+  if (!local(base) || !directories.every(local)) return result("path")
+  const owned = await tasks(zcode(base))
+  if (!owned) return result("index")
   const visited = new Set<string>()
-  for (const cli of new Set([path.join(root, "cli"), path.join(home, ".zcode/cli")])) {
+  const projects = new Set<string>()
+  let found = false
+  for (const cli of new Set(directories)) {
     const db = await open(path.join(cli, "db/db.sqlite"))
     if (!db) continue
+    found = true
     try {
-      const sources = db.query<Legacy, []>("SELECT * FROM session").all()
+      const sources = db.query<Legacy, []>("SELECT * FROM session ORDER BY id").all()
       const byID = new Map(sources.map((s) => [s.id, s]))
       const children = new Map<string, Legacy[]>()
       for (const s of sources) {
@@ -276,20 +283,17 @@ export async function* readLegacy(home: string, profile: string, done: Set<strin
         for (const source of queue) {
           if (visited.has(source.id) || source.time_deleted || source.workspace_id || !same(source.directory, work))
             continue
-          const parent = source.parent_id ? mapped.get(source.parent_id) : undefined
-          if (source.parent_id && !parent) continue
           visited.add(source.id)
           const hash = digest(source.id).slice(0, 24)
           const existing = ["ses_vm4_" + hash, "ses_vm4p_" + hash].find((key) => done.has(key))
-          if (existing) mapped.set(source.id, existing)
-          else
-            yield {
-              read: async () => {
-                const data = await convert(db, cli, source, source === first ? task : undefined, hash, parent)
-                mapped.set(source.id, data.info.id)
-                return data
-              },
-            }
+          entries.push({ cli, source, hash, existing, task: source === first ? task : undefined })
+          if (source === first) {
+            projects.add(work)
+            stats.roots++
+            if (task.archived) stats.archived++
+          } else stats.children++
+          if (existing) stats.existing++
+          else stats.pending++
           queue.push(...(children.get(source.id) ?? []))
         }
       }
@@ -297,12 +301,66 @@ export async function* readLegacy(home: string, profile: string, done: Set<strin
       db.close()
     }
   }
+  stats.projects = projects.size
+  return result(found ? undefined : "database")
+}
+
+async function locate(home: string, profile: string, done: Set<string>, override?: string, history?: string) {
+  // 手动指定备份时不依赖本机旧设置，损坏的 setting.json 不能阻止恢复。
+  if (!local(profile) || (override && !local(override)) || (history && !local(history))) return scanLegacy("", [], done)
+  const setting = override
+    ? "{}"
+    : await readFile(path.join(profile, ".zcode/v2/setting.json"), "utf8").catch((e: NodeJS.ErrnoException) => {
+        if (e.code !== "ENOENT") throw e
+        return "{}"
+      })
+  const base = override || str(object(JSON.parse(setting)).dataBaseDir) || profile
+  const directories = history ? [historyDir(history)] : [path.join(zcode(base), "cli"), path.join(home, ".zcode/cli")]
+  return scanLegacy(base, directories, done)
+}
+
+async function* rowsFor(entries: Candidate[]) {
+  const mapped = new Map<string, string>()
+  let current: string | undefined
+  let db: Database | undefined
+  try {
+    for (const { source, task, existing, hash, cli } of entries) {
+      if (existing) {
+        mapped.set(source.id, existing)
+        continue
+      }
+      const parent = source.parent_id ? mapped.get(source.parent_id) : undefined
+      if (source.parent_id && !parent) continue
+      if (current !== cli) {
+        db?.close()
+        db = undefined
+        db = await open(path.join(cli, "db/db.sqlite"))
+        current = cli
+      }
+      const reader = db
+      if (!reader) throw new Error("Legacy history unavailable")
+      yield {
+        read: async () => {
+          const data = await convert(reader, cli, source, task, hash, parent)
+          if (data.messages.length) mapped.set(source.id, data.info.id)
+          return data
+        },
+        failed: () => mapped.delete(source.id),
+      }
+    }
+  } finally {
+    db?.close()
+  }
+}
+
+export async function* readLegacy(home: string, profile: string, done: Set<string>, override?: string) {
+  yield* rowsFor((await locate(home, profile, done, override)).entries)
 }
 
 export const migrateLegacy = Effect.gen(function* () {
   const { home } = yield* Global.Service
   const isolated = !!process.env.OPENCODE_TEST_HOME
-  if (!isolated && !(yield* App.Service).version.startsWith("5.")) return
+  const automatic = isolated || (yield* App.Service).version.startsWith("5.")
   const config = isolated
     ? home
     : process.platform === "win32"
@@ -314,23 +372,47 @@ export const migrateLegacy = Effect.gen(function* () {
   const profile = (!isolated && process.env.ZCODE_DESKTOP_HOME_DIR) || path.join(config, "Huilima/data")
   const transfer = yield* SessionTransfer.Service
   const kv = yield* KV.Service
-  const done = new Set((yield* KV.scanAll(kv, prefix)).map((row) => row.key.slice(prefix.length)))
-  const rows = readLegacy(home, profile, done, isolated ? undefined : process.env.ZCODE_DATA_BASE_DIR)
-  let imported = 0,
-    failed = 0
-  yield* Effect.gen(function* () {
-    while (true) {
-      const next = yield* Effect.tryPromise(() => rows.next())
-      if (next.done) break
-      const row = next.value
+  const legacy = yield* LegacyImport.Service
+  const request = (input: Valimart.LegacyRequest | { action: "auto" }): Effect.Effect<Valimart.LegacyResult> =>
+    Effect.gen(function* () {
+      const done = new Set((yield* KV.scanAll(kv, prefix)).map((row) => row.key.slice(prefix.length)))
+      const source = input.action === "auto" ? undefined : input
+      const base = source?.directory || (isolated ? undefined : process.env.ZCODE_DATA_BASE_DIR)
+      const plan = yield* Effect.tryPromise(() => locate(home, profile, done, base, source?.history))
+      if (plan.issue) return { phase: "error", issue: plan.issue } as const
+      if (input.action === "preview") return { phase: "preview", stamp: plan.stamp, ...plan.stats } as const
+      if (input.action === "import" && input.stamp !== plan.stamp) return { phase: "error", issue: "changed" } as const
+      const rows = rowsFor(plan.entries)
+      let imported = 0,
+        failed = 0
       yield* Effect.gen(function* () {
-        const data = yield* Effect.tryPromise(row.read)
-        if (!data.messages.length) return
-        yield* transfer.import({ data, location: data.info.location, legacyReceipt: prefix + data.info.id })
-        imported++
-      }).pipe(Effect.catchCause(() => Effect.logWarning("Valimart 4.x session skipped", { count: ++failed })))
-      yield* Effect.yieldNow
-    }
-  }).pipe(Effect.ensuring(Effect.promise(() => rows.return(undefined))))
-  if (imported || failed) yield* Effect.logInfo("Valimart 4.x session migration", { imported, failed })
-}).pipe(Effect.catchCause(() => Effect.logWarning("Valimart 4.x archive unavailable, retrying on next start")))
+        while (true) {
+          const next = yield* Effect.tryPromise(() => rows.next())
+          if (next.done) break
+          const row = next.value
+          yield* Effect.gen(function* () {
+            const data = yield* Effect.tryPromise(row.read)
+            if (!data.messages.length) return
+            yield* transfer.import({ data, location: data.info.location, legacyReceipt: prefix + data.info.id })
+            imported++
+          }).pipe(
+            Effect.catchCause(() => {
+              row.failed()
+              return Effect.logWarning("Valimart 4.x session skipped", { count: ++failed })
+            }),
+          )
+          yield* Effect.yieldNow
+        }
+      }).pipe(Effect.ensuring(Effect.promise(() => rows.return(undefined))))
+      const skipped = plan.stats.pending - imported - failed
+      if (imported || failed) yield* Effect.logInfo("Valimart 4.x session migration", { imported, failed, skipped })
+      return { phase: "done", ...plan.stats, imported, failed, skipped } as const
+    }).pipe(
+      Effect.catchCause(() =>
+        Effect.logWarning("Valimart 4.x archive unavailable").pipe(
+          Effect.as({ phase: "error", issue: "read" } as const),
+        ),
+      ),
+    )
+  yield* legacy.start(request, automatic ? request({ action: "auto" }).pipe(Effect.asVoid) : Effect.void)
+})

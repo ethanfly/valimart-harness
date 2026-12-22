@@ -104,10 +104,14 @@ const field = (name, label, type = "text", options = {}) => ({ name, label, type
 const hours = (name, label, value = "", required = true, min = 0) =>
   field(name, label + (required ? "（小时）" : "（小时，选填）"), "number", { value, required, min, step: 0.01 });
 const comment = (required = false) => field("comment", required ? "备注" : "备注（选填）", "textarea", { required });
+function serverDateTime(value) {
+  // 禅道返回服务器本地时间，不能用客户端时区转换，也不能截掉已有的秒。
+  const local = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/.exec(value);
+  return local && local[1] !== "0000-00-00" ? local[1] + " " + local[2] + (local[3] || ":00") : "";
+}
 function dateField(name, label, value = "") {
-  const local = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value);
   return field(name, label + "（禅道服务器时间）", "datetime-local", {
-    value: local && local[1] !== "0000-00-00" ? local[1] + "T" + local[2] : "", required: true,
+    value: serverDateTime(value).replace(" ", "T"), required: true, step: 1,
   });
 }
 function effortFields(task) {
@@ -205,7 +209,8 @@ export function taskDetail(task) {
     ["计划开始日期", datePart(task.estStarted)],
     ["截止日期", datePart(task.deadline)],
     ["预计（小时）", task.estimate],
-    ["实际开始时间", task.realStarted],
+    ["实际开始时间", serverDateTime(task.realStarted)],
+    ...(serverDateTime(task.finishedDate) ? [["完成时间", serverDateTime(task.finishedDate)]] : []),
     ["已消耗（小时）", task.consumed],
     ["剩余（小时）", task.left],
     ...(task.reviewers?.length === 0 ? [["测试交接", "暂无已绑定的项目测试人员，请联系网关管理员核对岗位和映射。"]] : []),

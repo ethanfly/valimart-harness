@@ -41,6 +41,8 @@ Valimart Harness 把项目会话、公司模型、团队记忆和禅道任务放
 
 ### 安装位置与更新
 
+4.0 升级后会自动迁移本机项目的历史会话。手动恢复时，进入「设置 → 公司工作台 → 概览 → 导入 4.0 会话」，选择来源并预览。可以使用默认目录，也可选择备份里的 `.zcode` 或其上级目录。正文分开放置时，另选包含 `db/db.sqlite` 的 `cli` 目录。确认后在原项目及归档中查看。旧文件保持不变，重复导入会跳过已经处理的会话。
+
 Windows 首次安装优先使用 `D:\Valimart Harness`，其次尝试其他可写的非系统固定盘。点“更改位置…”选择父目录，确认向导中显示的完整路径后再安装。静默部署使用 `--silent --dir "E:\应用\Valimart Harness"`，目标须为独立目录。已安装 5.x 的自动更新保留原位置，换目录安装不会删除先前的程序文件。
 
 从 5.0.7 起，连接启用了更新分发的 HTTPS 公司网关后，桌面版可在“设置 → 通用 → 更新”检查新版，选择重启安装或开启“退出时安装”。5.0.1 至 5.0.5 需先手动安装一次。macOS 仍受 Gatekeeper 与公证要求限制，必要时请手动安装。4.x 的 Windows 更新通道由管理员单独发布，升级保留旧程序和数据，需在新版重新登录。参见[更新管理与回退说明](specs/valimart-harness/30-managed-updates.md)。
@@ -49,12 +51,12 @@ Windows 首次安装优先使用 `D:\Valimart Harness`，其次尝试其他可�
 
 1. 下载对应平台的 TUI 压缩包。Windows 解压后将 `valimart.exe` 所在目录加入用户 `PATH`。Linux 和 macOS 解压后可用 `mkdir -p ~/.local/bin` 和 `install -m 755 ./valimart ~/.local/bin/valimart` 安装，确保 `~/.local/bin` 已在 `PATH` 中。
 2. 重新打开终端，运行 `valimart --version` 检查版本。在项目目录执行 `valimart` 即可启动。也可以执行 `valimart <项目路径>`。
-3. 输入 `/valimart` 打开公司工作台。在概览按 `g` 配置网关地址，按 `l` 登录，按 `r` 刷新。可以查看公司模型、记忆、任务、通知、共享内容与用量。Windows 原生电脑操作需要桌面客户端。
+3. 输入 `/valimart` 打开公司工作台。在概览按 `l` 登录，按 `r` 刷新。网关连接失败时可按 `g` 填写其他地址。可以查看公司模型、记忆、任务、通知、共享内容与用量。Windows 原生电脑操作需要桌面客户端。
 4. 终端版会提示网关提供的新版本。输入 `/update` 检查并确认安装，退出后重新运行 `valimart`。安装目录不可写或缺少系统 tar 时，下载对应平台的 TUI 包，核对校验值后手动替换原文件。
 
 ### 员工首次使用
 
-1. 打开客户端，等待自动发现网关。连接失败时，填入管理员提供的网关地址并核对域名。也可以稍后从「设置 → 公司工作台」修改地址。
+1. 正式客户端内置公司网关地址和对应的 CA 公共证书，首次启动自动连接并显示员工登录。仅在连接失败时显示手动地址输入框。
 2. 用员工账号登录，选择项目和网关分配的模型。模型端点与密钥由网关管理员维护。
 3. 在公司工作台查看禅道任务、公司与个人记忆、通知、共享技能和用量。浏览器自动化使用桌面内置的浏览器工具，首次使用可能需要下载引擎。
 4. 需要操作本机应用时，从「设置 → 扩展与设备 → 电脑操作 → 管理权限」开启。该开关保存在本机，可随时关闭。只在可信会话中使用，窗口标题、截图和输入内容可能发送给模型并进入会话记录。
@@ -99,7 +101,7 @@ bun run dev:desktop
 | [企业网关](company/gateway) | 员工会话、管理台、协议代理和用量统计 |
 | [迁移清单](specs/valimart-harness/00-migration.md) | 能力范围、平台限制和验收入口 |
 
-用户配置目录为 `~/.config/valimart-harness/`，项目配置使用 `.valimart-harness/`。部署时可用 `VALIMART_DEFAULT_GATEWAY_ORIGIN` 指定可修改的默认网关，或用 `VALIMART_GATEWAY_ORIGIN` 固定地址。私有地址、员工凭据和数据目录放在仓库外。详见 [地址选择规则](specs/valimart-harness/20-gateway-manual-origin.md)。
+用户配置目录为 `~/.config/valimart-harness/`，项目配置使用 `.valimart-harness/`。正式构建通过 GitHub Actions 的 `VALIMART_DEFAULT_GATEWAY_ORIGIN` 和 `VALIMART_GATEWAY_CA_PEM` 同时注入 HTTPS 源与 CA 公共证书。信任范围仅限该源，不安装系统证书。管理员可用 `VALIMART_GATEWAY_ORIGIN` 固定地址。私有地址、员工凭据和数据目录放在仓库外。详见 [地址选择规则](specs/valimart-harness/20-gateway-manual-origin.md)。
 
 ## 构建与发布
 

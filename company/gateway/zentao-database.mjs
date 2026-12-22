@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { connect, isIP } from "node:net";
-import { TaskFault, ZenTaoBindingRequired, finishPayload, orderReviewers, selectReviewer } from "./zentao.mjs";
+import { TaskFault, ZenTaoBindingRequired, finishPayload, orderReviewers, selectReviewer, withSeconds } from "./zentao.mjs";
 
 const taskFields = ["id", "parent", "name", "status", "type", "pri", "assignedTo", "deadline",
   "estStarted", "realStarted", "estimate", "consumed", "left", "desc", "deleted", "subStatus",
@@ -295,8 +295,9 @@ export function zenTaoDatabaseTasks({ config, nativePage, testers = () => [] }) 
     const target = selectReviewer(choices, data.assignedTo, testers);
     const consumed = Math.round((Number(row.consumed) + data.currentConsumed) * 100) / 100;
     if (!Number.isFinite(consumed) || consumed <= 0 || consumed >= 1000000) fail(400, "请核对任务累计工时。");
-    const started = row.realStarted?.slice(0, 16) === data.realStarted ? row.realStarted : data.realStarted + ":00";
-    const finished = data.finishedDate + ":00";
+    // 旧表单只有分钟，未改开始时间时保留库中原秒。新版显式选择的秒（包括 00）必须原样写入。
+    const started = row.realStarted?.slice(0, 16) === data.realStarted ? row.realStarted : withSeconds(data.realStarted);
+    const finished = withSeconds(data.finishedDate);
     if (started > finished) fail(400, "完成时间不能早于实际开始时间。");
     const actor = binding.account;
     admit();

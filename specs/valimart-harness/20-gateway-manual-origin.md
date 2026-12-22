@@ -5,7 +5,9 @@
 ## Rule
 
 First launch automatically checks the configured company gateway. Employees can
-enter an address after a connection failure or explicitly edit it in settings.
+enter an address only after a failed gateway probe. Retain verified manual choices and fixed administrator overrides.
+
+Release build → validate paired HTTPS origin and public gateway CA → embed in desktop and terminal clients → local service anonymous probe → credentials on success or manual address on connectivity failure. Bind the extra CA only to the exact compiled HTTPS origin, including port, for employee, model and update requests. Never install a system root, embed a private key, disable hostname verification or forward trust across a redirect. Production builds fail when deployment settings are missing or invalid.
 
 ## Resolution precedence
 
@@ -44,11 +46,8 @@ enter an address after a connection failure or explicitly edit it in settings.
 
 ## Desktop workbench
 
-- Show one connection form above metrics on the overview. It remains editable
-  during startup, discovery and RPC failure. Clearing the draft only clears
-  the input. Display the active origin separately and respect admin settings.
-- When the status RPC fails, the workbench still renders the retry action and
-  the manual gateway address form. The header pill shows `服务未连接`.
+- The service owns gateway reachability separately from catalog health. Hide the address editor during startup, when connected, on invalid credentials and on model degradation. Display the current origin and offer a retry.
+- When the status RPC fails offer service retry without editing the gateway.
   Desktop and TUI refresh on reconnection and plugin activation. A late status
   response must not replace a more recent gateway change.
 - Keep address validation errors local to the attempted edit. Editing the field
@@ -62,8 +61,7 @@ enter an address after a connection failure or explicitly edit it in settings.
   even when the text has not changed. Submit each action only once on Enter.
 - The header displays the registered Valimart petal icon in both layouts.
 - The TUI `g` action and desktop submission share `configure`. Both show
-  success only for a verified, saved manual origin. An unavailable RPC keeps
-  the form usable and explains that the application service needs to reconnect.
+  manual entry only after gateway failure and save only verified origins.
 
 ## Desktop and CLI service
 
@@ -98,8 +96,7 @@ Desktop reconnect / plugin activation → status → update current origin, pres
    Retry the draft after starting the gateway without restarting the client.
 3. Reject credentials, business paths, query strings and fragments without
    changing the saved origin.
-4. Stopping the local OpenCode server still shows the manual gateway form in
-   the workbench and a retry button.
+4. Stopping the local service shows retry without the address editor.
 5. Setting `VALIMART_GATEWAY_ORIGIN` makes `configure` return an error and
    keeps the admin origin.
 6. A Windows development launch reaches the local service and the deployed
@@ -108,5 +105,6 @@ Desktop reconnect / plugin activation → status → update current origin, pres
    session remains usable and the status RPC contains no input validation error.
 8. Open the workbench before RPC registration. Once the plugin is available,
    both clients load the gateway status without a manual restart.
-9. Click the address field, enter an invalid path and press Enter. Correct it
+9. After a failed probe enter an invalid path and press Enter. Correct it
    and save, then open the employee login form and check input focus.
+10. Check a clean profile without corporate OS roots, anonymous HTTPS, exact-origin trust, and production login.

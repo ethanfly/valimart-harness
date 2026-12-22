@@ -6,6 +6,7 @@ import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { httpClient } from "@opencode/util/effect/app-node-platform"
 import { ClientTls } from "#client-tls"
 import { App } from "../app.js"
+import { gatewayTls } from "@opencode/util/valimart-gateway"
 import { WebSocketConstructor } from "./websocket-constructor.js"
 
 // Bun's fetch ends a request after five quiet minutes, before provider routes' own header and chunk timeouts.
@@ -29,7 +30,20 @@ const withClientCertificate = Layer.effect(
     return HttpClient.transform(client, (effect, request) =>
       Effect.gen(function* () {
         const tls = yield* AI.CurrentTls
-        if (!tls || !request.url.startsWith("https:")) return yield* effect
+        if (!tls) {
+          // 登录和模型请求走两条 HTTP 路径。仅公司源使用内置 CA，禁止跨源重定向携带信任。
+          const gateway = gatewayTls(request.url)
+          if (!gateway) return yield* effect
+          const init = Option.getOrElse(yield* Effect.serviceOption(FetchHttpClient.RequestInit), () => ({}))
+          return yield* effect.pipe(
+            Effect.provideService(FetchHttpClient.RequestInit, {
+              ...init,
+              tls: gateway,
+              redirect: "error",
+            } as BunFetchRequestInit),
+          )
+        }
+        if (!request.url.startsWith("https:")) return yield* effect
         const sender = ClientTls.sender(tls)
         if (!sender)
           return yield* new HttpClientError.HttpClientError({

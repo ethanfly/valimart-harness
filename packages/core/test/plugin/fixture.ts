@@ -19,6 +19,7 @@ import { Bus } from "@opencode/core/bus"
 import { FileSystem } from "@opencode/core/filesystem"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Gateway } from "@opencode/core/plugin/valimart/gateway"
+import { LegacyImport } from "@opencode/core/database/legacy-import"
 import { Global } from "@opencode/util/global"
 import { Form } from "@opencode/core/form"
 import { Generate } from "@opencode/core/generate"
@@ -133,6 +134,7 @@ export const makePluginTestLayer = (
       FileAccess.node,
       Global.node,
       Gateway.node,
+      LegacyImport.node,
       Bus.node,
       Form.node,
       Generate.node,

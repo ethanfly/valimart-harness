@@ -60,6 +60,9 @@ pub use wasm::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod private_ca;
+
+#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::fmt;
     use std::io::{Read, Write};

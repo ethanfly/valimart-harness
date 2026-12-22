@@ -136,6 +136,7 @@ import { VerbosityPlugin } from "./verbosity.js"
 import { WarmingPlugin } from "./warming.js"
 import { WellKnownPlugin } from "../wellknown/plugin.js"
 import { Gateway } from "./valimart/gateway.js"
+import { LegacyImport } from "../database/legacy-import.js"
 import { ValimartPlugin } from "./valimart/index.js"
 
 const nodes = [
@@ -164,6 +165,7 @@ const nodes = [
   Formatter.node,
   Generate.node,
   Gateway.node,
+  LegacyImport.node,
   LocationWatcherPolicy.node,
   FileSystem.node,
   FSUtil.node,

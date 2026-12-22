@@ -153,6 +153,8 @@ function taskFrom(raw, identity, canUseV2 = false) {
     estimate: raw.estimate ?? "",
     executionName: text(raw.executionName),
     realStarted: text(raw.realStarted),
+    finishedDate: text(raw.finishedDate),
+    serverTime: text(raw.serverTime),
     consumed: raw.consumed ?? "",
     left: raw.left ?? "",
     actions: Object.keys(actions).filter(
@@ -210,12 +212,13 @@ function payload(action, form) {
       if (!/^[\p{L}\p{N}_.@-]{1,100}$/u.test(value)) invalid();
       out[k] = value;
     } else if (k === "realStarted" || k === "finishedDate") {
-      const normalized = value.replace(" ", "T");
-      const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized) ? normalized : "";
-      const date = new Date(instant + ":00Z");
-      if (!instant || !Number.isFinite(+date) || date.toISOString().slice(0, 16) !== instant)
-        invalid();
-      out[k] = instant.replace("T", " ");
+      const normalized = value.replace(" ", "T").replace(/(:\d\d:\d\d)\.000$/, "$1");
+      // UTC 仅用于严格校验日历，不换算禅道时区。保留旧客户端的分钟精度供数据库兼容。
+      if (!/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(normalized)) invalid();
+      const instant = normalized.length === 16 ? normalized + ":00" : normalized;
+      const date = new Date(instant + "Z");
+      if (!Number.isFinite(+date) || date.toISOString().slice(0, 19) !== instant) invalid();
+      out[k] = normalized.replace("T", " ");
     } else {
       if (!hoursPattern.test(value)) invalid();
       out[k] = Number(value);
@@ -232,11 +235,14 @@ function payload(action, form) {
   if (
     required.some((k) => !Object.hasOwn(out, k)) ||
     Object.hasOwn(out, "desc") !== Object.hasOwn(out, "descRevision") ||
-    (action === "finish" && out.finishedDate < out.realStarted) ||
+    (action === "finish" && withSeconds(out.finishedDate) < withSeconds(out.realStarted)) ||
     (action === "estimate" && out.consumed <= 0)
   )
     invalid();
   return out;
+}
+export function withSeconds(value) {
+  return value.length === 16 ? value + ":00" : value;
 }
 export function finishPayload(form) {
   return payload("finish", form);

@@ -120,10 +120,11 @@ test("gateway finishes isolated ZenTao tasks with verified QA and exactly one ef
           assert.equal(selector.value, "first.zt");
           const fields = {
             revision: form.fields.find((field) => field.name === "revision").value,
-            currentConsumed: 0.75, realStarted: "2026-11-01T09:00", finishedDate: "2026-11-01T10:00",
+            currentConsumed: 0.75, realStarted: "2026-11-01 09:00:31", finishedDate: "2026-11-01T10:00:12",
             comment: "验收 <img> & 记录",
           };
           assert.equal((await request(42, { ...fields, status: "done" })).status, 400);
+          assert.equal((await request(42, { ...fields, finishedDate: "2026-11-01T09:00:30" })).status, 400);
           for (const assignedTo of ["other.zt", "outside.zt", "dev.zt"])
             assert.equal((await request(42, { ...fields, assignedTo })).status, 409);
           assert.equal((await request(42, { ...fields, currentConsumed: -1 })).status, 400);
@@ -142,6 +143,8 @@ test("gateway finishes isolated ZenTao tasks with verified QA and exactly one ef
           assert.deepEqual(results.find((result) => result.status === 200).data,
             { kind: "saved", status: "done", assignedTo: "second.zt" });
           assert.equal((await request(42, fields)).status, 404);
+          assert.deepEqual(await sql("SELECT CAST(realStarted AS CHAR) AS started, CAST(finishedDate AS CHAR) AS finished FROM zt_task WHERE id=42"),
+            [{ started: "2026-11-01 09:00:31", finished: "2026-11-01 10:00:12" }]);
           assert.deepEqual(await sql("SELECT status,assignedTo,finishedBy,consumed,`left` FROM zt_task WHERE id=42"),
             [{ status: "done", assignedTo: "second.zt", finishedBy: "dev.zt", consumed: 2, left: 0 }]);
           assert.deepEqual(await sql("SELECT account,task,consumed FROM zt_taskestimate"),

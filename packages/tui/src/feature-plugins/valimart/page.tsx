@@ -160,8 +160,14 @@ const flattenSummary = (value: unknown): Array<{ label: string; value: string }>
   return rows
 }
 
+function manualGateway(store: ValimartStore) {
+  const status = store.status()
+  return status && status.originSource !== "environment" && status.phase !== "discovering" &&
+    (status.phase === "needs-origin" || status.gatewayReachable === false)
+}
+
 async function loginFlow(context: Plugin.Context, store: ValimartStore) {
-  if (!store.status()?.gatewayOrigin) return configureFlow(context, store)
+  if (!store.status()?.gatewayOrigin || manualGateway(store)) return configureFlow(context, store)
   const account = await context.ui.dialog.prompt({ title: "登录 Valimart 公司网关", placeholder: "员工账号" })
   if (account === undefined) return
   if (!account.trim()) {
@@ -199,6 +205,7 @@ async function configureFlow(context: Plugin.Context, store: ValimartStore) {
     store.toast("网关地址由管理员指定。如需更改，请联系管理员。", "info")
     return
   }
+  if (!manualGateway(store)) return
   let draft = store.status()?.gatewayOrigin
   while (true) {
     const origin = await context.ui.dialog.prompt({
@@ -239,7 +246,7 @@ function GatewayActions(props: { context: Plugin.Context; store: ValimartStore }
           <KeyHint key="l" label="登录公司网关" />
         </box>
       </Show>
-      <Show when={props.store.status()?.originSource !== "environment"}>
+      <Show when={manualGateway(props.store)}>
         <box onMouseUp={() => void configureFlow(props.context, props.store)}>
           <KeyHint key="g" label="配置网关地址" />
         </box>
@@ -261,7 +268,7 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
     commands: [
       { bind: "l", title: "登录公司网关", run: () => void loginFlow(props.context, props.store) },
       { bind: "o", title: "退出公司网关", run: () => void logoutFlow(props.context, props.store) },
-      { bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) },
+      ...(manualGateway(props.store) ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }] : []),
       { bind: "d", title: "重新发现公司网关", run: () => void discoverFlow(props.store) },
       { bind: "r", title: "刷新状态", run: () => void props.store.refresh() },
     ],
@@ -766,7 +773,30 @@ type TaskDetailData =
     }
   | { readonly kind: "binding"; readonly canBind: boolean; readonly message?: string }
 
-const fieldValue = (field: TaskField) => String(field.value ?? "")
+const fieldValue = (field: TaskField) => {
+  const value = String(field.value ?? "")
+  if (field.type !== "datetime-local" || !value) return value
+  return value.replace("T", " ") + (value.length === 16 ? ":00" : "")
+}
+
+// 分段选择禅道服务器时间。仅用 UTC 计算当月天数，不把用户选中的时间转换为客户端时区。
+async function pickTaskTime(context: Plugin.Context, field: TaskField, seed: string) {
+  const units = ["年", "月", "日", "时", "分", "秒"]
+  const parts = seed ? seed.split(/[- :]/).map(Number) : [new Date().getFullYear(), 1, 1, 0, 0, 0]
+  for (const [index, unit] of units.entries()) {
+    const start = index === 0 ? Math.min(2000, parts[0]) : index < 3 ? 1 : 0
+    const end = [Math.max(2100, parts[0]), 12, new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate(), 23, 59, 59][index]
+    const next = await context.ui.dialog.select({
+      title: field.label + " · " + unit,
+      current: String(Math.min(parts[index], end)),
+      options: Array.from({ length: end - start + 1 }, (_, i) => ({ title: String(start + i).padStart(2, "0") + unit, value: String(start + i) })),
+    })
+    if (next === undefined) return
+    parts[index] = Number(next)
+  }
+  const text = parts.map((n) => String(n).padStart(2, "0"))
+  return text.slice(0, 3).join("-") + " " + text.slice(3).join(":")
+}
 
 function TaskFormDialog(props: {
   context: Plugin.Context
@@ -785,6 +815,12 @@ function TaskFormDialog(props: {
   const visible = () => props.form.fields.filter((field) => field.type !== "hidden")
 
   const edit = async (field: TaskField) => {
+    if (field.type === "datetime-local") {
+      const source = values()
+      const next = await pickTaskTime(props.context, field, source[field.name] || source.finishedDate || source.realStarted || "")
+      if (next !== undefined) setValues((previous) => ({ ...previous, [field.name]: next }))
+      return
+    }
     if (field.type === "select" && field.options?.length) {
       const next = await props.context.ui.dialog.select({
         title: field.label || field.name,
@@ -851,6 +887,10 @@ function TaskFormDialog(props: {
       fields[field.name] = raw
     }
     setError(undefined)
+    if (props.form.id === "finish" && values().realStarted > values().finishedDate) {
+      setError("完成时间不能早于实际开始时间。")
+      return
+    }
     setSubmitting(true)
     const result = await props.store.run(
       props.form.label,
@@ -1855,7 +1895,7 @@ function SettingsSection(props: { context: Plugin.Context; store: ValimartStore 
   const status = () => props.store.status()
   props.context.keymap.layer(() => ({
     commands: [
-      { bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) },
+      ...(manualGateway(props.store) ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }] : []),
       { bind: "d", title: "重新发现公司网关", run: () => void discoverFlow(props.store) },
       { bind: "l", title: "登录公司网关", run: () => void loginFlow(props.context, props.store) },
       { bind: "o", title: "退出公司网关", run: () => void logoutFlow(props.context, props.store) },
@@ -1874,7 +1914,7 @@ function SettingsSection(props: { context: Plugin.Context; store: ValimartStore 
   )
   return (
     <box flexDirection="column" flexGrow={1} gap={1} padding={1}>
-      <SectionHeader title="公司网关设置" subtitle="配置网关地址、重新发现网关，以及登录或退出员工账号。" />
+      <SectionHeader title="公司网关设置" subtitle="查看连接状态、重试连接，或登录和退出员工账号。" />
       <Show when={status()?.lastError}>
         {(message) => <ErrorState message={message()} />}
       </Show>

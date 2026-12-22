@@ -22,6 +22,7 @@ export const Status = Schema.Struct({
   employee: optional(Employee),
   expiresAt: optional(Schema.Number),
   gatewayHealth: optional(Schema.Literals(["ready", "degraded", "unknown"])),
+  gatewayReachable: optional(Schema.Boolean),
   modelCount: Schema.Number,
   defaultModel: optional(Schema.String),
   noticeCount: Schema.Number,
@@ -50,9 +51,43 @@ const ActionField = Schema.Union([Schema.String, Schema.Number])
 const Fields = Schema.Record(Schema.String, ActionField)
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown)
 
+const LegacySource = { directory: optional(Schema.String), history: optional(Schema.String) }
+export const LegacyRequest = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("preview"), ...LegacySource }),
+  Schema.Struct({ action: Schema.Literal("import"), ...LegacySource, stamp: Schema.String }),
+])
+export type LegacyRequest = typeof LegacyRequest.Type
+const LegacyCounts = {
+  projects: Schema.Number,
+  roots: Schema.Number,
+  children: Schema.Number,
+  archived: Schema.Number,
+  existing: Schema.Number,
+  pending: Schema.Number,
+}
+export const LegacyResult = Schema.Union([
+  Schema.Struct({ phase: Schema.Literal("preview"), stamp: Schema.String, ...LegacyCounts }),
+  Schema.Struct({
+    phase: Schema.Literal("done"),
+    ...LegacyCounts,
+    imported: Schema.Number,
+    failed: Schema.Number,
+    skipped: Schema.Number,
+  }),
+  Schema.Struct({
+    phase: Schema.Literal("error"),
+    issue: Schema.Literals(["unavailable", "path", "index", "database", "changed", "read"]),
+  }),
+])
+export type LegacyResult = typeof LegacyResult.Type
+
 export const Definition = Rpc.define({
   id: "valimart.harness",
   methods: {
+    legacySessions: {
+      input: Schema.toStandardSchemaV1(LegacyRequest),
+      output: Schema.toStandardSchemaV1(LegacyResult),
+    },
     status: {
       input: Schema.toStandardSchemaV1(Empty),
       output: Schema.toStandardSchemaV1(Status),
@@ -112,9 +147,7 @@ export const Definition = Rpc.define({
       output: Schema.toStandardSchemaV1(GatewayResult),
     },
     taskAction: {
-      input: Schema.toStandardSchemaV1(
-        Schema.Struct({ id: Schema.Number, action: Schema.String, fields: Fields }),
-      ),
+      input: Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.Number, action: Schema.String, fields: Fields })),
       output: Schema.toStandardSchemaV1(GatewayResult),
     },
     taskNative: {
