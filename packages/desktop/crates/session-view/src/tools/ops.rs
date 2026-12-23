@@ -17,7 +17,6 @@ use crate::palette::Pal;
 #[derive(Clone, Copy)]
 pub(super) enum ToolRoute {
     ErrorCard,
-    Wait,
     ShellMessage,
     Shell,
     FlatExecute,
@@ -51,6 +50,7 @@ pub(super) trait ToolsOps: 'static {
     fn can_view_code(&self, session: &str, id: &str) -> bool;
     fn shell_output_version(&self) -> u64;
     fn shell_output(&self, shell: &str) -> Option<&str>;
+    fn finished_shell_stamp(&self, session: &str, shell: &str) -> Option<console::FinishedShellStamp>;
     fn copied_stamp_containing(&self, needle: &str) -> u64;
     fn media_shows_body(&self, cx: Ctx<'_>, c: &Call<'_>) -> bool;
     fn mcp_expandable(&self, session: &str, sum: &ToolSummary, name: &str, repeat: Option<u64>) -> bool;
@@ -73,6 +73,7 @@ impl<S: TimelineHost> ToolsOps for S {
     fn can_view_code(&self, session: &str, id: &str) -> bool { execute::can_view_code(self, session, id) }
     fn shell_output_version(&self) -> u64 { <S as TimelineHost>::shell_output_version(self) }
     fn shell_output(&self, shell: &str) -> Option<&str> { <S as TimelineHost>::shell_output(self, shell) }
+    fn finished_shell_stamp(&self, session: &str, shell: &str) -> Option<console::FinishedShellStamp> { console::finished_shell_stamp(self, session, shell) }
     fn copied_stamp_containing(&self, needle: &str) -> u64 { crate::copied::stamp_containing(self, needle) }
     fn media_shows_body(&self, cx: Ctx<'_>, c: &Call<'_>) -> bool { media::shows_body(self, cx, c) }
     fn mcp_expandable(&self, session: &str, sum: &ToolSummary, name: &str, repeat: Option<u64>) -> bool {
@@ -114,7 +115,6 @@ pub(super) fn shows_body_inner(s: &dyn ToolsOps, cx: Ctx<'_>, c: &Call<'_>, afte
             .map_or(default, crate::disclosure::Disclosure::is_open);
     }
     match c.name {
-        "wait" => display_open(s, cx, c, true),
         "shell" if is_shell_msg => {
             trigger_inner::shell_message_failed(c)
                 || current_output_len(s, c) > log::INLINE
@@ -148,7 +148,6 @@ pub(super) fn classify_tool(s: &dyn ToolsOps, cx: Ctx<'_>, c: &Call<'_>, is_shel
         return ToolRoute::ErrorCard;
     }
     match c.name {
-        "wait" => ToolRoute::Wait,
         "shell" if is_shell_msg => ToolRoute::ShellMessage,
         "shell" | "bash" => ToolRoute::Shell,
         // Under `full_codemode`, keep scripts as one flat Execute block (`tool-display.tsx:84,102`,
@@ -213,6 +212,7 @@ pub(super) fn cached_version(
                 true,
                 s.shell_output_version(),
                 s.shell_output(id).map(str::len),
+                s.finished_shell_stamp(cx.session, id),
             )
                 .hash(&mut h);
         } else {

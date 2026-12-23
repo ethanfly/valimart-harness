@@ -25,7 +25,6 @@ pub(crate) mod plain;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod save;
 pub mod script;
-pub mod secret;
 mod trigger_inner;
 
 use opencode_kit::model::{ToolPayload, ToolStatus, ToolSummary};
@@ -36,7 +35,9 @@ use crate::palette::Pal;
 use crate::style::{TOOL_CODE, UI};
 
 pub(crate) use console::{
-    MAX_H as CONSOLE_MAX_H, current_output, current_output_len, script_console,
+    FinishedShellStamp, MAX_H as CONSOLE_MAX_H, ResolvedShellOutput, current_output,
+    current_output_len, finished_shell_stamp, lookup_finished_shell, resolve_shell_output,
+    script_console, shell_console, shell_event_key_visible,
 };
 mod activity;
 pub use activity::{CallActivity, owns_call};
@@ -107,6 +108,11 @@ pub(crate) fn raw_output<S: TimelineHost>(s: &S, session: &str, id: &str) -> Opt
     console::with_call(s, session, id, |c| {
         console::current_output(s, &c).into_owned()
     })
+}
+
+#[inline]
+pub(crate) fn can_view_code<S: TimelineHost>(s: &S, session: &str, id: &str) -> bool {
+    execute::can_view_code(s, session, id)
 }
 
 /// Unchanged lines around each change in a diff of two texts: jsdiff's default, which Desktop's
@@ -305,7 +311,6 @@ fn render_route<S: TimelineHost>(
 ) -> El {
     match route {
         ops::ToolRoute::ErrorCard => error::card_in(s, p, cx.session, c, default_open(s, c), 28.0, inset),
-        ops::ToolRoute::Wait => console::job_result(s, p, cx, c),
         ops::ToolRoute::ShellMessage => shell_message(s, p, cx, c),
         ops::ToolRoute::Shell => console::shell(s, p, cx, c),
         ops::ToolRoute::FlatExecute => execute::execute(s, p, cx, &as_flat_execute(c), after_changes),

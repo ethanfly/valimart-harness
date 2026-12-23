@@ -175,6 +175,16 @@ export const Plugin = {
               return { output, content, metadata: { provider: result.providerID } }
             }).pipe(
               Effect.mapError((error) => {
+                if (Schema.is(WebSearch.ProviderRequiredError)(error))
+                  return new ToolFailure({
+                    message: "Web search is unavailable. Sign in to the Valimart gateway or ask your administrator to check the search service.",
+                    error,
+                  })
+                if (Schema.is(WebSearch.DisabledError)(error))
+                  return new ToolFailure({
+                    message: "Web search is disabled. Set websearch.provider or choose a provider to enable it.",
+                    error,
+                  })
                 const fallback = `Unable to search the web for ${input.query}`
                 if (!Schema.is(WebSearch.RequestError)(error)) return new ToolFailure({ message: fallback, error })
                 const status = HttpClientError.isHttpClientError(error.cause) ? error.cause.response?.status : undefined

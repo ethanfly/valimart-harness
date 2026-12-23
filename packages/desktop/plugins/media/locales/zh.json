@@ -27,5 +27,15 @@
   "empty": "此会话中没有匹配的文件。",
   "failed": "无法加载会话媒体。请检查网络连接和服务器的 session_asset 设置。",
   "retry": "重试",
-  "refresh": "刷新"
+  "refresh": "刷新",
+  "play": "播放",
+  "pause": "暂停",
+  "resume": "继续播放",
+  "expand": "展开视频",
+  "stop": "停止播放音频",
+  "playing": "正在播放",
+  "paused": "已暂停",
+  "playFailed": "无法播放文件 · 重试",
+  "showInFinder": "在访达中显示",
+  "copyUrl": "复制网址"
 }

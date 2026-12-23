@@ -584,6 +584,12 @@ fn load_all_local_options() -> BTreeMap<String, Value> {
         for name in ["valimart-harness.json", "valimart-harness.jsonc"] {
             let path = dir.join(name);
             let Ok(raw) = std::fs::read_to_string(&path) else { continue };
+            // All four keys read by `extract_plugin_options` (`plugin_options`, `pluginOptions`,
+            // `plugin`, `plugins`) share the lowercase ASCII prefix `"plugin"`, and parse errors
+            // are ignored below, so only `\uXXXX` escapes can match without that literal substring.
+            if !raw.contains("plugin") && !raw.contains("\\u") {
+                continue;
+            }
             let stripped = strip_jsonc(&raw);
             if let Ok(doc) = serde_json::from_str::<Value>(&stripped) {
                 extract_plugin_options(&doc, &mut merged);

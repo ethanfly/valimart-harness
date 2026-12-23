@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 use valimart_computer::{Action, Computer, Error, Grant, Key};
 
-use super::{RUNE_MCP_STAMP, is_same_machine};
+use super::{RUNE_MCP_STAMP, split::is_same_machine};
 use crate::App;
 
 pub(super) const NAME: &str = "computer_use";

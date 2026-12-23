@@ -15,7 +15,7 @@ use opencode_kit::model::Model;
 use opencode_ui::palette::Pal;
 use opencode_ui::popover::{self as pop, LIST};
 use opencode_ui::style::UI;
-use rune::{El, Key, KeyEvent, Span, Transition, Tx, col, el, rich, row, text};
+use rune::{El, Key, KeyEvent, PointerEvent, Span, Transition, Tx, col, el, rich, row, text};
 
 use super::connection_groups_ref;
 use crate::catalog::ProviderInfo;
@@ -39,8 +39,18 @@ fn clear_active(host: &mut dyn ConnectHost, tx: &mut Tx) {
     }
 }
 
-fn set_active_on_hover(host: &mut dyn ConnectHost, key: &str, inside: bool, tx: &mut Tx) {
-    if !inside || host.connect().dialog().is_none_or(|o| o.active.as_deref() == Some(key)) {
+// Only a pointer moving to a new window point takes the row (matching `SearchList` / project
+// switcher `row_pointer_move`), so rows scrolling past a stationary cursor never clobber selection
+// or bump `Tracked<Connect>`.
+fn set_active_on_hover(host: &mut dyn ConnectHost, key: &str, ev: PointerEvent, tx: &mut Tx) {
+    let at = [ev.window_x, ev.window_y];
+    let take = ev.window_x.is_finite()
+        && ev.window_y.is_finite()
+        && host.connect().dialog().is_some_and(|o| {
+            o.pointer.replace(Some(at)) != Some(at) && o.active.as_deref() != Some(key)
+        });
+    if !take {
+        tx.live_only();
         return;
     }
     if let Some(o) = host.connect_mut().dialog_mut() {
@@ -150,43 +160,43 @@ fn filtered_groups<'a>(host: &'a dyn ConnectHost, id: &str, query: &SearchQuery<
 
 /// Up / Down / Enter keyboard navigation in the connected models search list.
 pub fn models_key(host: &mut dyn ConnectHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if !matches!(ev.key, Key::Down | Key::Up | Key::Enter) {
+    let nav_step = pop::nav_step_tx(ev, false, tx);
+    if nav_step.is_none() && ev.key != Key::Enter {
         return false;
     }
     let picked = {
         let Some(open) = host.connect().dialog() else { return false };
+        if open.search.is_composing() {
+            return false;
+        }
         let Some(provider) = open.dialog.provider.as_ref() else { return false };
         let query = SearchQuery::new(&open.search.text);
         let (_, groups) = filtered_groups(host, &provider.id, &query);
         let active = open.active.as_deref();
-        match ev.key {
-            Key::Down | Key::Up => {
-                let keys: Vec<&str> = groups.iter().flat_map(|(_, list)| list.iter().map(|m| m.key.as_ref())).collect();
-                if keys.is_empty() {
-                    return false;
-                }
-                let at = active.and_then(|a| keys.iter().position(|&k| k == a));
-                let n = keys.len();
-                let next = match (at, ev.key == Key::Down) {
-                    (None, true) => 0,
-                    (None, false) => n - 1,
-                    (Some(i), true) => (i + 1) % n,
-                    (Some(i), false) => (i + n - 1) % n,
-                };
-                keys[next].to_owned()
+        if let Some(step) = nav_step {
+            let keys: Vec<&str> = groups.iter().flat_map(|(_, list)| list.iter().map(|m| m.key.as_ref())).collect();
+            if keys.is_empty() {
+                return false;
             }
-            Key::Enter => {
-                let mut keys = groups.iter().flat_map(|(_, list)| list.iter().copied()).map(|m| &*m.key);
-                let first = keys.next();
-                let Some(key) = active.filter(|a| first == Some(*a) || keys.any(|k| k == *a)).or(first) else {
-                    return false;
-                };
-                key.to_owned()
-            }
-            _ => return false,
+            let at = active.and_then(|a| keys.iter().position(|&k| k == a));
+            let n = keys.len();
+            let next = match (at, step > 0) {
+                (None, true) => 0,
+                (None, false) => n - 1,
+                (Some(i), true) => (i + 1) % n,
+                (Some(i), false) => (i + n - 1) % n,
+            };
+            keys[next].to_owned()
+        } else {
+            let mut keys = groups.iter().flat_map(|(_, list)| list.iter().copied()).map(|m| &*m.key);
+            let first = keys.next();
+            let Some(key) = active.filter(|a| first == Some(*a) || keys.any(|k| k == *a)).or(first) else {
+                return false;
+            };
+            key.to_owned()
         }
     };
-    if ev.key == Key::Enter {
+    if nav_step.is_none() {
         confirm_model(host, &picked, tx);
         return true;
     }
@@ -216,7 +226,7 @@ fn build_model_row<H: ConnectHost + 'static>(p: &Pal, model: &Model, lit: bool, 
         .center_y()
         .radius(LIST.row_radius)
         .fill(if lit { p.hover } else { rune::Color::TRANSPARENT })
-        .on_hover_change(move |s: &mut H, inside, tx: &mut Tx| set_active_on_hover(s, &hover_key, inside, tx))
+        .on_pointer_move_local(move |s: &mut H, ev: PointerEvent, tx: &mut Tx| set_active_on_hover(s, &hover_key, ev, tx))
         .on_press(move |s: &mut H, tx: &mut Tx| confirm_model(s, &pick_key, tx))
         .child(name_el.key("label").font(UI).color(p.text).shrink().min_w(0.0).truncate())
 }

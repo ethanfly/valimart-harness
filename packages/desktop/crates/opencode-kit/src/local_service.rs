@@ -8,9 +8,12 @@
 //! service that hasn't registered. Packages can set `OPENCODE_RUNE_SERVICE_FILE` at build time to
 //! match a bundled CLI that uses a different filename for both registration and config.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
+#[cfg(not(target_arch = "wasm32"))]
 use serde_json::Value;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -36,6 +39,7 @@ impl std::fmt::Debug for LocalService {
 
 /// Parses a `service.json` written by `opencode serve --service`: the registration (`url`) or the
 /// CLI's config (`hostname`, `port`).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn parse_service_json(text: &str) -> Option<LocalService> {
     let v: Value = serde_json::from_str(text).ok()?;
     let (raw_host, port) = match v.get("url").and_then(Value::as_str) {
@@ -64,6 +68,7 @@ pub fn parse_service_json(text: &str) -> Option<LocalService> {
 pub const SERVICE_DIR: &str = "valimart-harness";
 
 /// 客户端、主题、插件与本地服务共用一个配置根，不能回读上游客户端目录。
+#[cfg(not(target_arch = "wasm32"))]
 pub fn config_dir(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     if let Some(custom) = var("VALIMART_HARNESS_CONFIG_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(custom));
@@ -75,12 +80,14 @@ pub fn config_dir(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     Some(base.join(SERVICE_DIR))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const SERVICE_FILE: &str = match option_env!("OPENCODE_RUNE_SERVICE_FILE") {
     Some(name) => name,
     None => "service.json",
 };
 
 /// The registration written by the bundled CLI, unless Desktop explicitly uses the local channel.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn registration_filename(var: impl Fn(&str) -> Option<OsString>) -> &'static str {
     let local = var("OPENCODE_DESKTOP_SERVER_CHANNEL").map_or_else(
         || cfg!(debug_assertions) && var("OPENCODE_DESKTOP_CLI_DEV").is_some_and(|dir| !dir.is_empty()),
@@ -93,6 +100,7 @@ pub fn registration_filename(var: impl Fn(&str) -> Option<OsString>) -> &'static
 }
 
 /// The files to try, in order, from an environment lookup (see the module docs).
+#[cfg(not(target_arch = "wasm32"))]
 fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let set = |k: &str| var(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let home = rune_core::dirs::home_from(&var);
@@ -107,20 +115,30 @@ fn candidate_paths(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     .collect()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn read_local_service_from(paths: &[PathBuf]) -> Option<LocalService> {
     paths.iter().find_map(|p| read_one(p))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read_one(path: &Path) -> Option<LocalService> {
     let text = std::fs::read_to_string(path).ok()?;
     parse_service_json(&text)
 }
 
 /// Reads the first valid `service.json` where OpenCode's clients look.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn read_local_service() -> Option<LocalService> {
     read_local_service_from(&candidate_paths(|k| std::env::var_os(k)))
 }
 
+/// Browsers have no local `service.json`, so discovery always returns `None`.
+#[cfg(target_arch = "wasm32")]
+pub fn read_local_service() -> Option<LocalService> {
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn local_port(base: &str) -> Option<u16> {
     let (scheme, rest) = base.trim_end_matches('/').split_once("://")?;
     if scheme != "http" {
@@ -135,14 +153,17 @@ fn local_port(base: &str) -> Option<u16> {
 }
 
 /// Returns the `service.json` password when `base` targets the same local port.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn password_for_base(base: &str) -> Option<String> {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(password) = page_password(base) {
-        return Some(password);
-    }
     let port = local_port(base)?;
     let svc = read_local_service()?;
     (svc.port == port).then_some(svc.password).flatten()
+}
+
+/// Returns the remembered page password for `base` (browsers have no `service.json`).
+#[cfg(target_arch = "wasm32")]
+pub fn password_for_base(base: &str) -> Option<String> {
+    page_password(base)
 }
 
 /// The passwords a page was handed for its servers (`?password=` in its address), by base: a
