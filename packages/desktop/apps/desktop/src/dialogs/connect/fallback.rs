@@ -33,13 +33,13 @@ pub(super) fn dialog_skeleton(p: &Pal, size: DialogSize) -> El {
 
 pub(super) fn dialog_failed(p: &Pal, which: SplitOverlay, noun: &str, err: &LazyError<SplitError>) -> El {
     let stale = matches!(err, LazyError::Load(SplitError::Stale { .. }));
-    let title = if stale { "A new version is available".to_owned() } else { format!("Couldn't load the {noun}") };
+    let title = if stale { opencode_i18n::t!("rune.lazy.available").to_owned() } else { opencode_i18n::t!("rune.lazy.dialogFailed", noun = noun) };
     let detail = if stale {
-        format!("Reload the page to open the {noun} with the latest build.")
+        opencode_i18n::t!("rune.lazy.dialogReload", noun = noun)
     } else if matches!(err, LazyError::TimedOut) {
-        "Loading timed out. Check your connection and try again.".to_owned()
+        opencode_i18n::t!("rune.lazy.dialogTimeout").to_owned()
     } else {
-        "Check your connection and try again.".to_owned()
+        opencode_i18n::t!("rune.lazy.offline").to_owned()
     };
     let k = &kit(p);
     let primary = if stale {

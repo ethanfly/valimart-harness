@@ -1,3 +1,4 @@
+import { tuiText } from "./util/i18n"
 import {
   createClipboard,
   createHostClipboard,
@@ -28,10 +29,10 @@ export function createClipboardAdapter(clipboard: CoreClipboardService): OwnedCl
       })
       if (result.status !== "read") {
         if (result.status === "failed") throw result.error
-        if (result.status === "timed-out") throw new Error("Clipboard read timed out")
-        if (result.status === "unsupported") throw new Error("Clipboard read is not supported on this system")
+        if (result.status === "timed-out") throw new Error(tuiText("Clipboard read timed out"))
+        if (result.status === "unsupported") throw new Error(tuiText("Clipboard read is not supported on this system"))
         if (result.status === "limit-exceeded") {
-          throw new RangeError("Clipboard content exceeded configured read or image conversion limits")
+          throw new RangeError(tuiText("Clipboard content exceeded configured read or image conversion limits"))
         }
         return undefined
       }
@@ -49,7 +50,7 @@ export function createClipboardAdapter(clipboard: CoreClipboardService): OwnedCl
           mime: result.representation.mimeType,
         }
       }
-      throw new Error(`Unexpected clipboard MIME type: ${result.representation.mimeType}`)
+      throw new Error(tuiText("Unexpected clipboard MIME type: {0}", result.representation.mimeType))
     },
     async write(text) {
       // OpenTUI rejects NUL before any destination; host clipboard text cannot contain it.
@@ -59,7 +60,9 @@ export function createClipboardAdapter(clipboard: CoreClipboardService): OwnedCl
       })
       if (result.host.status === "written" || result.terminal.status === "attempted") return
       if (result.host.status === "failed") throw result.host.error
-      throw new Error(`Clipboard write failed (host: ${result.host.status}, terminal: ${result.terminal.status})`)
+      throw new Error(
+        tuiText("Clipboard write failed (host: {0}, terminal: {1})", result.host.status, result.terminal.status),
+      )
     },
     dispose() {
       return clipboard.dispose()

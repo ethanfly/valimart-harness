@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createContext, createSignal, onCleanup, useContext, type ParentProps, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useTheme } from "../context/theme"
@@ -104,7 +105,7 @@ function ToastSurface(props: {
         </Show>
         <Show when={props.pending}>
           <text fg={theme.text.muted} marginTop={1}>
-            +{props.pending} more
+            +{props.pending} {tuiText("more")}
           </text>
         </Show>
       </box>

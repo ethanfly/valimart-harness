@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import { release } from "node:os"
 
 export function describeOS() {
@@ -18,6 +19,6 @@ export function describeOS() {
 export function describeTerminal() {
   const program = process.env.TERM_PROGRAM || process.env.TERM || "unknown"
   const version = process.env.TERM_PROGRAM_VERSION ? ` ${process.env.TERM_PROGRAM_VERSION}` : ""
-  const multiplexer = process.env.TMUX ? " in tmux" : process.env.STY ? " in screen" : ""
+  const multiplexer = process.env.TMUX ? " " + tuiText("in tmux") : process.env.STY ? " " + tuiText("in screen") : ""
   return `${program}${version}${multiplexer}`
 }

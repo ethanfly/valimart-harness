@@ -577,7 +577,7 @@ pub fn try_open_project_dir(host: &mut dyn ProjectsHost, raw_dir: &str, start_se
         if host.write_server(Write::OpenProject { directory: dir.clone(), start_session }) {
             let server = host.active_server();
             host.project_state_mut().step_registration(RegistrationEvent::Started { server, directory: dir });
-            host.set_status("Opening project…".into());
+            host.set_status(opencode_i18n::t!("rune.project.opening").into());
             return true;
         }
         return false;

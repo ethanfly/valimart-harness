@@ -185,11 +185,11 @@ pub fn run() -> i32 {
 pub fn install(p: &Product, location: &InstallLocation, desktop_shortcut: bool, updated: bool, log: &dyn Fn(&str)) -> Result<(), String> {
     let root = location.root();
     if PAYLOAD.is_empty() {
-        return Err("This setup was built without the app, so there's nothing to install.".into());
+        return Err("此安装包缺少应用文件，请重新下载安装包。".into());
     }
     let started = std::time::Instant::now();
     log(&format!("installing {} {} into {}", p.name(), p.version(), root.display()));
-    let parent = root.parent().ok_or("The install folder has no parent folder.")?;
+    let parent = root.parent().ok_or("安装目录没有上级文件夹，请选择其他位置。")?;
     std::fs::create_dir_all(parent).map_err(|e| path_error(parent, &e))?;
     // Two installers must not interleave root swaps and registration. Preloading uses a
     // separate lock, so an unfinished stage never prevents a normal install.
@@ -219,7 +219,7 @@ pub fn install(p: &Product, location: &InstallLocation, desktop_shortcut: bool, 
             let closed = location.close_running(CLOSE_GRACE, !updated);
             let app = match unpacker.join() {
                 Ok(result) => result,
-                Err(_) => Err("couldn't unpack the app".into()),
+                Err(_) => Err("无法解压应用文件".into()),
             };
             (closed, Prepared::Unpacked(app))
         }
@@ -228,7 +228,7 @@ pub fn install(p: &Product, location: &InstallLocation, desktop_shortcut: bool, 
         if matches!(prepared, Prepared::Unpacked(_)) {
             win_install::remove_dir(&staging);
         }
-        return Err(format!("{} is still running. Close it and try again.", p.name()));
+        return Err(format!("{} 仍在运行，请关闭后重试。", p.name()));
     }
     let replaces_electron = location.atomic_receipt() || p.id() == "net.valimart.harness";
     let (preloaded, unpacked_app) = match prepared {
@@ -281,15 +281,15 @@ pub fn install(p: &Product, location: &InstallLocation, desktop_shortcut: bool, 
 fn unpack(staging: &Path) -> Result<PathBuf, String> {
     // Clear any leftover directory from an earlier crashed process that happened to share this PID.
     if !win_install::remove_dir(staging) {
-        return Err(format!("couldn't clear {}", staging.display()));
+        return Err(format!("无法清理目录 {}", staging.display()));
     }
     std::fs::create_dir(staging).map_err(|e| path_error(staging, &e))?;
     if tar_zst::is_zstd(PAYLOAD) {
         tar_zst::unpack_slice(PAYLOAD, staging, tar_zst::Policy { symlinks: false, ..Default::default() })?;
     } else {
         let zip = staging.join("payload.zip");
-        std::fs::write(&zip, PAYLOAD).map_err(|e| format!("couldn't write the app: {e}"))?;
-        let archive = std::fs::File::open(&zip).map_err(|e| format!("couldn't read the app: {e}"))?;
+        std::fs::write(&zip, PAYLOAD).map_err(|e| format!("无法写入应用文件，原因是 {e}"))?;
+        let archive = std::fs::File::open(&zip).map_err(|e| format!("无法读取应用文件，原因是 {e}"))?;
         let system = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
         let out = Command::new(system.join("System32").join("tar.exe"))
             .args(["-xf", "-"])
@@ -297,10 +297,10 @@ fn unpack(staging: &Path) -> Result<PathBuf, String> {
             .stdin(archive)
             .creation_flags(CREATE_NO_WINDOW)
             .output()
-            .map_err(|e| format!("couldn't run tar: {e}"))?;
+            .map_err(|e| format!("无法运行解压工具 tar，原因是 {e}"))?;
         std::fs::remove_file(&zip).ok();
         if !out.status.success() {
-            return Err(format!("couldn't unpack the app: {}", String::from_utf8_lossy(&out.stderr).trim()));
+            return Err(format!("无法解压应用文件，原因是 {}", String::from_utf8_lossy(&out.stderr).trim()));
         }
     }
     if staging.join(EXE).is_file() {
@@ -310,7 +310,7 @@ fn unpack(staging: &Path) -> Result<PathBuf, String> {
     let mut dirs = std::fs::read_dir(staging).map_err(|e| e.to_string())?.flatten().filter(entry_is_dir).map(|e| e.path());
     match (dirs.next(), dirs.next()) {
         (Some(one), None) if one.join(EXE).is_file() => Ok(one),
-        _ => Err(format!("The app in this setup has no {EXE}.")),
+        _ => Err(format!("安装包中缺少 {EXE}。")),
     }
 }
 
@@ -383,7 +383,7 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
     // Share `.{root_name}.install.lock` with `rune-update`'s `--apply-update` supervisor across
     // the entire swap, receipt check, and rollback critical section.
     let _install_lock = win_install::acquire_install_lock(root, true)
-        .map_err(|e| format!("couldn't lock {} for installation: {e}", root.display()))?;
+        .map_err(|e| format!("无法锁定安装目录 {}，原因是 {e}", root.display()))?;
     // Use the exact canonical `.{folder}.old-<pid>` path expected by `rune-update`'s startup
     // crash recovery (`repair_interrupted`) and sweep logic.
     let old = beside(root, &format!("old-{}", std::process::id()));
@@ -407,13 +407,13 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
                 Ok(placement) => placement,
                 Err(e) => {
                     if replaced {
-                        rename(&old, root).map_err(|why| format!("{e}; couldn't restore {} from {}: {why}", root.display(), old.display()))?;
+                        rename(&old, root).map_err(|why| format!("{e}。无法将 {0} 从备份 {1} 恢复，原因是 {why}", root.display(), old.display()))?;
                     }
                     if matches!(source, Source::Preloaded(_)) {
                         log(&format!("couldn't use the preloaded update: {e}; unpacking the embedded archive"));
                         return Ok(false);
                     }
-                    return Err(format!("couldn't put the app in {}: {e}", root.display()));
+                    return Err(format!("无法将应用安装到 {}，原因是 {e}", root.display()));
                 }
             };
             (replaced, placement)
@@ -444,11 +444,11 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
                         return Ok(false);
                     }
                 }
-                return Err(format!("couldn't put the app in {}: {diag}", root.display()));
+                return Err(format!("无法将应用安装到 {}，原因是 {diag}", root.display()));
             }
             (true, Placement::HeldRoot)
         }
-        Err(e) => return Err(format!("couldn't move the installed version aside: {e}")),
+        Err(e) => return Err(format!("无法移走已安装的版本，原因是 {e}")),
     };
     // Keep Electron's files (including its registered uninstaller) until the new install
     // has a receipt. A failed receipt can then be retried from the same NSIS invocation.
@@ -463,7 +463,7 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
                 if restored && created_discard_here {
                     std::fs::remove_dir(&discard).ok();
                 }
-                return Err(format!("{e}; couldn't restore {} from {}: {why}", root.display(), old.display()));
+                return Err(format!("{e}。无法将 {0} 从备份 {1} 恢复，原因是 {why}", root.display(), old.display()));
             }
             win_install::remove_dir(&discard);
         } else {
@@ -474,9 +474,9 @@ fn swap(root: &Path, mut source: Source<'_>, replaces_electron: bool, log: &dyn 
                 (_, Source::Unpacked(app)) => *app,
                 (_, Source::Preloaded(stage)) => stage.path.as_path(),
             };
-            rename(root, app).map_err(|why| format!("{e}; couldn't move the new app back to staging: {why}; backup: {}", old.display()))?;
+            rename(root, app).map_err(|why| format!("{e}。无法将新版本移回临时目录，原因是 {why}。备份位于 {}", old.display()))?;
             if replaced {
-                rename(&old, root).map_err(|why| format!("{e}; couldn't restore {} from {}: {why}", root.display(), old.display()))?;
+                rename(&old, root).map_err(|why| format!("{e}。无法将 {0} 从备份 {1} 恢复，原因是 {why}", root.display(), old.display()))?;
             }
             if matches!(placement, Placement::HeldStage) {
                 win_install::remove_dir(&discard);
@@ -510,7 +510,7 @@ fn rename_if_present(from: &Path, to: &Path) -> std::io::Result<bool> {
             }
         }
     }
-    Err(std::io::Error::other("rename failed"))
+    Err(std::io::Error::other("重命名失败"))
 }
 
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -522,7 +522,7 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    Err(last.unwrap_or_else(|| std::io::Error::other("rename failed")))
+    Err(last.unwrap_or_else(|| std::io::Error::other("重命名失败")))
 }
 
 /// Conservatively removes superseded `.<folder>.ready-*` and legacy `.<folder>.staged` updater
@@ -581,7 +581,7 @@ fn prepare_old_dir(root: &Path, old: &Path) -> Result<(), String> {
     };
     if !root.join(EXE).is_file() {
         return Err(format!(
-            "previous backup {} already exists while {} is missing; launch the app or inspect the backup before retrying setup",
+            "已存在备份 {}，但找不到 {}。请先尝试启动应用或检查备份，再重新安装。",
             old.display(),
             root.join(EXE).display(),
         ));
@@ -591,13 +591,13 @@ fn prepare_old_dir(root: &Path, old: &Path) -> Result<(), String> {
         || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
     {
         return Err(format!(
-            "backup path {} already exists and is not a plain directory",
+            "备份路径 {} 已存在，且不是普通文件夹。",
             old.display(),
         ));
     }
     if let Err(e) = std::fs::remove_dir(old) {
         return Err(format!(
-            "previous backup {} already exists and is not empty ({e}); move or inspect it before retrying setup",
+            "备份目录 {} 不为空（{e}）。请先移走或检查备份，再重新安装。",
             old.display(),
         ));
     }

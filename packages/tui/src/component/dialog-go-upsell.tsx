@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { RGBA, TextAttributes, type Renderable } from "@opentui/core"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import type { FormAnswer, IntegrationOauthConnectOutput, IntegrationOAuthMethod } from "@opencode/client"
@@ -22,7 +23,7 @@ import { DialogModel } from "./dialog-model"
 import "./go-upsell-art"
 
 export const GO_URL = "https://opencode.ai/go"
-const ACTIONS = ["don't show again", "dismiss", "subscribe"] as const
+const ACTIONS = [tuiText("don't show again"), "dismiss", "subscribe"] as const
 type Action = (typeof ACTIONS)[number]
 type IntegrationAttempt = IntegrationOauthConnectOutput["data"]
 const OAUTH_CODE = /[A-Z0-9]{4}-[A-Z0-9]{4,5}/
@@ -82,13 +83,13 @@ export function DialogGoUpsell(props: {
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
-      { bind: "return", title: "Confirm Go option", group: "Dialog", run: () => run(selected()) },
-      { bind: "left", title: "Previous Go option", group: "Dialog", run: () => step(-1) },
-      { bind: "up", title: "Previous Go option", group: "Dialog", run: () => step(-1) },
-      { bind: "shift+tab", title: "Previous Go option", group: "Dialog", run: () => step(-1) },
-      { bind: "right", title: "Next Go option", group: "Dialog", run: () => step(1) },
-      { bind: "down", title: "Next Go option", group: "Dialog", run: () => step(1) },
-      { bind: "tab", title: "Next Go option", group: "Dialog", run: () => step(1) },
+      { bind: "return", title: tuiText("Confirm Go option"), group: tuiText("Dialog"), run: () => run(selected()) },
+      { bind: "left", title: tuiText("Previous Go option"), group: tuiText("Dialog"), run: () => step(-1) },
+      { bind: "up", title: tuiText("Previous Go option"), group: tuiText("Dialog"), run: () => step(-1) },
+      { bind: "shift+tab", title: tuiText("Previous Go option"), group: tuiText("Dialog"), run: () => step(-1) },
+      { bind: "right", title: tuiText("Next Go option"), group: tuiText("Dialog"), run: () => step(1) },
+      { bind: "down", title: tuiText("Next Go option"), group: tuiText("Dialog"), run: () => step(1) },
+      { bind: "tab", title: tuiText("Next Go option"), group: tuiText("Dialog"), run: () => step(1) },
     ],
   }))
 
@@ -139,10 +140,16 @@ export function DialogGoUpsell(props: {
           />
         </box>
       </Show>
-      <box zIndex={1} paddingLeft={inset()} paddingRight={inset()} paddingBottom={short() ? 0 : 1} gap={short() ? 0 : 1}>
+      <box
+        zIndex={1}
+        paddingLeft={inset()}
+        paddingRight={inset()}
+        paddingBottom={short() ? 0 : 1}
+        gap={short() ? 0 : 1}
+      >
         <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
           <text attributes={TextAttributes.BOLD} fg={theme.text.base} bg={textBg()}>
-            Free limit reached
+            {tuiText("Free limit reached")}
           </text>
           <text fg={theme.text.muted} bg={textBg()} onMouseUp={() => dialog.clear()}>
             esc
@@ -153,10 +160,10 @@ export function DialogGoUpsell(props: {
           fallback={
             <scrollbox maxHeight={bodyMaxHeight()} flexShrink={1}>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-                You've used today's free messages.
+                {tuiText("You've used today's free messages.")}
               </text>
               <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-                OpenCode Go gives you reliable access to the best open-source models for $10/month.
+                {tuiText("OpenCode Go gives you reliable access to the best open-source models for $10/month.")}
               </text>
               <Link href={GO_URL} fg={primary()} bg={textBg()} wrapMode="none" />
             </scrollbox>
@@ -164,10 +171,10 @@ export function DialogGoUpsell(props: {
         >
           <box>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-              You've used today's free messages.
+              {tuiText("You've used today's free messages.")}
             </text>
             <text fg={theme.text.muted} bg={textBg()} wrapMode="word">
-              OpenCode Go gives you reliable access to the best open-source models for $10/month.
+              {tuiText("OpenCode Go gives you reliable access to the best open-source models for $10/month.")}
             </text>
           </box>
           <box ref={setAnchor} height={7} paddingBottom={1} alignItems="center" justifyContent="flex-end">
@@ -183,7 +190,7 @@ export function DialogGoUpsell(props: {
           }
         >
           <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
-            {button("don't show again")}
+            {button(tuiText("don't show again"))}
             <box flexDirection="row" gap={1}>
               <For each={["dismiss", "subscribe"] as const}>{(action) => button(action)}</For>
             </box>
@@ -208,7 +215,9 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
   const [attempt, setAttempt] = createSignal<IntegrationAttempt>()
   const integration = createMemo(() => data.location.integration.list(location)?.find((item) => item.id === "opencode"))
   const method = createMemo(() =>
-    integration()?.methods.find((item): item is IntegrationOAuthMethod => item.type === "oauth" && item.id === "device"),
+    integration()?.methods.find(
+      (item): item is IntegrationOAuthMethod => item.type === "oauth" && item.id === "device",
+    ),
   )
 
   let started = false
@@ -261,7 +270,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
     if (closed || dialog.stack.length === 0) return false
     if (!valid()) return null
     if (announce) {
-      toast.show({ variant: "success", message: `Connected ${integration()?.name ?? "OpenCode Console"}` })
+      toast.show({ variant: "success", message: tuiText("Connected {0}", integration()?.name ?? "OpenCode Console") })
     }
     finish()
     return true
@@ -290,7 +299,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
           }
           toast.show({
             variant: "error",
-            message: status.status === "failed" ? status.message : "Authorization expired",
+            message: status.status === "failed" ? status.message : tuiText("Authorization expired"),
           })
           dialog.clear()
         } catch (cause) {
@@ -375,7 +384,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
     if (!current) return
     Open.openUrl(current.url).catch(() =>
       toast.show({
-        message: "Could not open the browser. Copy the URL and continue manually.",
+        message: tuiText("Could not open the browser. Copy the URL and continue manually."),
         variant: "error",
       }),
     )
@@ -387,7 +396,7 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
     const value = current.instructions.match(OAUTH_CODE)?.[0] ?? current.url
     clipboard
       .write(value)
-      .then(() => toast.show({ message: "Copied to clipboard", variant: "info" }))
+      .then(() => toast.show({ message: tuiText("Copied to clipboard"), variant: "info" }))
       .catch(toast.error)
   }
 
@@ -395,12 +404,17 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
     mode: "modal",
     enabled: () => Boolean(attempt()),
     commands: [
-      { bind: newDesigns() ? "return" : "o", title: "Open authorization URL", group: "Dialog", run: open },
-      { bind: "c", title: "Copy authorization details", group: "Dialog", run: copy },
+      {
+        bind: newDesigns() ? "return" : "o",
+        title: tuiText("Open authorization URL"),
+        group: tuiText("Dialog"),
+        run: open,
+      },
+      { bind: "c", title: tuiText("Copy authorization details"), group: tuiText("Dialog"), run: copy },
     ],
   }))
 
-  const title = () => method()?.label ?? "Connect an integration"
+  const title = () => method()?.label ?? tuiText("Connect an integration")
 
   return (
     <DialogLayout
@@ -410,11 +424,11 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
           primary: attempt()
             ? [
                 {
-                  title: attempt()?.instructions.match(OAUTH_CODE) ? "copy code" : "copy link",
+                  title: attempt()?.instructions.match(OAUTH_CODE) ? tuiText("copy code") : tuiText("copy link"),
                   key: "c",
                   onTrigger: copy,
                 },
-                { title: "open link", key: "enter", onTrigger: open },
+                { title: tuiText("open link"), key: "enter", onTrigger: open },
               ]
             : [],
         },
@@ -424,8 +438,8 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
           actions={{
             secondary: attempt()
               ? [
-                  { title: "open", key: "o" },
-                  { title: "copy", key: "c" },
+                  { title: tuiText("open"), key: "o" },
+                  { title: tuiText("copy"), key: "c" },
                 ]
               : [],
           }}
@@ -443,7 +457,9 @@ function DialogGoUpsellConnect(props: { canContinue?: () => boolean; onSubscribe
             </box>
           )}
         </Show>
-        <text fg={theme.text.muted}>{attempt() ? "Waiting for authorization…" : "Starting authorization…"}</text>
+        <text fg={theme.text.muted}>
+          {attempt() ? tuiText("Waiting for authorization…") : tuiText("Starting authorization…")}
+        </text>
       </box>
     </DialogLayout>
   )

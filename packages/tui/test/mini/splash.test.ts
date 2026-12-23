@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { RGBA, TextAttributes, type ScrollbackWriter } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { entrySplash, entrySplashLayout, exitSplash } from "../../src/mini/splash"
+import { terminalLanguage } from "@opencode/util/valimart-locale"
 import { stringWidth } from "../../src/util/string-width"
 
 const preview = "1.18.4-preview.abcd1234567890"
@@ -175,22 +176,25 @@ test.each(
     exitSplash({ ...input, title: "Review mini layout", session_id: sessionID, theme }),
     input.width,
   )
-  const command = `opencode mini -s ${sessionID}`
+  const chinese = terminalLanguage === "zh"
+  const command = `valimart mini -s ${sessionID}`
   const commandRows =
-    input.width >= 80 ? [result.rows[2].slice(result.rows[2].indexOf("opencode"))] : result.rows.slice(1)
+    input.width >= 80 ? [result.rows[2].slice(result.rows[2].indexOf("valimart"))] : result.rows.slice(1)
   const reconstructed = commandRows
     .map((row, index) => (index < commandRows.length - 1 ? row.padEnd(input.width) : row))
     .join("")
   expect(reconstructed).toBe(command)
   if (input.width >= 80) {
     expect(result.rows[1].startsWith(input.mono ? "[O]" : "█▀▀█")).toBe(true)
-    expect(result.rows[1].includes("Session  Review mini layout")).toBe(input.showSession)
-    expect(result.rows[2]).toContain("Continue " + command)
+    expect(result.rows[1].includes(chinese ? "会话  Review mini layout" : "Session  Review mini layout")).toBe(
+      input.showSession,
+    )
+    expect(result.rows[2]).toContain((chinese ? "继续 " : "Continue ") + command)
   } else {
     expect(result.rows.join("\n")).not.toMatch(/Session|Continue|Review mini layout|█|\[O\]/)
     expect(result.rows).toHaveLength(1 + Math.ceil(command.length / input.width))
   }
-  if (input.mono) expect(result.rows.join("")).not.toMatch(/[^\x20-\x7e]/)
-  expect(result.spans.find((span) => span.text.includes("opencode"))?.fg.intent).toBe("default")
-  expect(result.spans.find((span) => span.text.includes("opencode"))?.fg.toInts()).toEqual(theme.right.toInts())
+  if (input.mono && !chinese) expect(result.rows.join("")).not.toMatch(/[^\x20-\x7e]/)
+  expect(result.spans.find((span) => span.text.includes("valimart"))?.fg.intent).toBe("default")
+  expect(result.spans.find((span) => span.text.includes("valimart"))?.fg.toInts()).toEqual(theme.right.toInts())
 })

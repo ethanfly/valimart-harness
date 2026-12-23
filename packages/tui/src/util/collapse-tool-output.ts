@@ -1,4 +1,5 @@
 import { Locale } from "./locale"
+import { tuiText } from "./i18n"
 import { stringWidth } from "./string-width"
 
 export function collapseToolOutput(output: string, maxLines: number, maxChars: number) {
@@ -85,7 +86,7 @@ function collapseTail(output: string, maxLines: number, maxChars: number) {
   if (lines.length <= maxLines && Array.from(output).length <= maxChars) return output
 
   const count = Math.max(1, lines.length - Math.max(0, maxLines - 1))
-  const label = `(${count} earlier ${count === 1 ? "line" : "lines"})`
+  const label = count === 1 ? tuiText("({0} earlier line)", count) : tuiText("({0} earlier lines)", count)
   if (maxLines <= 1) return label
 
   const preview = Array.from(lines.slice(-(maxLines - 1)).join("\n"))

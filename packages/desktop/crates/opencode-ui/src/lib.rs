@@ -20,6 +20,7 @@ pub mod inline;
 pub mod keycap;
 pub mod keymap;
 pub mod metrics_cache;
+pub mod model_labels;
 pub mod model_paint;
 pub mod odometer;
 pub mod one_line;

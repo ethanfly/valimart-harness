@@ -23,9 +23,6 @@ pub struct UserError {
     pub details: String,
 }
 
-const RETRY_LOGS: &str = "Try again. If it keeps failing, check the server's logs.";
-const SIGN_IN_PAGE: &str = "If this network has a sign-in page, sign in, then try again.";
-
 impl UserError {
     /// `e`, from a call to `server` (its name as the app shows it), headlined `what`. Only a
     /// failed call builds one, so its formatting stays out of the callers' hot paths.
@@ -42,39 +39,39 @@ impl UserError {
                 let size = format!("≥ {} B", opencode_i18n::integer(*at_least as i64));
                 (opencode_i18n::t!("rune.scale.tooLarge", size = size), None, None)
             }
-            WireKind::Unreachable(_) => (format!("{server} isn't answering."), None, Some("Check that it's running and reachable, then try again.")),
-            WireKind::TimedOut => (format!("{server} didn't answer in time."), None, Some("It may still be working on it. Try again in a moment.")),
-            WireKind::Dropped(_) => (format!("The connection to {server} dropped before it answered."), None, Some("It may have gone through. Check before you try again.")),
-            WireKind::Tls(detail) => (format!("The secure connection to {server} failed ({detail})."), None, Some("Check the server's certificate.")),
+            WireKind::Unreachable(_) => (opencode_i18n::t!("rune.wire.offline", server = server), None, Some(opencode_i18n::t!("rune.wire.check"))),
+            WireKind::TimedOut => (opencode_i18n::t!("rune.wire.timeout", server = server), None, Some(opencode_i18n::t!("rune.wire.wait"))),
+            WireKind::Dropped(_) => (opencode_i18n::t!("rune.wire.dropped", server = server), None, Some(opencode_i18n::t!("rune.wire.verify"))),
+            WireKind::Tls(detail) => (opencode_i18n::t!("rune.wire.tls", server = server, detail = detail), None, Some(opencode_i18n::t!("rune.wire.certificate"))),
             WireKind::Redirected { location, .. } => (
                 match location {
-                    Some(to) => format!("Something on the network answered instead of {server}, and sent the app to {to}."),
-                    None => format!("Something on the network answered instead of {server}."),
+                    Some(to) => opencode_i18n::t!("rune.wire.redirected", server = server, to = to),
+                    None => opencode_i18n::t!("rune.wire.unexpected", server = server),
                 },
                 None,
-                Some(SIGN_IN_PAGE),
+                Some(opencode_i18n::t!("rune.wire.portal")),
             ),
-            WireKind::NotOpenCode { what, .. } => (format!("Something on the network answered instead of {server}: {what}."), None, Some(SIGN_IN_PAGE)),
-            WireKind::Status { status: 401, .. } => (format!("{server} asks this app to sign in again."), None, Some("Sign in to the server, then try again.")),
+            WireKind::NotOpenCode { what, .. } => (opencode_i18n::t!("rune.wire.unexpectedReason", server = server, what = what), None, Some(opencode_i18n::t!("rune.wire.portal"))),
+            WireKind::Status { status: 401, .. } => (opencode_i18n::t!("rune.wire.expired", server = server), None, Some(opencode_i18n::t!("rune.wire.signIn"))),
             WireKind::Status { status: 403, message, .. } => match theirs(message) {
-                Some(m) => (format!("{server} doesn't allow this. It says:"), Some(m), None),
-                None => (format!("{server} doesn't allow this."), None, None),
+                Some(m) => (opencode_i18n::t!("rune.wire.forbiddenReason", server = server), Some(m), None),
+                None => (opencode_i18n::t!("rune.wire.forbidden", server = server), None, None),
             },
             WireKind::Status { tag: Some(tag), message, .. } if tag == "SkillLoadError" => match theirs(message) {
-                Some(m) => (format!("{server} couldn't load a skill. It says:"), Some(m), None),
-                None => (format!("{server} couldn't load a skill."), None, None),
+                Some(m) => (opencode_i18n::t!("rune.wire.skillReason", server = server), Some(m), None),
+                None => (opencode_i18n::t!("rune.wire.skill", server = server), None, None),
             },
             WireKind::Status { status, message, .. } if *status >= 500 => match theirs(message) {
-                Some(m) => (format!("{server} hit an error. It says:"), Some(m), Some(RETRY_LOGS)),
-                None => (format!("{server} hit an error (HTTP {status})."), None, Some(RETRY_LOGS)),
+                Some(m) => (opencode_i18n::t!("rune.wire.failedReason", server = server), Some(m), Some(opencode_i18n::t!("rune.wire.logs"))),
+                None => (opencode_i18n::t!("rune.wire.failed", server = server, status = status), None, Some(opencode_i18n::t!("rune.wire.logs"))),
             },
             WireKind::Status { status, message, .. } => match theirs(message) {
-                Some(m) => (format!("{server} refused it. It says:"), Some(m), None),
-                None => (format!("{server} refused it (HTTP {status})."), None, None),
+                Some(m) => (opencode_i18n::t!("rune.wire.refusedReason", server = server), Some(m), None),
+                None => (opencode_i18n::t!("rune.wire.refused", server = server, status = status), None, None),
             },
             WireKind::Shape(m) | WireKind::Other(m) => (sentence(m), None, None),
         };
-        let details = format!("Action: {what}\nServer: {server}\nCall: {} {}\nError: {}", e.method, e.path, e.kind);
+        let details = opencode_i18n::t!("rune.wire.details", what = what, server = server, method = e.method, path = e.path, error = e.kind);
         UserError { what: what.to_owned(), why, quote, next: next.map(str::to_owned), details }
     }
 
@@ -108,8 +105,9 @@ impl UserError {
 fn sentence(m: &str) -> String {
     let m = m.trim();
     let mut out: String = m.chars().take(1).flat_map(char::to_uppercase).chain(m.chars().skip(1)).collect();
-    if !out.ends_with(['.', '!', '?']) {
-        out.push('.');
+    // 服务端返回的中文提示可能已经带句末标点，避免重复补上英文句号。
+    if !out.ends_with(['.', '!', '?', '。', '！', '？', '…']) {
+        out.push(if opencode_i18n::locale().id().starts_with("zh") { '。' } else { '.' });
     }
     out
 }

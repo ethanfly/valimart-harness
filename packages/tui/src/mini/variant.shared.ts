@@ -6,6 +6,7 @@
 // The saved variant persists across sessions in ~/.local/state/opencode/model.json
 // so your last-used variant sticks. Cycling (ctrl+t) updates both the active
 // variant and the persisted file.
+import { variantLabel } from "../util/i18n"
 import { createSession, sessionVariant, type RunSession, type SessionMessages } from "./session.shared"
 import type { RunInput, RunProvider } from "./types"
 import { cycleModelVariant, normalizeModelVariant } from "../model-preference"
@@ -24,7 +25,7 @@ export function formatModelLabel(
   providers?: RunProvider[],
 ): string {
   const names = modelInfo(providers, model)
-  const label = variant ? ` · ${variant}` : ""
+  const label = variant ? ` · ${variantLabel(variant)}` : ""
   return `${names.model} · ${names.provider}${label}`
 }
 

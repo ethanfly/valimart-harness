@@ -1,3 +1,4 @@
+import { activityCounts, activityName, tuiText } from "../../util/i18n"
 import type {
   SessionMessageAssistant,
   SessionMessageAssistantReasoning,
@@ -45,10 +46,12 @@ export function summarizeActivity(
 
 /** Status for a running item, independent of its details, so it doesn't flicker as they arrive. */
 export function busyLabel(part: Item["part"]) {
-  if (part.type === "reasoning") return "Thinking…"
+  if (part.type === "reasoning") return tuiText("Thinking…")
   const name = canonicalToolName(part.name)
   const noun = name === "shell" ? "command" : name === "execute" ? "code" : name
-  return `${part.state.status === "streaming" ? "Preparing" : "Running"} ${noun}…`
+  return part.state.status === "streaming"
+    ? tuiText("Preparing {0}…", activityName(noun))
+    : tuiText("Running {0}…", activityName(noun))
 }
 
 /**
@@ -86,10 +89,7 @@ export function activitySummary(items: readonly Item[], instructions: number, cl
     else counts.tool++
   })
   return {
-    label: Object.entries(counts)
-      .filter(([, count]) => count > 0)
-      .map(([name, count]) => `${count} ${name}${count === 1 ? "" : "s"}`)
-      .join(", "),
+    label: activityCounts(counts),
     active: items.some((item) => isActive(item, closed)),
   }
 }

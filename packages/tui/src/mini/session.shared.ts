@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { SessionMessageInfo, SessionMessageUser } from "@opencode/client/promise"
 import { projectedPromptInput } from "../prompt/codec"
 import { requestOptions } from "./catalog.shared"
@@ -36,7 +37,7 @@ export function messagePrompt(message: Pick<SessionMessageUser, "text" | "files"
         source: file.mention
           ? {
               type: "file",
-              path: file.name ?? (file.uri.startsWith("data:") ? "inline attachment" : file.uri),
+              path: file.name ?? (file.uri.startsWith("data:") ? tuiText("inline attachment") : file.uri),
               text: { start: file.mention.start, end: file.mention.end, value: file.mention.text },
             }
           : undefined,

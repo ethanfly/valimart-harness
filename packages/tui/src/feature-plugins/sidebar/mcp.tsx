@@ -1,3 +1,4 @@
+import { pluralSuffix, tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { DialogMcp } from "../../component/dialog-mcp"
@@ -41,7 +42,8 @@ export function SidebarMcp(props: { context: Plugin.Context; sessionID: string }
             <Show when={!view.open}>
               <span style={{ fg: theme.text.muted }}>
                 {" "}
-                ({on()} active{bad() > 0 ? `, ${bad()} error${bad() > 1 ? "s" : ""}` : ""})
+                ({on()} {tuiText("active")}
+                {bad() > 0 ? tuiText(", {0} error{1}", bad(), pluralSuffix(bad())) : ""})
               </span>
             </Show>
           </text>
@@ -76,11 +78,11 @@ export function SidebarMcp(props: { context: Plugin.Context; sessionID: string }
                   flexShrink={0}
                 >
                   <Switch fallback={item.status.status}>
-                    <Match when={item.status.status === "connected"}>Connected</Match>
-                    <Match when={item.status.status === "pending"}>Connecting</Match>
-                    <Match when={item.status.status === "failed"}>Error</Match>
-                    <Match when={item.status.status === "disabled"}>Disabled</Match>
-                    <Match when={item.status.status === "needs_auth"}>Sign in</Match>
+                    <Match when={item.status.status === "connected"}>{tuiText("Connected")}</Match>
+                    <Match when={item.status.status === "pending"}>{tuiText("Connecting")}</Match>
+                    <Match when={item.status.status === "failed"}>{tuiText("Error")}</Match>
+                    <Match when={item.status.status === "disabled"}>{tuiText("Disabled")}</Match>
+                    <Match when={item.status.status === "needs_auth"}>{tuiText("Sign in")}</Match>
                   </Switch>
                 </text>
               </box>

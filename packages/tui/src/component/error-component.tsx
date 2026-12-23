@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useKeyboard } from "@opentui/solid"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
@@ -42,8 +43,8 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
         success: "#7fd88f",
       }
 
-  const message = props.error.message || "An unknown error occurred."
-  const stack = props.error.stack || "No stack trace available."
+  const message = props.error.message || tuiText("An unknown error occurred.")
+  const stack = props.error.stack || tuiText("No stack trace available.")
   const issueURL = buildIssueURL(message, stack, app.version)
 
   const copyReport = () => {
@@ -56,12 +57,13 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
   const actions = [
     {
       key: "c",
-      label: () => ({ idle: "Copy report", copied: "✓ Copied", failed: "Copy failed" })[copyState()],
+      label: () =>
+        ({ idle: tuiText("Copy report"), copied: tuiText("✓ Copied"), failed: tuiText("Copy failed") })[copyState()],
       copy: true,
       onUse: copyReport,
     },
-    { key: "r", label: () => "Restart", onUse: props.reset },
-    { key: "q", label: () => "Quit", onUse: () => exit() },
+    { key: "r", label: () => tuiText("Restart"), onUse: props.reset },
+    { key: "q", label: () => tuiText("Quit"), onUse: () => exit() },
   ]
   const [selected, setSelected] = createSignal(0)
   const move = (delta: number) => setSelected((prev) => (prev + delta + actions.length) % actions.length)
@@ -118,10 +120,10 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
         {/* Headline */}
         <box flexDirection="column" alignItems="center" flexShrink={0}>
           <text attributes={TextAttributes.BOLD} fg={colors.text}>
-            OpenCode crashed
+            {tuiText("OpenCode crashed")}
           </text>
           <Show when={showSubtext()}>
-            <text fg={colors.muted}>An unexpected error stopped the session.</text>
+            <text fg={colors.muted}>{tuiText("An unexpected error stopped the session.")}</text>
           </Show>
         </box>
 
@@ -131,7 +133,7 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
           border
           borderStyle="rounded"
           borderColor={colors.error}
-          title=" Error "
+          title={tuiText("Error")}
           titleColor={colors.error}
           paddingLeft={2}
           paddingRight={2}
@@ -185,7 +187,7 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
           border
           borderStyle="rounded"
           borderColor={colors.borderSubtle}
-          title=" Stack trace "
+          title={tuiText("Stack trace")}
           titleColor={colors.muted}
           bottomTitle=" ↑↓ scroll "
           bottomTitleAlignment="right"
@@ -206,12 +208,14 @@ export function ErrorComponent(props: { error: Error; reset: () => void; mode?: 
           <box flexDirection="column" alignItems="center" flexShrink={0}>
             <text fg={colors.muted}>
               {copyState() === "copied"
-                ? "Report copied — paste it into a new GitHub issue."
+                ? tuiText("Report copied — paste it into a new GitHub issue.")
                 : copyState() === "failed"
-                  ? "Clipboard write failed. Try again or report the crash manually."
-                  : "Copy the report and open a GitHub issue to help us fix this."}
+                  ? tuiText("Clipboard write failed. Try again or report the crash manually.")
+                  : tuiText("Copy the report and open a GitHub issue to help us fix this.")}
             </text>
-            <text fg={colors.muted}>OpenCode {app.version}</text>
+            <text fg={colors.muted}>
+              {tuiText("OpenCode")} {app.version}
+            </text>
           </box>
         </Show>
       </box>
@@ -224,13 +228,15 @@ function buildIssueURL(message: string, stack: string, version: string) {
   // form opens pre-filled. Populating os/terminal/reproduce keeps the report past
   // the contributing-guidelines compliance check, which pushes for system info.
   const url = new URL("https://github.com/anomalyco/opencode/issues/new?template=bug-report.yml")
-  url.searchParams.set("title", `TUI crash: ${message}`)
+  url.searchParams.set("title", tuiText("TUI crash: {0}", message))
   url.searchParams.set("opencode-version", version)
   url.searchParams.set("os", describeOS())
   url.searchParams.set("terminal", describeTerminal())
   url.searchParams.set(
     "reproduce",
-    "Reported automatically from the OpenCode crash screen. If you can, describe what you were doing when it crashed.",
+    tuiText(
+      "Reported automatically from the OpenCode crash screen. If you can, describe what you were doing when it crashed.",
+    ),
   )
 
   // Budget the stack against the fully URL-encoded length (not the raw length) so
@@ -239,7 +245,10 @@ function buildIssueURL(message: string, stack: string, version: string) {
   // so measuring url.toString() is both correct and safe on any input.
   const MAX_URL_LENGTH = 6000
   const marker = "\n… (truncated)"
-  const head = `The OpenCode TUI crashed with an unexpected error.\n\n**Error:** ${message}\n\n**Stack trace:**\n`
+  const head = tuiText(
+    "The OpenCode TUI crashed with an unexpected error.\n\n**Error:** {0}\n\n**Stack trace:**\n",
+    message,
+  )
   const setBody = (body: string) => url.searchParams.set("description", head + "```\n" + body + "\n```")
 
   setBody(stack)

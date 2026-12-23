@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use opencode_plugin_runtime::dormant::{Record, parse_records};
 
-/// Pre-baked English `dormant::Record`s (`dormant::VERSION == 4`) for 17 of 18 bundled desktop
+/// Pre-baked English `dormant::Record`s (`dormant::VERSION == 4`) for bundled desktop
 /// plugins (excluding `browser`, which remains recorded on first run due to engine-gated MCP tools
 /// and channel-dependent popovers). Entries are accepted only when `locale == "en"` and
 /// `record.hash` matches `sources::embedded_hash(id)`; stale entries fall back to recording once in

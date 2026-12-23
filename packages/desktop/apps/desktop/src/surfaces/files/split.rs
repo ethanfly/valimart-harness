@@ -441,7 +441,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         match outcome {
             Outcome::Pending => changed,
             Outcome::Failed { stale, show_toast, full_bump } => {
-                if show_toast { toast_load_failure(s, "Files and Review", stale); }
+                if show_toast { toast_load_failure(s, opencode_i18n::t!("rune.lazy.files"), stale); }
                 if full_bump { crate::plugin_host::bump(); } else { crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels); }
                 true
             }

@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { RGBA, TextAttributes, type BoxRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "../../util/terminal-dimensions"
 import { createMemo, createSignal, Show } from "solid-js"
@@ -25,7 +26,7 @@ export function PromptMetadataRow(props: {
   // The row's own width once laid out: beside the session tabs the prompt is narrower than the terminal.
   const [measured, setMeasured] = createSignal<number>()
   const layout = createMemo(() => {
-    if (props.mode === "shell") return { agent: props.agent ?? "Shell", model: "" }
+    if (props.mode === "shell") return { agent: props.agent ?? tuiText("Shell"), model: "" }
     return promptMetadataLayout({
       width: measured() ?? Math.max(0, dimensions().width - (dimensions().width < 44 ? 9 : 13)),
       terminalWidth: dimensions().width,
@@ -57,7 +58,7 @@ export function PromptMetadataRow(props: {
           {(agent) => <text fg={fade(props.highlight, props.agentAlpha)}>{agent()}</text>}
         </Show>
         <Show when={props.mode === "normal" && layout().auto}>
-          <text fg={fade(theme.text.muted, props.agentAlpha)}>auto</text>
+          <text fg={fade(theme.text.muted, props.agentAlpha)}>{tuiText("auto")}</text>
         </Show>
         <Show when={props.mode === "normal" && layout().model}>
           <box flexDirection="row" gap={1} flexGrow={1} flexShrink={1} minWidth={0}>

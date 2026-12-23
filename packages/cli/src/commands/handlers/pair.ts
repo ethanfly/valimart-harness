@@ -1,3 +1,4 @@
+import { cliText } from "../../ui/messages.zh"
 import { cancel, confirm, isCancel, log } from "@clack/prompts"
 import { EOL } from "os"
 import { Effect, Option, Schedule } from "effect"
@@ -16,10 +17,10 @@ export default Runtime.handler(
     const config = yield* ServiceConfig.read()
     if (config.disabled === true)
       return yield* Effect.fail(
-        new Error("Pairing requires the background service; run `opencode service unset disabled` first"),
+        new Error(cliText("Pairing requires the background service; run `opencode service unset disabled` first")),
       )
     if (input.remote && Option.isSome(input.url))
-      return yield* Effect.fail(new Error("--remote cannot be combined with --url"))
+      return yield* Effect.fail(new Error(cliText("--remote cannot be combined with --url")))
     if (input.remote && config.remote === undefined) {
       yield* ServiceConfig.assertRemoteAllowed()
       if (!(yield* remoteConsent(config, input))) return
@@ -38,9 +39,12 @@ export default Runtime.handler(
     process.stdout.write(
       [
         "",
-        `  Open a link to connect. Links work once and expire in ${Math.round(pairing.expires_in / 60)} minutes.`,
+        cliText(
+          "  Open a link to connect. Links work once and expire in {0} minutes.",
+          Math.round(pairing.expires_in / 60),
+        ),
         "",
-        ...(links.length ? links.map((link) => `  ${link}`) : ["  (no server URLs)"]),
+        ...(links.length ? links.map((link) => `  ${link}`) : [cliText("  (no server URLs)")]),
         ...(remote.length
           ? [
               "",
@@ -62,11 +66,11 @@ export default Runtime.handler(
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return
     process.stderr.write(
       [
-        `  Over SSH? Forward the port, then open the link on your machine:`,
+        cliText("  Over SSH? Forward the port, then open the link on your machine:"),
         `  ssh -L ${url.port}:${url.hostname}:${url.port} <host>`,
-        `  If port ${url.port} is busy locally, forward another port and use it in the link.`,
+        cliText("  If port {0} is busy locally, forward another port and use it in the link.", url.port),
         "",
-        "  To connect from other devices, run `opencode service set hostname 0.0.0.0`.",
+        cliText("  To connect from other devices, run `opencode service set hostname 0.0.0.0`."),
         "",
       ].join(EOL) + EOL,
     )
@@ -74,9 +78,9 @@ export default Runtime.handler(
 )
 
 export const remoteWarning = [
-  "This will expose your OpenCode server to the internet.",
-  "Traffic is end-to-end encrypted, and access requires your server password.",
-  "To pair locally instead, run `opencode pair` without the --remote flag.",
+  cliText("This will expose your OpenCode server to the internet."),
+  cliText("Traffic is end-to-end encrypted, and access requires your server password."),
+  cliText("To pair locally instead, run `opencode pair` without the --remote flag."),
 ].join(EOL)
 
 export interface RemoteConsentPrompt {
@@ -86,7 +90,7 @@ export interface RemoteConsentPrompt {
 
 const terminalPrompt: RemoteConsentPrompt = {
   interactive: () => Boolean(process.stdin.isTTY && process.stdout.isTTY),
-  confirm: () => confirm({ message: "Expose your server to the internet?", initialValue: true }),
+  confirm: () => confirm({ message: cliText("Expose your server to the internet?"), initialValue: true }),
 }
 
 // Remote access is only explained and accepted the first time it is turned on; once accepted, pairing goes straight
@@ -98,7 +102,7 @@ export const remoteConsent = Effect.fn("cli.pair.remote-consent")(function* (
 ) {
   if (config.remote !== undefined || config.remoteAccepted === true) return true
   if (!input.yes && !terminal.interactive()) {
-    process.stderr.write([remoteWarning, "Run interactively or pass --yes to continue."].join(EOL) + EOL)
+    process.stderr.write([remoteWarning, cliText("Run interactively or pass --yes to continue.")].join(EOL) + EOL)
     process.exitCode = 1
     return false
   }
@@ -106,12 +110,12 @@ export const remoteConsent = Effect.fn("cli.pair.remote-consent")(function* (
   if (!input.yes) {
     const accepted = yield* Effect.promise(terminal.confirm)
     if (isCancel(accepted)) {
-      cancel("Remote access was not enabled. To pair locally, run `opencode pair`.")
+      cancel(cliText("Remote access was not enabled. To pair locally, run `opencode pair`."))
       process.exitCode = 130
       return false
     }
     if (accepted !== true) {
-      log.info("Remote access was not enabled. To pair locally, run `opencode pair`.")
+      log.info(cliText("Remote access was not enabled. To pair locally, run `opencode pair`."))
       return false
     }
   }
@@ -134,7 +138,7 @@ const remoteURL = Effect.fnUntraced(function* (client: ReturnType<typeof OpenCod
     const hostname = route === undefined ? undefined : yield* RemoteTunnel.hostname(route)
     const info = yield* Effect.tryPromise(() => client.server.info())
     const url = info.urls.find((candidate) => hostname !== undefined && new URL(candidate).hostname === hostname)
-    if (url === undefined) return yield* Effect.fail(new Error("Remote tunnel is not ready"))
+    if (url === undefined) return yield* Effect.fail(new Error(cliText("Remote tunnel is not ready")))
     return url
   })
   return yield* tunnelURL.pipe(
@@ -145,9 +149,11 @@ const remoteURL = Effect.fnUntraced(function* (client: ReturnType<typeof OpenCod
         Effect.fail(
           new Error(
             [
-              "Timed out waiting for the remote tunnel; run `opencode pair --remote` again to retry.",
+              cliText("Timed out waiting for the remote tunnel; run `opencode pair --remote` again to retry."),
               // The service may not inherit the shell's environment, and Bun ignores the Windows system (WinINET) proxy.
-              "Behind an HTTP proxy, give the background service its address with `opencode service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly).",
+              cliText(
+                "Behind an HTTP proxy, give the background service its address with `opencode service set env HTTPS_PROXY <url>` (and `NO_PROXY` for hosts to reach directly).",
+              ),
             ].join(EOL),
           ),
         ),

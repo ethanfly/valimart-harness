@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { MiniSettingChange, MiniSettings, MiniVerbosity } from "./types"
 
 const levels: readonly MiniVerbosity[] = ["quiet", "default", "everything"]
@@ -31,10 +32,10 @@ const presets = {
 } as const satisfies Record<MiniVerbosity, VerbosityKnobs>
 
 const labels = {
-  quiet: "Quiet",
-  default: "Default",
-  everything: "Everything",
-  custom: "Custom",
+  quiet: tuiText("Quiet"),
+  default: tuiText("Default"),
+  everything: tuiText("Everything"),
+  custom: tuiText("Custom"),
 } as const
 
 export function verbosityPreset(level: MiniVerbosity): VerbosityKnobs {

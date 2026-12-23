@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import type { PluginInfo } from "@opencode/client"
 import { Plugin } from "@opencode/plugin/tui"
 import path from "path"
@@ -93,9 +94,9 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
       (entry): DialogSelectOption<string> => ({
         title: label(entry, props.context),
         value: entry.key,
-        category: entry.runtime === "tui" ? "TUI" : "Server",
+        category: entry.runtime === "tui" ? tuiText("TUI") : tuiText("Server"),
         searchText: entry.runtime === "tui" ? entry.target : source(entry.plugin, props.context),
-        footer: updating(entry) ? "updating" : footer(entry),
+        footer: updating(entry) ? tuiText("updating") : footer(entry),
         footerColor:
           status(entry) === "failed"
             ? props.context.theme.text.feedback.error.base
@@ -118,8 +119,10 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
   })
   const toggleTitle = createMemo(() => {
     const entry = focusedTui()
-    if (!entry) return "toggle"
-    return props.plugins.registered().find((plugin) => plugin.id === entry.id)?.active ? "disable" : "enable"
+    if (!entry) return tuiText("toggle")
+    return props.plugins.registered().find((plugin) => plugin.id === entry.id)?.active
+      ? tuiText("disable")
+      : tuiText("enable")
   })
   const toggle = (entry: Entry | undefined) => {
     if (locked() || entry?.runtime !== "tui" || !entry.id) return
@@ -129,7 +132,7 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
     void (current.active ? props.plugins.deactivate(current.id) : props.plugins.activate(current.id))
       .then((ok) => {
         if (ok) return
-        props.context.ui.toast.show({ variant: "error", message: `Failed to update plugin ${current.id}` })
+        props.context.ui.toast.show({ variant: "error", message: tuiText("Failed to update plugin {0}", current.id) })
       })
       .catch((cause) => {
         props.context.ui.toast.show({
@@ -185,15 +188,15 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
         when={detail()}
         fallback={
           <DialogSelect
-            title="Plugins"
+            title={tuiText("Plugins")}
             options={options()}
             locked={locked()}
             preserveSelection={true}
             bindings={[
               {
                 bind: "ctrl+a",
-                title: "Toggle internal plugins",
-                group: "Plugins",
+                title: tuiText("Toggle internal plugins"),
+                group: tuiText("Plugins"),
                 run: () => {
                   setShowInternal((value) => !value)
                 },
@@ -201,9 +204,9 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
             ]}
             footerHints={[
               ...(pluginError(focusedEntry()) && !focusedTui()
-                ? [{ title: "view error", label: "enter", group: "primary" as const }]
+                ? [{ title: tuiText("view error"), label: "enter", group: "primary" as const }]
                 : []),
-              { title: `${showInternal() ? "hide" : "show"} internal`, label: "ctrl+a" },
+              { title: tuiText("{0} internal", showInternal() ? tuiText("hide") : tuiText("show")), label: "ctrl+a" },
             ]}
             onMove={(option) => setFocused(option.value)}
             onSelect={(option) => {
@@ -218,7 +221,7 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
             }}
             actions={[
               {
-                title: checking() ? "checking for updates" : "check for updates",
+                title: checking() ? tuiText("checking for updates") : tuiText("check for updates"),
                 command: "dialog.plugins.check",
                 selection: "none",
                 hidden: !entries().some(
@@ -228,7 +231,7 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
                 onTrigger: check,
               },
               {
-                title: "view error",
+                title: tuiText("view error"),
                 command: "dialog.plugins.error",
                 hidden: !pluginError(focusedTui()),
                 onTrigger: (option) => {
@@ -244,7 +247,7 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
                 onTrigger: (option) => toggle(entries().find((entry) => entry.key === option.value)),
               },
               {
-                title: "update",
+                title: tuiText("update"),
                 command: "dialog.plugins.update",
                 side: "right",
                 hidden: !updatable(focusedEntry()),
@@ -256,11 +259,16 @@ export function PluginsDialog(props: { context: Plugin.Context; plugins: ReturnT
       >
         {(entry) => (
           <DialogErrorDetails
-            title={`${entry().runtime === "tui" ? "TUI" : "Server"} plugin error`}
+            title={tuiText("{0} plugin error", entry().runtime === "tui" ? tuiText("TUI") : tuiText("Server"))}
             source={pluginSource(entry(), props.context)}
-            error={pluginError(entry()) ?? "Unknown plugin error"}
+            error={pluginError(entry()) ?? tuiText("Unknown plugin error")}
             diagnosticRef={pluginErrorRef(entry())}
-            context={`Plugin: ${label(entry(), props.context)}\nStatus: failed\nRuntime: ${entry().runtime}\nSource: ${pluginSource(entry(), props.context)}`}
+            context={tuiText(
+              "Plugin: {0}\nStatus: failed\nRuntime: {1}\nSource: {2}",
+              label(entry(), props.context),
+              entry().runtime,
+              pluginSource(entry(), props.context),
+            )}
             onBack={() => {
               setDetail()
               dialog.setSize("large")
@@ -310,7 +318,7 @@ function footer(entry: Entry) {
     ...(entry.runtime === "server" && entry.plugin.source.type === "package" && entry.plugin.source.version
       ? [displayVersion(entry.plugin.source.version)]
       : []),
-    ...(outdated(entry) ? ["update available"] : []),
+    ...(outdated(entry) ? [tuiText("update available")] : []),
   ]
   return details.length ? details.join(", ") : undefined
 }
@@ -335,8 +343,8 @@ function Commands(props: { context: Plugin.Context }) {
     commands: [
       {
         id: "plugins.list",
-        title: "Plugins",
-        group: "System",
+        title: tuiText("Plugins"),
+        group: tuiText("System"),
         slash: { name: "plugins" },
         palette: true,
         run() {

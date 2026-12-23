@@ -4,7 +4,7 @@ use std::any::TypeId;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
-use opencode_kit::model::effort_label;
+use opencode_ui::model_labels::effort_label;
 use opencode_search::case_fold::{contains_fold, lower_query};
 use opencode_ui::palette::Pal;
 use opencode_ui::virtual_key::{with_prefixed_key, with_u64_key};

@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { PluginInfo } from "@opencode/client"
 import type { Plugin } from "@opencode/plugin/tui"
 import type { MarkdownCodeBlockRenderer, MarkdownOptions } from "@opentui/core"
@@ -251,7 +252,11 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
   // vanish either: the old generation may still own listeners or intervals.
   const deactivateNoisily = (id: string) =>
     deactivate(id).catch((error) =>
-      host.toast.show({ variant: "error", title: "Plugin", message: `${id}: cleanup failed: ${errorMessage(error)}` }),
+      host.toast.show({
+        variant: "error",
+        title: tuiText("Plugin"),
+        message: `${id}: cleanup failed: ${errorMessage(error)}`,
+      }),
     )
 
   // Every lifecycle mutation — reconciles, manual dialog toggles, shutdown —
@@ -387,7 +392,7 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
           target,
           id: previous?.plugin.id,
           status: "failed",
-          error: previous?.active ? `${resolved.error} (previous version still active)` : resolved.error,
+          error: previous?.active ? tuiText("{0} (previous version still active)", resolved.error) : resolved.error,
         })
         if (previous) desired.set(previous.plugin.id, toDesired(previous))
         continue
@@ -398,7 +403,9 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
           target,
           id: previous.plugin.id,
           status: "failed",
-          error: previous.active ? `${setupFailure.error} (previous version still active)` : setupFailure.error,
+          error: previous.active
+            ? tuiText("{0} (previous version still active)", setupFailure.error)
+            : setupFailure.error,
         })
         desired.set(previous.plugin.id, toDesired(previous))
         continue
@@ -470,7 +477,7 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
         () => true,
         () => false,
       )
-      if (restored) errors.set(id, `${error} (previous version still active)`)
+      if (restored) errors.set(id, tuiText("{0} (previous version still active)", error))
     }
 
     const failedTargets = new Set(failures.map((failure) => failure.target))
@@ -496,9 +503,9 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
       )
         host.toast.show({
           variant: "error",
-          title: `Plugin failed: ${state.target}`,
-          message: "Run /plugins to view details.",
-          action: { label: "Open plugins", run: () => host.keymap.dispatch("plugins.list") },
+          title: tuiText("Plugin failed: {0}", state.target),
+          message: tuiText("Run /plugins to view details."),
+          action: { label: tuiText("Open plugins"), run: () => host.keymap.dispatch("plugins.list") },
         })
     setStore("states", reconcileStore(states))
     log.info("plugin reconciliation completed", { id, durationMs: Date.now() - started, plugins: desired.size })
@@ -570,10 +577,14 @@ export function PluginProvider(props: ParentProps<{ packages: PackageSource; dir
         if (!first) return
         host.toast.show({
           variant: "error",
-          title: failed.length === 1 ? `Plugin failed: ${serverPluginName(first)}` : `${failed.length} plugins failed`,
+          title:
+            failed.length === 1
+              ? tuiText("Plugin failed: {0}", serverPluginName(first))
+              : tuiText("{0} plugins failed", failed.length),
           message:
-            (failed.length > 1 ? `${failed.map(serverPluginName).join(", ")}\n` : "") + "Run /plugins to view details.",
-          action: { label: "Open plugins", run: () => host.keymap.dispatch("plugins.list") },
+            (failed.length > 1 ? `${failed.map(serverPluginName).join(", ")}\n` : "") +
+            tuiText("Run /plugins to view details."),
+          action: { label: tuiText("Open plugins"), run: () => host.keymap.dispatch("plugins.list") },
         })
       })
       .catch(() => undefined)

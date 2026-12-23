@@ -1,15 +1,16 @@
+import { tuiText } from "../../util/i18n"
 import type { SessionStatsInfo } from "@opencode/client"
 import { TokenUsage } from "@opencode/schema/token-usage"
 
 export function statsMetrics(stats: SessionStatsInfo) {
   return [
     {
-      label: "tokens",
+      label: tuiText("tokens"),
       value: TokenUsage.total(stats.tokens),
     },
-    { label: "best streak", value: stats.streak },
-    { label: "active days", value: stats.activeDays },
-    { label: "sessions", value: stats.sessions },
+    { label: tuiText("best streak"), value: stats.streak },
+    { label: tuiText("active days"), value: stats.activeDays },
+    { label: tuiText("sessions"), value: stats.sessions },
   ]
 }
 

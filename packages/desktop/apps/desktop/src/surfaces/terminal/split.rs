@@ -414,7 +414,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                     "Couldn't load Terminal; check your connection and try again"
                 };
                 for act in dropped { act.reject_if_async(msg); }
-                if show_toast { toast_load_failure(s, "Terminal", stale); }
+                if show_toast { toast_load_failure(s, opencode_i18n::t!("settings.shortcuts.group.terminal"), stale); }
                 crate::plugin_host::bump_scope(crate::plugin_host::SurfaceScope::Panels);
                 true
             }
@@ -470,9 +470,9 @@ pub(crate) fn render_lazy(s: &App, p: &Pal, key: &str, f: impl FnOnce(TerminalSu
         let split = s.kernel.slots.get(&TERMINAL_SURFACE_SPLIT);
         let initialized = split.phase == LoadPhase::Initialized;
         LazyView::new(&split.slot)
-            .region(key.to_owned(), "Terminal")
+            .region(key.to_owned(), opencode_i18n::t!("settings.shortcuts.group.terminal"))
             .placeholder(|| loading_pane(p, key, false))
-            .failed(|err| failed_pane(p, "terminal-split", "Terminal", err, retry_load))
+            .failed(|err| failed_pane(p, "terminal-split", opencode_i18n::t!("settings.shortcuts.group.terminal"), err, retry_load))
             .ready(|m| if initialized { f(*m) } else { loading_pane(p, key, false) })
             .finish()
             .w_full().h_full().grow(1.0).shrink().min_h(0.0)

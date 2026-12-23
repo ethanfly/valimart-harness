@@ -43,7 +43,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
         let key = if list { format!("review-narrow-split-{sid}") } else { format!("review-diff-pane-{sid}") };
         let args = crate::files::split::DiffViewArgs { sid, mode, expand, file, list, title, is_bundled_review };
         crate::files::split::request_load_from_render(app, false);
-        Ok(crate::files::split::render_lazy(app, &pal, &key, "Review", false, |m| (m.diff_view)(app, &pal, args)))
+        Ok(crate::files::split::render_lazy(app, &pal, &key, opencode_i18n::t!("plugin.review.tab.title"), false, |m| (m.diff_view)(app, &pal, args)))
     })
     .ok_or_else(|| "ui.diffView draws only in a render".to_owned())?
 }

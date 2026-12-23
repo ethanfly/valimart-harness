@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { FooterView, MiniFormRequest, MiniPermissionRequest } from "./types"
 
 export function pickBlockerView(input: { permission?: MiniPermissionRequest; form?: MiniFormRequest }): FooterView {
@@ -7,7 +8,7 @@ export function pickBlockerView(input: { permission?: MiniPermissionRequest; for
 }
 
 export function blockerStatus(view: FooterView) {
-  if (view.type === "permission") return "awaiting permission"
-  if (view.type === "form") return "awaiting form"
+  if (view.type === "permission") return tuiText("awaiting permission")
+  if (view.type === "form") return tuiText("awaiting form")
   return ""
 }

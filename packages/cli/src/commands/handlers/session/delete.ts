@@ -1,3 +1,4 @@
+import { cliText } from "../../../ui/messages.zh"
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
 import { Effect } from "effect"
@@ -16,7 +17,7 @@ const handler = Effect.fn("cli.session.delete")(function* (
     try: (signal) => client.session.remove({ sessionID: input.sessionID }, { signal }),
     catch: (cause) => cause,
   })
-  process.stdout.write(`Session ${input.sessionID} deleted${EOL}`)
+  process.stdout.write(cliText("Session {0} deleted{1}", input.sessionID, EOL))
 })
 
 export default Runtime.handler(Commands.commands.session.commands.delete, (input) =>

@@ -34,7 +34,7 @@ pub fn view(app: &App, a: &mut NodeArgs, id: u64, plugin: Option<&str>) -> Resul
     }
     crate::files::split::request_load_from_render(app, false);
     let key = format!("custom-diff-split-{id}");
-    Ok(crate::files::split::render_lazy(app, &pal, &key, "Diff", false, |_| rune::el()))
+    Ok(crate::files::split::render_lazy(app, &pal, &key, opencode_i18n::t!("rune.diff.label"), false, |_| rune::el()))
 }
 
 pub(crate) fn render_impl(app: &App, pal: &crate::palette::Pal, args: crate::files::split::CustomDiffViewArgs) -> Result<El, String> {

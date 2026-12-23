@@ -135,11 +135,11 @@ impl ToolbarModelMeta {
                 let effort: Cow<'static, str> = if model::is_default_effort(&model.variant) {
                     Cow::Borrowed(t!("common.default"))
                 } else {
-                    Cow::Owned(model::effort_label(&model.variant))
+                    Cow::Owned(opencode_ui::model_labels::effort_label(&model.variant))
                 };
                 narrow::text_w(effort.as_ref(), UI)
             });
-            let agent = self.show_agent.then(|| model::capitalize(&self.selected.agent));
+            let agent = self.show_agent.then(|| opencode_ui::model_labels::agent_label(&self.selected.agent));
             let model_name = s.composer_ext.pickers.model_name(model);
             let provider = s.composer_ext.pickers.provider_label(model);
             let model_w = if self.presets {

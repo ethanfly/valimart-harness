@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { PluginContextProvider } from "@opencode/plugin/tui"
 import {
   children,
@@ -151,7 +152,7 @@ export function createPluginContext(input: {
       host.toast.show({
         ...toast,
         title: toast.title ?? host.data.session.get(sessionID)?.title,
-        action: { label: "Open", run: () => host.route.navigate({ type: "session", sessionID }) },
+        action: { label: tuiText("Open"), run: () => host.route.navigate({ type: "session", sessionID }) },
       })
     },
   }
@@ -471,8 +472,8 @@ export function PluginBoundary(props: ParentProps<{ id: string; where: string; o
         onMount(() => {
           toast.show({
             variant: "error",
-            title: "Plugin",
-            message: `${props.id} crashed in ${props.where}: ${errorMessage(error)}`,
+            title: tuiText("Plugin"),
+            message: tuiText("{0} crashed in {1}: {2}", props.id, props.where, errorMessage(error)),
           })
           props.onCrash?.()
         })

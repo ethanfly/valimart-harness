@@ -444,6 +444,17 @@ pub fn slash_query(host: &dyn SlashHost) -> Option<String> {
     host.slash_suggest().state.commands().map(|l| l.query.clone())
 }
 
+fn command_description(command: &str, description: &str) -> String {
+    // 服务端也允许同名自定义命令。只有标识和原始文案都与内置定义一致时，才翻译展示内容。
+    match (command, description) {
+        ("init", "guided AGENTS.md setup") => opencode_i18n::t!("rune.command.server.init"),
+        ("review", "review changes [commit|branch|pr], defaults to uncommitted") => opencode_i18n::t!("rune.command.server.review"),
+        ("goal", "keep working until an objective is met [pause|resume|clear]") => opencode_i18n::t!("rune.command.server.goal"),
+        ("automation", "create an automation, or list, update, pause, resume and delete this project's automations") => opencode_i18n::t!("rune.command.server.automation"),
+        _ => return rune::text::collapse_whitespace(description).into_owned(),
+    }.to_owned()
+}
+
 /// Every `/` command, as Desktop lists them (`composer/model.ts:261-291`): the server's, then
 /// the app's in Desktop's order ([`ORDER`]), each with its description only (none for
 /// `/new` and `/terminal`) and its keys.
@@ -454,7 +465,7 @@ pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
         id: c.name.clone(),
         name: c.name.clone(),
         title: c.name.clone(),
-        description: rune::text::collapse_whitespace(&c.description).into_owned(),
+        description: command_description(&c.name, &c.description),
         keys: Vec::new(),
         builtin: None,
         args: false,

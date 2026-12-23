@@ -1,3 +1,7 @@
+import { terminalLanguage } from "@opencode/util/valimart-locale"
+import { Locale } from "../../util/locale"
+import { stringWidth } from "../../util/string-width"
+import { tuiText } from "../../util/i18n"
 import type { SessionStatsInfo } from "@opencode/client"
 import { Plugin } from "@opencode/plugin/tui"
 import { activityCalendar } from "@opencode/util/activity-calendar"
@@ -8,6 +12,10 @@ import { Logo } from "../../component/logo"
 import { useTheme } from "../../context/theme"
 import { tint } from "../../theme/color"
 import { statsMetrics, statsNumber } from "./stats-data"
+
+const locale = terminalLanguage === "zh" ? "zh-CN" : "en-US"
+const weekdays =
+  terminalLanguage === "zh" ? ["一", "二", "三", "四", "五", "六", "日"] : ["M", "T", "W", "T", "F", "S", "S"]
 
 const digits: Record<string, string[]> = {
   "0": ["111", "101", "101", "101", "111"],
@@ -35,7 +43,7 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
   const metrics = createMemo(() => statsMetrics(props.stats))
   const number = () => statsNumber(metrics()[0].value)
   const dates = createMemo(() =>
-    new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).formatRange(
+    new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" }).formatRange(
       new Date(props.stats.range.from),
       new Date(Math.max(props.stats.range.from, props.stats.range.to - 1)),
     ),
@@ -45,6 +53,7 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
     letters().every(Boolean) && letters().reduce((sum, char) => sum + char[0].length * 2 + 2, -2) <= width()
   const calendar = createMemo(() =>
     activityCalendar({
+      locale,
       activity: props.stats.activity,
       from: props.stats.range.from,
       to: props.stats.range.to,
@@ -53,16 +62,14 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
   )
   const shades = createMemo(() => [
     theme.text.muted,
-    ...[0.3, 0.5, 0.75, 1].map((alpha) =>
-      tint(theme.background.base, theme.categorical[0][200], alpha),
-    ),
+    ...[0.3, 0.5, 0.75, 1].map((alpha) => tint(theme.background.base, theme.categorical[0][200], alpha)),
   ])
 
   return (
     <box width={width()} flexDirection="column" alignItems="center" flexShrink={0} gap={compact() ? 1 : 2}>
       <box width="100%" flexDirection={width() < 44 ? "column" : "row"} justifyContent="space-between">
         <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
-          opencode / stats
+          {tuiText("Valimart / stats")}
         </text>
         <text fg={theme.text.muted}>{dates()}</text>
       </box>
@@ -90,19 +97,21 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
             </For>
           </box>
         </Show>
-        <text fg={theme.text.muted}>TOKENS</text>
+        <text fg={theme.text.muted}>{tuiText("TOKENS")}</text>
       </box>
       <box alignItems="center">
         <text fg={theme.text.muted}>
           {"    " +
             calendar()
-              .months.map((month) => (month.label.length <= month.span * 2 ? month.label : "").padEnd(month.span * 2))
+              .months.map((month) =>
+                Locale.padEnd(stringWidth(month.label) <= month.span * 2 ? month.label : "", month.span * 2),
+              )
               .join("")}
         </text>
-        <For each={["M", "T", "W", "T", "F", "S", "S"]}>
+        <For each={weekdays}>
           {(day, index) => (
             <box flexDirection="row" height={1}>
-              <text fg={theme.text.muted}>{day + "   "}</text>
+              <text fg={theme.text.muted}>{Locale.padEnd(day, 4)}</text>
               <For each={calendar().weeks}>
                 {(week) => (
                   <text fg={shades()[Math.max(0, week[index()].level)]} selectable={false}>
@@ -114,7 +123,9 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
           )}
         </For>
         <Show when={calendar().clipped}>
-          <text fg={theme.text.muted}>Your last {calendar().weeks.length} weeks</text>
+          <text fg={theme.text.muted}>
+            {tuiText("Your last")} {calendar().weeks.length} {tuiText("weeks")}
+          </text>
         </Show>
       </box>
       <box width="100%" flexDirection="row" justifyContent="space-around">
@@ -123,7 +134,7 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
             <box alignItems="center">
               <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
                 {statsNumber(metric.value)}
-                {metric.label === "best streak" ? " days" : ""}
+                {metric.label === tuiText("best streak") ? tuiText(" days") : ""}
               </text>
               <text fg={theme.text.muted}>{metric.label}</text>
             </box>
@@ -131,7 +142,7 @@ export function StatsPoster(props: { stats: SessionStatsInfo }) {
         </For>
       </box>
       <box width="100%" flexDirection="row" justifyContent="flex-end">
-        <text fg={theme.text.base}>opencode.ai</text>
+        <text fg={theme.text.base}>www.valimart.net</text>
       </box>
     </box>
   )
@@ -149,7 +160,7 @@ function StatsPage(props: { context: Plugin.Context; onClose: () => void }) {
   const theme = useTheme()
 
   props.context.keymap.layer(() => ({
-    commands: [{ bind: "escape", title: "back", run: props.onClose }],
+    commands: [{ bind: "escape", title: tuiText("back"), run: props.onClose }],
   }))
 
   return (
@@ -167,10 +178,12 @@ function StatsPage(props: { context: Plugin.Context; onClose: () => void }) {
         <Show
           when={!result.error}
           fallback={
-            <text fg={theme.text.feedback.error.base}>Could not load stats. Reopen /stats to try again.</text>
+            <text fg={theme.text.feedback.error.base}>
+              {tuiText("Could not load stats. Reopen /stats to try again.")}
+            </text>
           }
         >
-          <Show when={result()} fallback={<text fg={theme.text.muted}>Gathering your stats…</text>}>
+          <Show when={result()} fallback={<text fg={theme.text.muted}>{tuiText("Gathering your stats…")}</text>}>
             {(value) => <StatsPoster stats={value()} />}
           </Show>
         </Show>
@@ -195,8 +208,8 @@ export default Plugin.define({
           commands: [
             {
               id: "stats.open",
-              title: "Usage statistics",
-              group: "System",
+              title: tuiText("Usage statistics"),
+              group: tuiText("System"),
               slash: { name: "stats" },
               palette: true,
               run() {

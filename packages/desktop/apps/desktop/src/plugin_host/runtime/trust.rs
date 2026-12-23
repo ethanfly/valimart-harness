@@ -100,12 +100,12 @@ pub(super) fn dialog_host<H: PluginSourcesHost + 'static>(
                 .radius(999.0)
                 .fill(p.layer2)
                 .border(0.5, if is_override { p.warning } else { p.border })
-                .child(text(prompt.tier.label()).font(BADGE_TEXT).color(if is_override { p.warning } else { p.muted })),
+                .child(text(crate::plugin_host::ui::labels::source(prompt.tier)).font(BADGE_TEXT).color(if is_override { p.warning } else { p.muted })),
         );
 
     let source_meta = match provenance {
-        Some(ref prov) if !prov.is_empty() => format!("{} · {prov}", prompt.tier.label()),
-        _ => format!("{} · v{}", prompt.tier.label(), prompt.manifest.version),
+        Some(ref prov) if !prov.is_empty() => format!("{} · {prov}", crate::plugin_host::ui::labels::source(prompt.tier)),
+        _ => format!("{} · v{}", crate::plugin_host::ui::labels::source(prompt.tier), prompt.manifest.version),
     };
     let source_box = col()
         .key("plugin-trust-source")

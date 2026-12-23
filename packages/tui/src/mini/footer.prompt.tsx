@@ -5,6 +5,7 @@
 // It produces a PromptState that RunPromptBody renders as a slim single-line
 // composer while the footer view renders any active menus below it.
 /** @jsxImportSource @opentui/solid */
+import { commandDescription, tuiText } from "../util/i18n"
 import {
   StyledText,
   decodePasteBytes,
@@ -287,7 +288,7 @@ export function RunPromptBody(props: {
                 const [failed, setFailed] = createSignal(false)
                 return (
                   <box width={props.layout().images * 2} height="100%" flexShrink={1}>
-                    <Show when={!failed()} fallback={<text fg={props.theme().muted}>No preview</text>}>
+                    <Show when={!failed()} fallback={<text fg={props.theme().muted}>{tuiText("No preview")}</text>}>
                       <image
                         id={`mini-prompt-image-${index()}`}
                         source={image}
@@ -304,7 +305,7 @@ export function RunPromptBody(props: {
             </For>
             <Show when={props.images().length > 3}>
               <text fg={props.theme().muted} wrapMode="none" truncate>
-                +{props.images().length - 3} more
+                +{props.images().length - 3} {tuiText("more")}
               </text>
             </Show>
           </box>
@@ -345,7 +346,7 @@ export function createPromptState(input: PromptInput): PromptState {
   const [shell, setShell] = createSignal(false)
   const placeholder = createMemo(() => {
     if (shell()) {
-      return new StyledText([fg(input.theme().muted)('Run a command… "git status"')])
+      return new StyledText([fg(input.theme().muted)(tuiText('Run a command… "git status"'))])
     }
 
     if (!input.state().first) {
@@ -353,7 +354,7 @@ export function createPromptState(input: PromptInput): PromptState {
     }
 
     return new StyledText([
-      fg(input.theme().muted)(`Ask anything, / for commands, @ for context${input.mono() ? "..." : "…"}`),
+      fg(input.theme().muted)(tuiText("Ask anything, / for commands, @ for context{0}", input.mono() ? "..." : "…")),
     ])
   })
 
@@ -513,24 +514,30 @@ export function createPromptState(input: PromptInput): PromptState {
         action: "editor" as const,
         name: "editor",
         display: "/editor",
-        description: "compose in your external editor",
+        description: tuiText("compose in your external editor"),
       } satisfies SlashOption,
       {
         kind: "slash",
         action: "settings" as const,
         name: "settings",
         display: "/settings",
-        description: "configure Mini transcript output",
+        description: tuiText("configure Mini transcript output"),
       } satisfies SlashOption,
-      { kind: "slash", name: "new", display: "/new", description: "start a new session" } satisfies SlashOption,
+      {
+        kind: "slash",
+        name: "new",
+        display: "/new",
+        description: tuiText("start a new session"),
+      } satisfies SlashOption,
       {
         kind: "slash",
         name: "compact",
         display: "/compact",
-        description: "compact older session context to free space",
+        description: tuiText("compact older session context to free space"),
       } satisfies SlashOption,
       ...EXIT_COMMANDS.map(
-        (name) => ({ kind: "slash", name, display: `/${name}`, description: "close OpenCode" }) satisfies SlashOption,
+        (name) =>
+          ({ kind: "slash", name, display: `/${name}`, description: tuiText("close OpenCode") }) satisfies SlashOption,
       ),
     ]
     const hidden = new Set(builtins.map((item) => item.name))
@@ -543,7 +550,7 @@ export function createPromptState(input: PromptInput): PromptState {
               kind: "slash",
               name: item.name,
               display: `/${item.name}${item.source === "mcp" ? ":mcp" : ""}`,
-              description: item.description,
+              description: commandDescription(item.name, item.description),
             }) satisfies SlashOption,
         ),
       ...builtins,
@@ -877,7 +884,7 @@ export function createPromptState(input: PromptInput): PromptState {
         if (!content || changed()) return
         const image = content.mime.startsWith("image/")
         if (image && shell()) {
-          input.onStatus("image attachments are unavailable in shell mode")
+          input.onStatus(tuiText("image attachments are unavailable in shell mode"))
           return
         }
         if (!image && content.mime !== "text/plain") return
@@ -1024,7 +1031,7 @@ export function createPromptState(input: PromptInput): PromptState {
       })
     } catch {
       restore(current)
-      input.onStatus("failed to open editor")
+      input.onStatus(tuiText("failed to open editor"))
     }
   }
 
@@ -1155,8 +1162,8 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.clear",
-        title: "Clear prompt or exit",
-        group: "Prompt",
+        title: tuiText("Clear prompt or exit"),
+        group: tuiText("Prompt"),
         run() {
           if (requestExit()) return
           return false
@@ -1170,14 +1177,14 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.paste",
-        title: "Paste",
-        group: "Prompt",
+        title: tuiText("Paste"),
+        group: tuiText("Prompt"),
         run: () => paste(),
       },
       {
         id: "session.interrupt",
-        title: "Interrupt session",
-        group: "Session",
+        title: tuiText("Interrupt session"),
+        group: tuiText("Session"),
         run() {
           if (input.onInterrupt()) return
           return false
@@ -1192,8 +1199,8 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.queue",
-        title: "Queue prompt",
-        group: "Prompt",
+        title: tuiText("Queue prompt"),
+        group: tuiText("Prompt"),
         palette: true,
         run() {
           onSubmit("queue")
@@ -1208,8 +1215,8 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.editor",
-        title: "Open editor",
-        group: "Prompt",
+        title: tuiText("Open editor"),
+        group: tuiText("Prompt"),
         run() {
           void openEditor()
         },
@@ -1223,8 +1230,8 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.history.previous",
-        title: "Previous prompt history",
-        group: "Prompt",
+        title: tuiText("Previous prompt history"),
+        group: tuiText("Prompt"),
         run(_input: string | undefined, event?: KeyEvent) {
           if (!event) return false
           return historyCommand(-1, event)
@@ -1232,8 +1239,8 @@ export function createPromptState(input: PromptInput): PromptState {
       },
       {
         id: "prompt.history.next",
-        title: "Next prompt history",
-        group: "Prompt",
+        title: tuiText("Next prompt history"),
+        group: tuiText("Prompt"),
         run(_input: string | undefined, event?: KeyEvent) {
           if (!event) return false
           return historyCommand(1, event)
@@ -1247,8 +1254,8 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         bind: "!",
-        title: "Shell mode",
-        group: "Prompt",
+        title: tuiText("Shell mode"),
+        group: tuiText("Prompt"),
         run() {
           if (shell()) return false
           if (!area || area.isDestroyed) return false
@@ -1264,14 +1271,14 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         bind: "escape",
-        title: "Exit shell mode",
-        group: "Prompt",
+        title: tuiText("Exit shell mode"),
+        group: tuiText("Prompt"),
         run: () => setShellMode(false),
       },
       {
         bind: "backspace",
-        title: "Exit shell mode",
-        group: "Prompt",
+        title: tuiText("Exit shell mode"),
+        group: tuiText("Prompt"),
         run() {
           if (!area || area.isDestroyed) return false
           if (area.cursorOffset !== 0) return false
@@ -1286,26 +1293,26 @@ export function createPromptState(input: PromptInput): PromptState {
     commands: [
       {
         id: "prompt.autocomplete.prev",
-        title: "Previous autocomplete item",
-        group: "Autocomplete",
+        title: tuiText("Previous autocomplete item"),
+        group: tuiText("Autocomplete"),
         run: () => menu.move(-1),
       },
       {
         id: "prompt.autocomplete.next",
-        title: "Next autocomplete item",
-        group: "Autocomplete",
+        title: tuiText("Next autocomplete item"),
+        group: tuiText("Autocomplete"),
         run: () => menu.move(1),
       },
       {
         id: "prompt.autocomplete.hide",
-        title: "Hide autocomplete",
-        group: "Autocomplete",
+        title: tuiText("Hide autocomplete"),
+        group: tuiText("Autocomplete"),
         run: cancelAutocomplete,
       },
       {
         id: "prompt.autocomplete.select",
-        title: "Select autocomplete item",
-        group: "Autocomplete",
+        title: tuiText("Select autocomplete item"),
+        group: tuiText("Autocomplete"),
         run() {
           if (mode() === "slash" && options().length === 0) {
             hide()
@@ -1316,8 +1323,8 @@ export function createPromptState(input: PromptInput): PromptState {
       },
       {
         id: "prompt.autocomplete.complete",
-        title: "Complete autocomplete item",
-        group: "Autocomplete",
+        title: tuiText("Complete autocomplete item"),
+        group: tuiText("Autocomplete"),
         run() {
           if (mode() === "slash" && options().length === 0) {
             hide()
@@ -1367,7 +1374,9 @@ export function createPromptState(input: PromptInput): PromptState {
         })
         return
       }
-      input.onStatus(input.state().phase === "running" ? "waiting for current response" : "empty prompt ignored")
+      input.onStatus(
+        input.state().phase === "running" ? tuiText("waiting for current response") : tuiText("empty prompt ignored"),
+      )
       return
     }
 
@@ -1380,7 +1389,7 @@ export function createPromptState(input: PromptInput): PromptState {
         isExitCommand(next.text) ||
         next.text.trim().toLowerCase() === "/settings")
     ) {
-      input.onStatus("this prompt cannot be queued")
+      input.onStatus(tuiText("this prompt cannot be queued"))
       return
     }
     if (!command && next.mode !== "shell" && isExitCommand(next.text)) {
@@ -1399,7 +1408,7 @@ export function createPromptState(input: PromptInput): PromptState {
         ? undefined
         : parseSlashCommand(next.text, input.commands())
     if (parsed?.type === "pending") {
-      input.onStatus("loading commands")
+      input.onStatus(tuiText("loading commands"))
       return
     }
 

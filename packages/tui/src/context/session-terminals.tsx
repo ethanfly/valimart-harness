@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { PersistentPtyInfo } from "@opencode/client"
 import { createSignal, onCleanup } from "solid-js"
 import { createSimpleContext } from "./helper"
@@ -106,7 +107,7 @@ export const { use: useSessionTerminals, provider: SessionTerminalsProvider } = 
           sessionID,
           args: [],
           cwd: session?.location.directory,
-          title: "Terminal",
+          title: tuiText("Terminal"),
           env: {},
         })
         await refresh(sessionID)

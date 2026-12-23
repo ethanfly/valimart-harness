@@ -3,6 +3,18 @@ import { TextAttributes } from "@opentui/core"
 import { createSignal, For, Match, onMount, Show, Switch } from "solid-js"
 import { Spinner } from "../../component/spinner"
 import { useTheme } from "../../context/theme"
+import {
+  confidenceLabel,
+  effortLabel,
+  formatTime,
+  MEMORY_SCOPES,
+  memoryFailure,
+  memoryRows,
+  type MemoryScope,
+  protocolLabel,
+  scopeLabel,
+  taskStatus,
+} from "./presentation"
 import type { ValimartStore } from "./store"
 
 export type ValimartTab = "overview" | "models" | "memory" | "tasks" | "notices" | "share" | "usage" | "settings"
@@ -13,7 +25,7 @@ const TABS: ReadonlyArray<{ readonly id: ValimartTab; readonly label: string; re
   { id: "memory", label: "记忆", hint: "KRouter 工作记忆" },
   { id: "tasks", label: "任务", hint: "禅道任务与操作" },
   { id: "notices", label: "通知", hint: "指派提醒" },
-  { id: "share", label: "共享", hint: "共享 Skill 与 MCP" },
+  { id: "share", label: "共享", hint: "共享技能 与 MCP" },
   { id: "usage", label: "用量", hint: "模型用量统计" },
   { id: "settings", label: "设置", hint: "网关地址与账号" },
 ]
@@ -85,7 +97,15 @@ function SectionHeader(props: { title: string; subtitle?: string }) {
 function EmptyState(props: { title: string; hint?: string }) {
   const theme = useTheme()
   return (
-    <box flexDirection="column" alignItems="center" justifyContent="center" flexGrow={1} gap={1} paddingTop={2} paddingBottom={2}>
+    <box
+      flexDirection="column"
+      alignItems="center"
+      justifyContent="center"
+      flexGrow={1}
+      gap={1}
+      paddingTop={2}
+      paddingBottom={2}
+    >
       <text fg={theme.text.muted}>{props.title}</text>
       <Show when={props.hint}>
         <text fg={theme.text.faint}>{props.hint}</text>
@@ -116,18 +136,10 @@ function KeyHint(props: { key: string; label: string }) {
   const theme = useTheme()
   return (
     <text fg={theme.text.muted} wrapMode="none">
-      <span style={{ fg: theme.text.action.primary.base, attributes: TextAttributes.BOLD }}>{props.key}</span>
-      {" "}
+      <span style={{ fg: theme.text.action.primary.base, attributes: TextAttributes.BOLD }}>{props.key}</span>{" "}
       {props.label}
     </text>
   )
-}
-
-const formatTime = (value: number | undefined) => {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "—"
-  return date.toLocaleString("zh-CN", { hour12: false })
 }
 
 const formatNumber = (value: unknown) => {
@@ -142,28 +154,14 @@ const formatNumber = (value: unknown) => {
   return value === undefined || value === null || value === "" ? "—" : String(value)
 }
 
-const flattenSummary = (value: unknown): Array<{ label: string; value: string }> => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return []
-  const rows: Array<{ label: string; value: string }> = []
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (entry === undefined || entry === null) continue
-    if (typeof entry === "boolean") rows.push({ label: key, value: entry ? "开启" : "关闭" })
-    else if (typeof entry === "number" || typeof entry === "string") rows.push({ label: key, value: formatNumber(entry) })
-    else if (Array.isArray(entry)) rows.push({ label: key, value: `${entry.length} 项` })
-    else if (typeof entry === "object") {
-      const nested = Object.entries(entry as Record<string, unknown>)
-        .filter(([, item]) => typeof item === "boolean" || typeof item === "number" || typeof item === "string")
-        .map(([name, item]) => `${name}=${typeof item === "boolean" ? (item ? "开" : "关") : formatNumber(item)}`)
-      if (nested.length) rows.push({ label: key, value: nested.join(" · ") })
-    }
-  }
-  return rows
-}
-
 function manualGateway(store: ValimartStore) {
   const status = store.status()
-  return status && status.originSource !== "environment" && status.phase !== "discovering" &&
+  return (
+    status &&
+    status.originSource !== "environment" &&
+    status.phase !== "discovering" &&
     (status.phase === "needs-origin" || status.gatewayReachable === false)
+  )
 }
 
 async function loginFlow(context: Plugin.Context, store: ValimartStore) {
@@ -268,7 +266,9 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
     commands: [
       { bind: "l", title: "登录公司网关", run: () => void loginFlow(props.context, props.store) },
       { bind: "o", title: "退出公司网关", run: () => void logoutFlow(props.context, props.store) },
-      ...(manualGateway(props.store) ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }] : []),
+      ...(manualGateway(props.store)
+        ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }]
+        : []),
       { bind: "d", title: "重新发现公司网关", run: () => void discoverFlow(props.store) },
       { bind: "r", title: "刷新状态", run: () => void props.store.refresh() },
     ],
@@ -281,7 +281,10 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
         when={status()}
         fallback={
           <box flexGrow={1} gap={1} flexDirection="column">
-            <Show when={props.store.error()} fallback={<Spinner color={theme.text.muted}>正在读取公司网关状态…</Spinner>}>
+            <Show
+              when={props.store.error()}
+              fallback={<Spinner color={theme.text.muted}>正在读取公司网关状态…</Spinner>}
+            >
               {(message) => <ErrorState message={message()} />}
             </Show>
             <GatewayActions context={props.context} store={props.store} />
@@ -307,7 +310,10 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
               >
                 <box flexDirection="row" gap={2} flexWrap="wrap">
                   <Badge label={PHASE_LABEL[current().phase]} tone={phaseTone(current().phase)} />
-                  <Badge label={HEALTH_LABEL[current().gatewayHealth ?? "unknown"]} tone={healthTone(current().gatewayHealth)} />
+                  <Badge
+                    label={HEALTH_LABEL[current().gatewayHealth ?? "unknown"]}
+                    tone={healthTone(current().gatewayHealth)}
+                  />
                 </box>
                 <Show
                   when={current().employee}
@@ -325,8 +331,9 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
                         {employee().displayName}
                         <span style={{ fg: theme.text.muted }}>　{employee().employeeId}</span>
                       </text>
-                      <text fg={theme.text.muted}>
-                        岗位：{employee().roleId}　可写范围：{employee().writableScopes.join("、") || "无"}
+                      <text fg={theme.text.muted} wrapMode="word">
+                        岗位：{employee().roleId}　可写范围：
+                        {employee().writableScopes.map(scopeLabel).join("、") || "无"}
                       </text>
                       <text fg={theme.text.faint}>会话有效期至：{formatTime(current().expiresAt)}</text>
                     </box>
@@ -351,9 +358,7 @@ function OverviewSection(props: { context: Plugin.Context; store: ValimartStore 
                 <text fg={theme.text.base} wrapMode="word">
                   {current().gatewayOrigin ?? "未配置"}
                 </text>
-                <text fg={theme.text.muted}>
-                  来源：{ORIGIN_SOURCE_LABEL[current().originSource ?? ""] ?? "未确定"}
-                </text>
+                <text fg={theme.text.muted}>来源：{ORIGIN_SOURCE_LABEL[current().originSource ?? ""] ?? "未确定"}</text>
               </box>
 
               <box flexDirection="row" gap={1} flexShrink={0} flexWrap="wrap">
@@ -426,13 +431,6 @@ type ModelView = {
   readonly models: readonly ModelEntry[]
   readonly default: string | null
   readonly health: string
-}
-
-const PROTOCOL_LABEL: Record<string, string> = {
-  "chat-completions": "Chat Completions",
-  responses: "Responses",
-  messages: "Messages",
-  images: "图片生成",
 }
 
 function ModelsSection(props: { context: Plugin.Context; store: ValimartStore }) {
@@ -517,11 +515,13 @@ function ModelsSection(props: { context: Plugin.Context; store: ValimartStore })
                         {model.id}
                       </text>
                       <text fg={theme.text.faint} wrapMode="word">
-                        协议：{PROTOCOL_LABEL[model.protocol] ?? model.protocol}
-                        {model.protocols?.length ? `（${model.protocols.join(" / ")}）` : ""}
+                        协议：
+                        {[...new Set([model.protocol, ...(model.protocols ?? [])])].map(protocolLabel).join(" / ")}
                         {"　"}上下文：{model.contextWindow ? formatNumber(model.contextWindow) : "—"}
                         {"　"}最大输出：{model.maxOutputTokens ? formatNumber(model.maxOutputTokens) : "—"}
-                        {model.reasoningLevels?.length ? `　推理档位：${model.reasoningLevels.join(" / ")}` : ""}
+                        {model.reasoningLevels?.length
+                          ? `　推理档位：${model.reasoningLevels.map(effortLabel).join(" / ")}`
+                          : ""}
                       </text>
                     </box>
                   )}
@@ -538,13 +538,6 @@ function ModelsSection(props: { context: Plugin.Context; store: ValimartStore })
   )
 }
 
-type MemoryScope = "personal" | "role" | "company"
-const MEMORY_SCOPES: ReadonlyArray<{ value: MemoryScope; label: string; description: string }> = [
-  { value: "personal", label: "个人记忆", description: "仅当前员工可见的个人工作记忆" },
-  { value: "role", label: "岗位记忆", description: "当前岗位共享的只读工作记忆" },
-  { value: "company", label: "公司记忆", description: "全公司共享的只读工作记忆" },
-]
-
 function memoryLines(data: unknown): { title?: string; lines: string[] } {
   if (!data || typeof data !== "object") return { lines: [] }
   const value = data as Record<string, unknown>
@@ -554,10 +547,12 @@ function memoryLines(data: unknown): { title?: string; lines: string[] } {
     return {
       title: "召回结果",
       lines: [
-        `范围：${String(value.scope ?? "")}`,
+        `范围：${scopeLabel(String(value.scope ?? "—"))}`,
         `来源：${String(value.page ?? "—")}`,
         ...(typeof value.how === "string" && value.how ? [`说明：${value.how}`] : []),
-        ...(typeof value.confidence === "string" && value.confidence ? [`置信度：${value.confidence}`] : []),
+        ...(typeof value.confidence === "string" && value.confidence
+          ? [`置信度：${confidenceLabel(value.confidence)}`]
+          : []),
       ],
     }
   }
@@ -576,25 +571,30 @@ function MemorySection(props: { context: Plugin.Context; store: ValimartStore })
   const loadStatus = async () => {
     try {
       const result = await props.store.rpc.memoryStatus({})
-      if (result.ok) setStatusRows(flattenSummary(result.data))
+      if (result.ok) setStatusRows(memoryRows(result.data))
     } catch {
       // 自动记忆状态读取失败不影响手动记忆浏览。
     }
   }
 
+  // 切换范围和重新检索可能交叠，只允许最近的请求更新当前区域。
+  let querySequence = 0
   const load = async (query = "") => {
+    const request = ++querySequence
+    setLines([])
     setLoading(true)
     setFailure(undefined)
     const result = await props.store.run("读取工作记忆", () =>
       props.store.rpc.memory({ scope: scope(), ...(query ? { query } : {}) }),
     )
+    if (request !== querySequence) return
     setLoading(false)
     if (!result) {
-      setFailure(props.store.error() ?? "无法读取工作记忆。")
+      setFailure(memoryFailure(props.store.error() ?? "无法读取工作记忆。"))
       return
     }
     if (!result.ok) {
-      setFailure(result.message ?? `网关返回 ${result.status}。`)
+      setFailure(memoryFailure(result.message ?? `网关返回 ${result.status}。`))
       return
     }
     const parsed = memoryLines(result.data)
@@ -604,7 +604,7 @@ function MemorySection(props: { context: Plugin.Context; store: ValimartStore })
 
   const search = async () => {
     const query = await props.context.ui.dialog.prompt({
-      title: `检索${MEMORY_SCOPES.find((item) => item.value === scope())?.label ?? "记忆"}`,
+      title: `检索${scopeLabel(scope())}`,
       placeholder: "输入要检索的问题或关键词",
     })
     if (query === undefined) return
@@ -617,7 +617,7 @@ function MemorySection(props: { context: Plugin.Context; store: ValimartStore })
 
   const writeNote = async () => {
     const text = await props.context.ui.dialog.prompt({
-      title: `写入${MEMORY_SCOPES.find((item) => item.value === scope())?.label ?? "记忆"}便笺`,
+      title: `写入${scopeLabel(scope())}便笺`,
       placeholder: "1 至 500 个字符，写入前请确认内容",
     })
     if (text === undefined) return
@@ -670,18 +670,15 @@ function MemorySection(props: { context: Plugin.Context; store: ValimartStore })
   return (
     <box flexDirection="column" flexGrow={1} gap={1} padding={1}>
       <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
-        <SectionHeader
-          title="KRouter 工作记忆"
-          subtitle="个人、岗位与公司三级记忆；写入仅对拥有写权限的范围生效。"
-        />
-        <text fg={theme.text.muted}>范围：{MEMORY_SCOPES.find((item) => item.value === scope())?.label}</text>
+        <SectionHeader title="KRouter 工作记忆" subtitle="个人、岗位与公司三级记忆；写入仅对拥有写权限的范围生效。" />
+        <text fg={theme.text.muted}>范围：{scopeLabel(scope())}</text>
       </box>
       <Show when={statusRows().length > 0}>
         <box flexDirection="row" flexWrap="wrap" columnGap={2} flexShrink={0}>
           <For each={statusRows()}>
             {(row) => (
-              <text fg={theme.text.muted} wrapMode="none">
-                {row.label}: <span style={{ fg: theme.text.base }}>{row.value}</span>
+              <text fg={theme.text.muted} wrapMode="word">
+                {row.label}：<span style={{ fg: theme.text.base }}>{row.value}</span>
               </text>
             )}
           </For>
@@ -785,11 +782,16 @@ async function pickTaskTime(context: Plugin.Context, field: TaskField, seed: str
   const parts = seed ? seed.split(/[- :]/).map(Number) : [new Date().getFullYear(), 1, 1, 0, 0, 0]
   for (const [index, unit] of units.entries()) {
     const start = index === 0 ? Math.min(2000, parts[0]) : index < 3 ? 1 : 0
-    const end = [Math.max(2100, parts[0]), 12, new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate(), 23, 59, 59][index]
+    const end = [Math.max(2100, parts[0]), 12, new Date(Date.UTC(parts[0], parts[1], 0)).getUTCDate(), 23, 59, 59][
+      index
+    ]
     const next = await context.ui.dialog.select({
       title: field.label + " · " + unit,
       current: String(Math.min(parts[index], end)),
-      options: Array.from({ length: end - start + 1 }, (_, i) => ({ title: String(start + i).padStart(2, "0") + unit, value: String(start + i) })),
+      options: Array.from({ length: end - start + 1 }, (_, i) => ({
+        title: String(start + i).padStart(2, "0") + unit,
+        value: String(start + i),
+      })),
     })
     if (next === undefined) return
     parts[index] = Number(next)
@@ -817,7 +819,11 @@ function TaskFormDialog(props: {
   const edit = async (field: TaskField) => {
     if (field.type === "datetime-local") {
       const source = values()
-      const next = await pickTaskTime(props.context, field, source[field.name] || source.finishedDate || source.realStarted || "")
+      const next = await pickTaskTime(
+        props.context,
+        field,
+        source[field.name] || source.finishedDate || source.realStarted || "",
+      )
       if (next !== undefined) setValues((previous) => ({ ...previous, [field.name]: next }))
       return
     }
@@ -831,7 +837,10 @@ function TaskFormDialog(props: {
       return
     }
     if (field.type === "checkbox") {
-      const confirmed = await props.context.ui.dialog.confirm({ title: field.label || field.name, message: field.label })
+      const confirmed = await props.context.ui.dialog.confirm({
+        title: field.label || field.name,
+        message: field.label,
+      })
       setValues((previous) => ({ ...previous, [field.name]: confirmed ? "1" : "" }))
       return
     }
@@ -892,9 +901,8 @@ function TaskFormDialog(props: {
       return
     }
     setSubmitting(true)
-    const result = await props.store.run(
-      props.form.label,
-      () => props.store.rpc.taskAction({ id: props.taskID, action: props.form.id, fields }),
+    const result = await props.store.run(props.form.label, () =>
+      props.store.rpc.taskAction({ id: props.taskID, action: props.form.id, fields }),
     )
     setSubmitting(false)
     if (!result) {
@@ -911,7 +919,11 @@ function TaskFormDialog(props: {
       return
     }
     const assignedTo = props.form.id === "finish" && receipt.status === "done" ? receipt.assignedTo : undefined
-    props.store.toast(assignedTo ? `任务已完成并指派给测试人员 ${assignedTo}。` : "禅道已确认操作。", "success", "禅道任务")
+    props.store.toast(
+      assignedTo ? `任务已完成并指派给测试人员 ${assignedTo}。` : "禅道已确认操作。",
+      "success",
+      "禅道任务",
+    )
     props.context.ui.dialog.clear()
     props.onDone(assignedTo)
   }
@@ -980,18 +992,12 @@ function TaskFormDialog(props: {
                 void edit(field)
               }}
             >
-              <text
-                fg={selected() === index() ? theme.text.action.primary.focused : theme.text.base}
-                wrapMode="none"
-              >
+              <text fg={selected() === index() ? theme.text.action.primary.focused : theme.text.base} wrapMode="none">
                 {selected() === index() ? "› " : "  "}
                 {field.label || field.name}
                 {field.required ? " *" : ""}
               </text>
-              <text
-                fg={selected() === index() ? theme.text.action.primary.focused : theme.text.muted}
-                wrapMode="none"
-              >
+              <text fg={selected() === index() ? theme.text.action.primary.focused : theme.text.muted} wrapMode="none">
                 {field.type === "checkbox"
                   ? values()[field.name] === "1"
                     ? "已确认"
@@ -1143,10 +1149,14 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
               if (current?.kind === "detail") void chooseAction(current)
             },
           },
-          { bind: "r", title: "刷新任务详情", run: () => {
-            const current = detail()
-            if (current?.kind === "detail") void openDetail(current.id)
-          } },
+          {
+            bind: "r",
+            title: "刷新任务详情",
+            run: () => {
+              const current = detail()
+              if (current?.kind === "detail") void openDetail(current.id)
+            },
+          },
           {
             bind: "o",
             title: "打开禅道原页",
@@ -1172,14 +1182,23 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
               if (task) void openDetail(task.id)
             },
           },
-          { bind: "n", title: "下一页任务", run: () => {
-            const current = list()
-            if (current?.kind === "list" && current.page * current.limit < current.total) void loadList(current.page + 1)
-          } },
-          { bind: "p", title: "上一页任务", run: () => {
-            const current = list()
-            if (current?.kind === "list" && current.page > 1) void loadList(current.page - 1)
-          } },
+          {
+            bind: "n",
+            title: "下一页任务",
+            run: () => {
+              const current = list()
+              if (current?.kind === "list" && current.page * current.limit < current.total)
+                void loadList(current.page + 1)
+            },
+          },
+          {
+            bind: "p",
+            title: "上一页任务",
+            run: () => {
+              const current = list()
+              if (current?.kind === "list" && current.page > 1) void loadList(current.page - 1)
+            },
+          },
           { bind: "r", title: "刷新任务列表", run: () => void loadList() },
           { bind: "b", title: "绑定禅道账号", run: () => void bindAccount() },
           { bind: "o", title: "打开禅道任务列表原页", run: () => void openNative() },
@@ -1199,7 +1218,11 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
             <Match when={current().kind === "binding" && current()}>
               {(binding) => (
                 <box flexDirection="column" gap={1}>
-                  <ErrorState message={(binding() as Extract<TaskDetailData, { kind: "binding" }>).message ?? "请先绑定禅道账号。"} />
+                  <ErrorState
+                    message={
+                      (binding() as Extract<TaskDetailData, { kind: "binding" }>).message ?? "请先绑定禅道账号。"
+                    }
+                  />
                   <Show when={(binding() as Extract<TaskDetailData, { kind: "binding" }>).canBind}>
                     <KeyHint key="b" label="绑定禅道账号" />
                   </Show>
@@ -1259,11 +1282,7 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
                             <text fg={theme.text.muted}>可用操作：</text>
                             <For each={task().forms}>
                               {(form) => (
-                                <box
-                                  onMouseUp={() => void chooseAction(task())}
-                                  flexDirection="row"
-                                  gap={1}
-                                >
+                                <box onMouseUp={() => void chooseAction(task())} flexDirection="row" gap={1}>
                                   <text fg={theme.text.action.primary.base}>› {form.label}</text>
                                   <text fg={theme.text.faint}>
                                     {form.fields.filter((field) => field.type !== "hidden").length} 个字段
@@ -1322,7 +1341,11 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
               return (
                 <EmptyState
                   title="禅道任务渠道当前未启用"
-                  hint={data().connected ? "请联系管理员在公司盘「网关设置」中开启禅道渠道。" : "请联系管理员在管理台配置禅道接入。"}
+                  hint={
+                    data().connected
+                      ? "请联系管理员在公司盘「网关设置」中开启禅道渠道。"
+                      : "请联系管理员在管理台配置禅道接入。"
+                  }
                 />
               )
             }}
@@ -1377,9 +1400,7 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
                               paddingLeft={1}
                               paddingRight={1}
                               backgroundColor={
-                                selected() === index()
-                                  ? theme.background.action.primary.focused
-                                  : theme.background.base
+                                selected() === index() ? theme.background.action.primary.focused : theme.background.base
                               }
                               onMouseUp={() => {
                                 setSelected(index())
@@ -1396,7 +1417,7 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
                                 fg={selected() === index() ? theme.text.action.primary.focused : theme.text.muted}
                                 wrapMode="none"
                               >
-                                {task.status}
+                                {taskStatus(task.status)}
                                 {task.deadline ? ` · 截止 ${task.deadline}` : ""}
                               </text>
                             </box>
@@ -1445,11 +1466,9 @@ function NoticesSection(props: { context: Plugin.Context; store: ValimartStore }
   }
 
   const ack = async (id: number) => {
-    const result = await props.store.run(
-      "确认指派提醒",
-      () => props.store.rpc.noticeAck({ id }),
-      { success: "已确认该指派提醒。" },
-    )
+    const result = await props.store.run("确认指派提醒", () => props.store.rpc.noticeAck({ id }), {
+      success: "已确认该指派提醒。",
+    })
     if (result?.ok) await load()
     else if (result && !result.ok) props.store.toast(result.message ?? "确认失败。", "error", "指派提醒")
   }
@@ -1589,7 +1608,7 @@ function ShareSection(props: { context: Plugin.Context; store: ValimartStore }) 
     <box flexDirection="column" flexGrow={1} gap={1} padding={1}>
       <SectionHeader
         title="公司共享配置"
-        subtitle="网关下发的共享 Skill 与 MCP 会投影到当前 Valimart 会话。本地同名配置优先。"
+        subtitle="网关下发的共享技能 与 MCP 会投影到当前 Valimart 会话。本地同名配置优先。"
       />
       <Show when={loading()}>
         <Spinner color={theme.text.muted}>正在读取共享配置…</Spinner>
@@ -1604,14 +1623,16 @@ function ShareSection(props: { context: Plugin.Context; store: ValimartStore }) 
                 {(server) => (
                   <text fg={theme.text.base} wrapMode="word">
                     • {server.name}
-                    <span style={{ fg: theme.text.muted }}>　{server.type}　{server.url}</span>
+                    <span style={{ fg: theme.text.muted }}>
+                      　{server.type}　{server.url}
+                    </span>
                   </text>
                 )}
               </For>
             </Show>
           </box>
           <box flexShrink={0} flexDirection="row" columnGap={2}>
-            <text fg={theme.text.muted}>共享 Skill（{skills().length}）</text>
+            <text fg={theme.text.muted}>共享技能（{skills().length}）</text>
             <KeyHint key="↑↓" label="选择" />
             <KeyHint key="r" label="刷新" />
           </box>
@@ -1635,9 +1656,7 @@ function ShareSection(props: { context: Plugin.Context; store: ValimartStore }) 
                       {(skill, index) => (
                         <box
                           onMouseUp={() => setSelected(index())}
-                          backgroundColor={
-                            selected() === index() ? theme.background.action.primary.focused : undefined
-                          }
+                          backgroundColor={selected() === index() ? theme.background.action.primary.focused : undefined}
                         >
                           <text
                             fg={selected() === index() ? theme.text.action.primary.focused : theme.text.base}
@@ -1846,7 +1865,7 @@ function UsageSection(props: { context: Plugin.Context; store: ValimartStore }) 
                         • {String(row.model ?? "未知模型")}
                         <span style={{ fg: theme.text.muted }}>
                           {"　"}
-                          {String(row.protocol ?? "")}
+                          {protocolLabel(String(row.protocol ?? ""))}
                           {"　请求 "}
                           {formatNumber(row.requestCount)}
                           {"　输入 "}
@@ -1895,7 +1914,9 @@ function SettingsSection(props: { context: Plugin.Context; store: ValimartStore 
   const status = () => props.store.status()
   props.context.keymap.layer(() => ({
     commands: [
-      ...(manualGateway(props.store) ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }] : []),
+      ...(manualGateway(props.store)
+        ? [{ bind: "g", title: "配置网关地址", run: () => void configureFlow(props.context, props.store) }]
+        : []),
       { bind: "d", title: "重新发现公司网关", run: () => void discoverFlow(props.store) },
       { bind: "l", title: "登录公司网关", run: () => void loginFlow(props.context, props.store) },
       { bind: "o", title: "退出公司网关", run: () => void logoutFlow(props.context, props.store) },
@@ -1915,9 +1936,7 @@ function SettingsSection(props: { context: Plugin.Context; store: ValimartStore 
   return (
     <box flexDirection="column" flexGrow={1} gap={1} padding={1}>
       <SectionHeader title="公司网关设置" subtitle="查看连接状态、重试连接，或登录和退出员工账号。" />
-      <Show when={status()?.lastError}>
-        {(message) => <ErrorState message={message()} />}
-      </Show>
+      <Show when={status()?.lastError}>{(message) => <ErrorState message={message()} />}</Show>
       <Show
         when={status()}
         fallback={
@@ -2055,10 +2074,7 @@ export function ValimartPage(props: { context: Plugin.Context; store: ValimartSt
                   {tab() === item.id ? "› " : "  "}
                   {item.label}
                 </text>
-                <text
-                  fg={tab() === item.id ? theme.text.action.primary.focused : theme.text.faint}
-                  wrapMode="none"
-                >
+                <text fg={tab() === item.id ? theme.text.action.primary.focused : theme.text.faint} wrapMode="none">
                   {index() + 1}
                 </text>
               </box>
@@ -2110,14 +2126,7 @@ export function ValimartPage(props: { context: Plugin.Context; store: ValimartSt
         </box>
       </box>
 
-      <box
-        flexDirection="row"
-        justifyContent="space-between"
-        paddingLeft={2}
-        paddingRight={2}
-        flexShrink={0}
-        gap={2}
-      >
+      <box flexDirection="row" justifyContent="space-between" paddingLeft={2} paddingRight={2} flexShrink={0} gap={2}>
         <box flexDirection="row" columnGap={2} flexWrap="wrap">
           <KeyHint key="←→" label="切换标签" />
           <KeyHint key="1-8" label="直达" />

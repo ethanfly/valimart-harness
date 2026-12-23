@@ -49,7 +49,7 @@ fn stack_shell(w: f32) -> El {
         // When the last toast leaves, its parent carries the exit instead of the card.
         .transition(presence_transition())
         .role("region")
-        .label("Notifications alt+T")
+        .label(opencode_i18n::t!("rune.toast.notifications"))
         .w(w)
         .focusable(true)
         .tab_index(-1)

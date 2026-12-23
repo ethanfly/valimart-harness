@@ -56,9 +56,9 @@ impl Launcher for Win {
             }
             Some(app) => {
                 if !APPS.iter().any(|a| a.open_with == app) {
-                    return Err("Unknown external application".into());
+                    return Err(opencode_i18n::t!("rune.external.unknown").into());
                 }
-                let exe = resolve(app, |k| std::env::var_os(k)).ok_or_else(|| format!("{app} isn't installed"))?;
+                let exe = resolve(app, |k| std::env::var_os(k)).ok_or_else(|| opencode_i18n::t!("rune.external.missing", app = app))?;
                 let root = crate::verified_root(root, &clean);
                 if crate::record_open(&clean, root.as_deref(), app) {
                     return Ok(());

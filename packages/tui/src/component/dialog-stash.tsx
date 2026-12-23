@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { useDialog } from "../ui/dialog"
 import { DialogSelect } from "../ui/dialog-select"
 import { createMemo, createSignal } from "solid-js"
@@ -15,10 +16,10 @@ function getRelativeTime(timestamp: number): string {
   const hours = Math.floor(minutes / 60)
   const days = Math.floor(hours / 24)
 
-  if (seconds < 60) return "just now"
-  if (minutes < 60) return `${minutes}m ago`
-  if (hours < 24) return `${hours}h ago`
-  if (days < 7) return `${days}d ago`
+  if (seconds < 60) return tuiText("just now")
+  if (minutes < 60) return tuiText("{0}m ago", minutes)
+  if (hours < 24) return tuiText("{0}h ago", hours)
+  if (days < 7) return tuiText("{0}d ago", days)
   return Locale.datetime(timestamp)
 }
 
@@ -45,13 +46,13 @@ export function DialogStash(props: { onSelect: (entry: StashEntry) => void }) {
         const lineCount = (entry.prompt.text.match(/\n/g)?.length ?? 0) + 1
         return {
           title: isDeleting
-            ? `Press ${shortcuts.get("stash.delete")} again to confirm`
+            ? tuiText("Press {0} again to confirm", shortcuts.get("stash.delete"))
             : getStashPreview(entry.prompt.text),
           bg: isDeleting ? theme.background.action.destructive.focused : undefined,
           fg: isDeleting ? theme.text.action.destructive.focused : undefined,
           value: entry,
           description: getRelativeTime(entry.timestamp),
-          footer: lineCount > 1 ? `~${lineCount} lines` : undefined,
+          footer: lineCount > 1 ? tuiText("~{0} lines", lineCount) : undefined,
         }
       })
       .toReversed()
@@ -59,7 +60,7 @@ export function DialogStash(props: { onSelect: (entry: StashEntry) => void }) {
 
   return (
     <DialogSelect
-      title="Stash"
+      title={tuiText("Stash")}
       options={options()}
       onMove={() => {
         setToDelete(undefined)
@@ -72,7 +73,7 @@ export function DialogStash(props: { onSelect: (entry: StashEntry) => void }) {
       actions={[
         {
           command: "stash.delete",
-          title: "delete",
+          title: tuiText("delete"),
           onTrigger: (option) => {
             if (toDelete() === option.value) {
               void stash.remove(option.value).catch(toast.error)

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/solid */
+import { tuiText } from "../../util/i18n"
 import type { Plugin } from "@opencode/plugin/tui"
 import { BoxRenderable, MouseButton } from "@opentui/core"
 import { Portal } from "@opentui/solid"
@@ -15,7 +16,7 @@ export function DiffFileMenu(props: {
   const dimensions = useTerminalDimensions()
   const theme = props.context.theme
   const [hovered, setHovered] = createSignal(false)
-  const label = () => (props.reviewed ? "Mark incomplete" : "Mark complete")
+  const label = () => (props.reviewed ? tuiText("Mark incomplete") : tuiText("Mark complete"))
   const width = () => Math.min(19, dimensions().width)
   const run = () => {
     props.onClose()
@@ -25,8 +26,8 @@ export function DiffFileMenu(props: {
   props.context.keymap.layer(() => ({
     mode: "menu",
     commands: [
-      { bind: "escape,ctrl+c", title: "Close file menu", group: "Diff", run: props.onClose },
-      { bind: "return", title: label(), group: "Diff", run },
+      { bind: "escape,ctrl+c", title: tuiText("Close file menu"), group: tuiText("Diff"), run: props.onClose },
+      { bind: "return", title: label(), group: tuiText("Diff"), run },
     ],
   }))
 

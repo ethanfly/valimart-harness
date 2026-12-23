@@ -1,3 +1,4 @@
+import { tuiText } from "../../../util/i18n"
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { TextAttributes } from "@opentui/core"
 import { Keymap } from "../../../context/keymap"
@@ -11,13 +12,13 @@ export function TerminalsTab(props: { sessionID: string; visibleTerminalID?: str
   const terminals = useSessionTerminals()
   const theme = useTheme()
   const toast = useToast()
-  const failure = () => toast.show({ variant: "error", message: "Unable to load terminal" })
+  const failure = () => toast.show({ variant: "error", message: tuiText("Unable to load terminal") })
   const [selected, setSelected] = createSignal<number>()
   const session = () => terminals.get(props.sessionID)
   const entries = () => session()?.terminals ?? []
 
   onMount(() => {
-    const cleanup = composer.register({ id: "terminals", label: "Terminals" })
+    const cleanup = composer.register({ id: "terminals", label: tuiText("Terminals") })
     onCleanup(cleanup)
   })
 
@@ -46,20 +47,20 @@ export function TerminalsTab(props: { sessionID: string; visibleTerminalID?: str
     commands: [
       {
         id: "composer.terminal.up",
-        title: "Previous terminal",
-        group: "Composer",
+        title: tuiText("Previous terminal"),
+        group: tuiText("Composer"),
         run: () => setSelected((index) => ((index ?? 0) + entries().length) % (entries().length + 1)),
       },
       {
         id: "composer.terminal.down",
-        title: "Next terminal",
-        group: "Composer",
+        title: tuiText("Next terminal"),
+        group: tuiText("Composer"),
         run: () => setSelected((index) => ((index ?? -1) + 1) % (entries().length + 1)),
       },
       {
         id: "composer.terminal.select",
-        title: "Select terminal",
-        group: "Composer",
+        title: tuiText("Select terminal"),
+        group: tuiText("Composer"),
         run: select,
       },
     ],
@@ -102,7 +103,7 @@ export function TerminalsTab(props: { sessionID: string; visibleTerminalID?: str
                   wrapMode="none"
                   truncate
                 >
-                  {terminal?.foregroundProcess ?? terminal?.title ?? "+ New terminal"}
+                  {terminal?.foregroundProcess ?? terminal?.title ?? tuiText("+ New terminal")}
                 </text>
               </box>
             )

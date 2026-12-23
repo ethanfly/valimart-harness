@@ -257,14 +257,14 @@ pub(crate) fn toast_load_failure(s: &mut App, surface: &str, stale: bool) {
     if stale {
         crate::status_toast::fail(
             s,
-            "A new version is available".to_owned(),
-            format!("Reload the page to open {surface} with the latest build."),
+            opencode_i18n::t!("rune.lazy.available").to_owned(),
+            opencode_i18n::t!("rune.lazy.reload", surface = surface),
         );
     } else {
         crate::status_toast::fail(
             s,
-            format!("Couldn't load {surface}"),
-            "Check your connection and try again.".to_owned(),
+            opencode_i18n::t!("rune.lazy.failed", surface = surface),
+            opencode_i18n::t!("rune.lazy.offline").to_owned(),
         );
     }
 }
@@ -315,16 +315,16 @@ pub(crate) fn failed_pane(
 ) -> El {
     let stale = matches!(err, LazyError::Load(SplitError::Stale { .. }));
     let title = if stale {
-        "A new version is available".to_owned()
+        opencode_i18n::t!("rune.lazy.available").to_owned()
     } else {
-        format!("Couldn't load {surface_name}")
+        opencode_i18n::t!("rune.lazy.failed", surface = surface_name)
     };
     let detail = if stale {
-        format!("Reload the page to open {surface_name} with the latest build.")
+        opencode_i18n::t!("rune.lazy.reload", surface = surface_name)
     } else if matches!(err, LazyError::TimedOut) {
-        format!("Loading {surface_name} timed out. Check your connection and try again.")
+        opencode_i18n::t!("rune.lazy.timeout", surface = surface_name)
     } else {
-        "Check your connection and try again.".to_owned()
+        opencode_i18n::t!("rune.lazy.offline").to_owned()
     };
     let k = &kit(p);
     let primary = if stale {

@@ -134,25 +134,25 @@ pub fn settings_section(s: &App, p: &Pal) -> Option<El> {
     }
     let mut root = col().key("plugins-settings").w_full().gap(32.0);
     if !visible.is_empty() {
-        let titles: Vec<String> = visible.iter().map(|lp| format!("{} {}", lp.manifest.name, lp.manifest.version)).collect();
+        let titles: Vec<String> = visible.iter().map(|lp| format!("{} {}", super::labels::name(lp), lp.manifest.version)).collect();
         let rows = visible.iter().zip(&titles).map(|(lp, title)| {
             (format!("plugin-{}", lp.manifest.id), title.as_str(), status(lp, dev), controls(p, lp, dev))
         });
         let list = crate::settings::settings_card(p, "plugins-list", rows);
-        root = root.child(crate::settings::section(p, "Plugins", list));
+        root = root.child(crate::settings::section(p, opencode_i18n::t!("settings.extensions.tab.plugins"), list));
     }
     Some(root.children(own))
 }
 
 fn status(lp: &Plugin, dev: bool) -> String {
     let source = match lp.half.provenance.borrow().as_deref().filter(|s| !s.is_empty()) {
-        Some(prov) => format!("{} ({prov})", lp.tier.label()),
-        None => lp.tier.label().to_owned(),
+        Some(prov) => format!("{} ({prov})", super::labels::source(lp.tier)),
+        None => super::labels::source(lp.tier).to_owned(),
     };
     let mut meta = if dev {
-        format!("{source} · JS {} · {}", lp.manifest.contract, lp.life.label())
+        format!("{source} · JS {} · {}", lp.manifest.contract, super::labels::state(&lp.life))
     } else {
-        format!("{source} · {}", lp.life.label())
+        format!("{source} · {}", super::labels::state(&lp.life))
     };
     if dev {
         let mem = lp.memory_bytes();
@@ -162,7 +162,7 @@ fn status(lp: &Plugin, dev: bool) -> String {
         }
     }
     let mut parts = vec![meta];
-    parts.extend(lp.manifest.description.clone().filter(|d| !d.is_empty()));
+    parts.extend(super::labels::description(lp).filter(|d| !d.is_empty()));
     if !opencode_plugin_runtime::capabilities::is_privileged_tier(lp.tier) {
         let declared = opencode_plugin_runtime::capabilities::CapabilitySet::declared(&lp.manifest);
         if declared.is_empty() {
@@ -263,5 +263,5 @@ fn plugin_rows(s: &App, p: &Pal, i: usize) -> Option<El> {
         return None;
     }
     let card = crate::settings::settings_card(p, &format!("plugin-{}-settings", lp.manifest.id), rows.iter().map(|(k, t, d, c)| (k.clone(), t.as_str(), d.clone(), c.clone())));
-    Some(crate::settings::section(p, intern(&lp.manifest.name), card))
+    Some(crate::settings::section(p, intern(super::labels::name(lp)), card))
 }

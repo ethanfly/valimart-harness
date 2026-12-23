@@ -3,6 +3,7 @@ export function activityCalendar(input: {
   from: number
   to: number
   maxWeeks: number
+  locale?: string
 }) {
   // Extract local dates first, then use UTC ordinals so DST cannot add or drop cells.
   const ordinal = (time: number) => {
@@ -34,7 +35,7 @@ export function activityCalendar(input: {
       }
     }),
   )
-  const formatter = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" })
+  const formatter = new Intl.DateTimeFormat(input.locale ?? "en-US", { month: "short", timeZone: "UTC" })
   // Thursday identifies the month owning most of a week; partial edge weeks stay inside the range.
   const months = weeks
     .map((_, week) => ({

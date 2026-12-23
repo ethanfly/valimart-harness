@@ -63,6 +63,15 @@ static VOICE: Icon = stroke!("rune-parts-voice", "M12 19v3", "M19 10v2a7 7 0 0 1
 
 /// What a surface draws its own way: words with chips in them, glyphs, and who "you" are.
 pub trait PartsResolver {
+    // 工具名和发送者是原文，前缀由宿主提供，以免中文会话卡片中夹杂固定的英文。
+    fn used_tools(&self, tools: &str) -> String {
+        format!("Used {tools}")
+    }
+
+    fn from_label(&self) -> &'static str {
+        "From"
+    }
+
     /// Words that may hold Markdown, PR and card references.
     fn inline(&self, src: &str, font: TextStyle, color: Color) -> El {
         text(src.to_owned()).font(font).color(color).wrap()
@@ -233,10 +242,11 @@ impl Ctx<'_> {
                 r.gap(12.0).items_start().child(label.w((width * 0.22).clamp(64.0, 120.0)).shrink().truncate()).child(v)
             }
             "say" => self.say(n, width),
-            "tools" => text(format!("Used {}", p.text)).key(key).font(QUIET).color(t.faint).wrap(),
-            "from" => row().key(key).gap(6.0).center_y()
-                .child(text("From").font(QUIET).color(t.faint))
-                .child(text(p.text.clone()).font(WHO).color(t.text))
+            "tools" => text(self.r.used_tools(&p.text)).key(key).font(QUIET).color(t.faint).wrap(),
+            "from" => row().key(key).w_full().gap(6.0).center_y()
+                .child(text(self.r.from_label()).font(QUIET).color(t.faint))
+                // 来源中的间隔点会把名称拆成正文和补充说明。这里显示完整名称，与复制的文字一致。
+                .child(text(n.words()).font(WHO).color(t.text).shrink().min_w(0.0).wrap())
                 .child(text("›").font(WHO).color(t.faint)),
             "toggle" => {
                 let on = p.tone.as_deref() == Some("on");
@@ -381,7 +391,7 @@ impl Ctx<'_> {
         }
         let mut c = col().key(line_key(n.line).as_str()).w_full().gap(3.0).child(head);
         if !tools.is_empty() {
-            c = c.child(text(format!("Used {}", tools.join(", "))).font(QUIET).color(t.faint).wrap());
+            c = c.child(text(self.r.used_tools(&tools.join(", "))).font(QUIET).color(t.faint).wrap());
         }
         c.child(self.r.inline(&p.text, BODY, if spoken { t.muted } else { t.text }))
     }

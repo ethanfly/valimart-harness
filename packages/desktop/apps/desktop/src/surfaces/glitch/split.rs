@@ -241,7 +241,7 @@ pub(super) fn render_loading_overlay(s: &App) -> El {
     let split = s.kernel.slots.get(&DEVTOOLS_SPLIT);
     let p = &crate::palette::pal(true);
     let bar = LazyView::new(&split.slot)
-        .region("rewind-split-region", "Rewind")
+        .region("rewind-split-region", opencode_i18n::t!("rune.settings.developer.rewind.title"))
         .placeholder(|| loading_bar(p))
         .failed(|err| failed_bar(p, err))
         .ready(|_| el())
@@ -272,18 +272,19 @@ fn loading_bar(p: &Pal) -> El {
         .child(row().w_full().center_y().gap(12.0)
             .child(skeleton_bar(p, 160.0, 12.0, 0.8))
             .child(skeleton_bar(p, 220.0, 12.0, 0.5))
-            .child(text("Loading Rewind…").font(widgets::BODY).color(p.muted)))
+            .child(text(opencode_i18n::t!("rune.rewind.loading")).font(widgets::BODY).color(p.muted)))
 }
 
 fn failed_bar(p: &Pal, err: &LazyError<SplitError>) -> El {
     let stale = matches!(err, LazyError::Load(SplitError::Stale { .. }));
-    let title = if stale { "A new version is available" } else { "Couldn't load Rewind" };
+    let surface = opencode_i18n::t!("rune.settings.developer.rewind.title");
+    let title = if stale { opencode_i18n::t!("rune.lazy.available").to_owned() } else { opencode_i18n::t!("rune.lazy.failed", surface = surface) };
     let detail = if stale {
-        "Reload the page to open Rewind with the latest build."
+        opencode_i18n::t!("rune.lazy.reload", surface = surface)
     } else if matches!(err, LazyError::TimedOut) {
-        "Loading Rewind timed out. Check your connection and try again."
+        opencode_i18n::t!("rune.lazy.timeout", surface = surface)
     } else {
-        "Check your connection and try again."
+        opencode_i18n::t!("rune.lazy.offline").to_owned()
     };
     let k = &kit(p);
     let primary = if stale {
@@ -364,14 +365,14 @@ fn web_prompt(sent: &Sent) -> Prompt {
 
 fn send(s: &mut App, sent: Sent, _: &mut Tx) {
     let Some(session) = super::target(s) else {
-        crate::status_toast::say(s, "Open a session to send to", "The rewind stays open until you send it.");
+        crate::status_toast::say(s, opencode_i18n::t!("rune.rewind.choose"), opencode_i18n::t!("rune.rewind.keep"));
         return;
     };
     #[cfg(not(target_arch = "wasm32"))]
     let prompt = {
         let bundle = match sent.write(&bundle_dir(s)) {
             Ok(b) => b,
-            Err(e) => return crate::status_toast::fail(s, "Couldn't save the rewind", e.to_string()),
+            Err(e) => return crate::status_toast::fail(s, opencode_i18n::t!("rune.rewind.saveFailed"), e.to_string()),
         };
         super::prompt(&bundle)
     };

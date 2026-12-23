@@ -99,6 +99,14 @@ impl<S> Resolver<'_, S> {
 }
 
 impl<S: TimelineHost> PartsResolver for Resolver<'_, S> {
+    fn used_tools(&self, tools: &str) -> String {
+        opencode_i18n::t!("rune.genui.usedTools", tools = tools)
+    }
+
+    fn from_label(&self) -> &'static str {
+        opencode_i18n::t!("rune.genui.from")
+    }
+
     fn inline(&self, src: &str, font: TextStyle, color: Color) -> El {
         let p = self.p;
         let marks = self.marks_for(src);

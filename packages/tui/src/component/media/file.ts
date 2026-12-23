@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { isFileNotFoundError, mediaHashFromUri, type LocationRef } from "@opencode/client"
 import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises"
 import path from "node:path"
@@ -102,7 +103,7 @@ export async function resolveVideoFile(item: MediaItem, sources: MediaSources) {
   if (hash) return sources.files.ensure(hash, extension, () => readMedia(item, sources))
   if (!item.uri.startsWith("data:")) return sources.files.write(await readServerFile(item, sources), extension)
   const comma = item.uri.indexOf(",")
-  if (!item.uri.slice(0, comma).endsWith(";base64")) throw new Error("Only base64 data URIs hold video")
+  if (!item.uri.slice(0, comma).endsWith(";base64")) throw new Error(tuiText("Only base64 data URIs hold video"))
   return sources.files.write(Buffer.from(item.uri.slice(comma + 1), "base64"), extension)
 }
 
@@ -136,7 +137,7 @@ function filePath(uri: string) {
 }
 
 function readMedia(item: MediaItem, sources: MediaSources) {
-  if (!sources.media) throw new Error(`No client to read ${item.uri}`)
+  if (!sources.media) throw new Error(tuiText("No client to read {0}", item.uri))
   return sources.media.read(item.uri)
 }
 
@@ -164,9 +165,9 @@ async function readServerFile(item: MediaItem, sources: MediaSources) {
   const url = URL.parse(item.uri)
   const location = item.location
   if (url?.protocol !== "file:" || url.host || !location || !sources.readFile)
-    throw new Error(`Cannot read ${item.uri} from this terminal`)
+    throw new Error(tuiText("Cannot read {0} from this terminal", item.uri))
   const pathname = decodeURIComponent(url.pathname)
   const relative = locationPath(/^\/[a-z]:\//i.test(pathname) ? pathname.slice(1) : pathname, location.directory)
-  if (relative === undefined) throw new Error(`${item.uri} lies outside ${location.directory}`)
+  if (relative === undefined) throw new Error(tuiText("{0} lies outside {1}", item.uri, location.directory))
   return sources.readFile({ path: relative, location })
 }

@@ -84,6 +84,7 @@ mod thin {
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
+        safe fn GetUserDefaultUILanguage() -> u16;
         fn LoadLibraryW(name: *const u16) -> *mut c_void;
         fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
         fn GetStdHandle(which: u32) -> *mut c_void;
@@ -151,6 +152,11 @@ mod thin {
         Ok(())
     }
 
+    // 主程序库缺失时还无法加载语言包，按 Windows 的简体中文显示语言给出修复提示。
+    fn simplified_chinese() -> bool {
+        matches!(GetUserDefaultUILanguage(), 0x0804 | 0x1004)
+    }
+
     fn stage_unique_temp(staged: &Path, parent: &Path, name: &str) -> Result<PathBuf, String> {
         let pid = std::process::id();
         for attempt in 0u32..64 {
@@ -165,16 +171,20 @@ mod thin {
                 Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
                 Err(err) => {
                     std::fs::remove_file(&temp).ok();
-                    return Err(format!("staging {} failed: {err}", staged.display()));
+                    return Err(if simplified_chinese() {
+                        format!("无法准备更新文件 {}，原因是 {err}", staged.display())
+                    } else {
+                        format!("staging {} failed: {err}", staged.display())
+                    });
                 }
             }
         }
-        Err("could not allocate unique temp sibling for helper library".to_owned())
+        Err((if simplified_chinese() { "无法为更新辅助库创建临时文件" } else { "could not allocate unique temp sibling for helper library" }).to_owned())
     }
 
     pub fn run() -> i32 {
         let Ok(exe) = std::env::current_exe() else {
-            return fail("Windows did not say where this program is.");
+            return fail(if simplified_chinese() { "Windows 无法确定应用程序的位置。" } else { "Windows did not say where this program is." });
         };
         let library = exe.with_extension("dll");
         let is_apply = std::env::args_os()
@@ -184,25 +194,27 @@ mod thin {
             && is_update_helper_exe(&exe)
             && let Err(why) = refresh_staged_library(&library)
         {
-            return fail(&format!(
-                "could not prepare update helper library {}: {why}",
-                library.display()
-            ));
+            return fail(&if simplified_chinese() {
+                format!("无法准备更新辅助库 {}，原因是 {why}", library.display())
+            } else {
+                format!("could not prepare update helper library {}: {why}", library.display())
+            });
         }
         let Some(module) = load(&library) else {
-            return fail(&format!(
-                "{} is missing or could not be loaded ({}). Install the app again.",
-                library.display(),
-                std::io::Error::last_os_error()
-            ));
+            return fail(&if simplified_chinese() {
+                format!("{} 缺失或无法加载（{}）。请重新安装应用。", library.display(), std::io::Error::last_os_error())
+            } else {
+                format!("{} is missing or could not be loaded ({}). Install the app again.", library.display(), std::io::Error::last_os_error())
+            });
         };
         // SAFETY: `module` is loaded and the name is NUL-terminated.
         let entry = unsafe { GetProcAddress(module, ENTRY.as_ptr()) };
         if entry.is_null() {
-            return fail(&format!(
-                "{} is not this app's library. Install the app again.",
-                library.display()
-            ));
+            return fail(&if simplified_chinese() {
+                format!("{} 与此应用不匹配。请重新安装应用。", library.display())
+            } else {
+                format!("{} is not this app's library. Install the app again.", library.display())
+            });
         }
         // SAFETY: the export is `extern "C" fn() -> i32` (apps/desktop-library/src/lib.rs).
         let entry: extern "C" fn() -> i32 = unsafe { std::mem::transmute(entry) };
@@ -215,25 +227,29 @@ mod thin {
     fn refresh_staged_library(library: &Path) -> Result<(), String> {
         let mut args = std::env::args_os().skip(1);
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--apply-update")) {
-            return Err("missing --apply-update argument".to_owned());
+            return Err((if simplified_chinese() { "缺少 --apply-update 参数" } else { "missing --apply-update argument" }).to_owned());
         }
         let mut own = args.take_while(|a| a != "--");
         own.find(|a| a == "--staged")
-            .ok_or_else(|| "missing --staged argument".to_owned())?;
+            .ok_or_else(|| (if simplified_chinese() { "缺少 --staged 参数" } else { "missing --staged argument" }).to_owned())?;
         let staged_dir = own
             .next()
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| "--staged requires a directory".to_owned())?;
+            .ok_or_else(|| (if simplified_chinese() { "请为 --staged 指定目录" } else { "--staged requires a directory" }).to_owned())?;
         let staged = PathBuf::from(staged_dir).join(LIBRARY);
         if !staged.is_file() {
-            return Err(format!("staged library {} is missing", staged.display()));
+            return Err(if simplified_chinese() {
+                format!("找不到待更新的库文件 {}", staged.display())
+            } else {
+                format!("staged library {} is missing", staged.display())
+            });
         }
         if same_file(&staged, library) {
             return Ok(());
         }
         let parent = library
             .parent()
-            .ok_or_else(|| "helper library path has no parent directory".to_owned())?;
+            .ok_or_else(|| (if simplified_chinese() { "更新辅助库路径没有上级目录" } else { "helper library path has no parent directory" }).to_owned())?;
         let name = library
             .file_name()
             .and_then(|n| n.to_str())
@@ -241,7 +257,11 @@ mod thin {
         let temp = stage_unique_temp(&staged, parent, name)?;
         if let Err(err) = move_replace(&temp, library) {
             std::fs::remove_file(&temp).ok();
-            return Err(format!("replacing {} failed: {err}", library.display()));
+            return Err(if simplified_chinese() {
+                format!("无法替换 {}，原因是 {err}", library.display())
+            } else {
+                format!("replacing {} failed: {err}", library.display())
+            });
         }
         Ok(())
     }
@@ -287,7 +307,7 @@ mod thin {
                 show(
                     std::ptr::null_mut(),
                     wide(message.as_ref()).as_ptr(),
-                    wide("OpenCode".as_ref()).as_ptr(),
+                    wide("Valimart Harness".as_ref()).as_ptr(),
                     MB_ICONERROR,
                 );
             }

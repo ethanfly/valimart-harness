@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createSignal } from "solid-js"
 import { openPath } from "@opencode/util/open"
 import { useRenderer } from "@opentui/solid"
@@ -8,7 +9,7 @@ import { useToast } from "./toast"
 
 export function useWorkingDirectoryActions(input: { directory: () => string | undefined; onMove?: () => void }) {
   return usePathActions({
-    title: () => "Working directory",
+    title: () => tuiText("Working directory"),
     path: input.directory,
     folder: input.directory,
     onMove: input.onMove,
@@ -31,7 +32,7 @@ export function usePathActions(input: {
   const toast = useToast()
   const [hovered, setHovered] = createSignal(false)
 
-  const copied = () => toast.show({ message: "Path copied to clipboard", variant: "info" })
+  const copied = () => toast.show({ message: tuiText("Path copied to clipboard"), variant: "info" })
 
   function openMenu() {
     if (renderer.getSelection()?.getSelectedText()) return
@@ -44,7 +45,7 @@ export function usePathActions(input: {
         renderFilter={false}
         options={[
           {
-            title: "Copy path",
+            title: tuiText("Copy path"),
             value: "location.copy",
             description: path,
             onSelect: (dialog) => {
@@ -57,9 +58,9 @@ export function usePathActions(input: {
           ...(folder
             ? [
                 {
-                  title: "Reveal folder",
+                  title: tuiText("Reveal folder"),
                   value: "location.open",
-                  description: "in system file manager",
+                  description: tuiText("in system file manager"),
                   onSelect: (dialog: DialogContext) => {
                     dialog.clear()
                     void openPath(folder).catch(toast.error)
@@ -70,9 +71,9 @@ export function usePathActions(input: {
           ...(input.onMove
             ? [
                 {
-                  title: "Workspaces",
+                  title: tuiText("Workspaces"),
                   value: "session.move",
-                  description: "to another working directory",
+                  description: tuiText("to another working directory"),
                   onSelect: () => void input.onMove?.(),
                 },
               ]

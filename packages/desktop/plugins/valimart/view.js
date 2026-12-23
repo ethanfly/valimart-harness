@@ -228,6 +228,8 @@ function degradedBanner(remote, onRetry, retryText) {
 }
 
 function metric(label, value, detail, icon) {
+    // 有效期和长岗位名称按字段宽度换行，避免中文日期越过概览卡片的右边界。
+    const compact = String(value).length > 10
     return ui.col(
         {
             key: `metric-${label}`,
@@ -246,9 +248,11 @@ function metric(label, value, detail, icon) {
                 ui.text(label, LABEL),
             ]),
             ui.text(value, {
-                size: 22,
+                w: "full",
+                wrap: true,
+                size: compact ? 15 : 22,
                 weight: "semibold",
-                lineHeight: 28,
+                lineHeight: compact ? 22 : 28,
                 color: "text-strong",
                 tabular: true,
             }),
@@ -458,7 +462,7 @@ function overviewView(env, compact) {
             section(I18n.T("overview.employeeTitle"), I18n.T("overview.employeeDescription"), [
                 ui.row({ w: "full", gap: 12, wrap: true }, [
                     metric(I18n.T("overview.role"), employee.roleId || "—", I18n.T("overview.roleHint"), "shield"),
-                    metric(I18n.T("overview.scopes"), scopes.length ? String(scopes.length) : "0", scopes.length ? scopes.join(" · ") : I18n.T("overview.noWriteScope"), "lock"),
+                    metric(I18n.T("overview.scopes"), scopes.length ? String(scopes.length) : "0", scopes.length ? scopes.map((scope) => ["personal", "role", "company"].includes(scope) ? I18n.T("memory." + scope) : scope).join(" · ") : I18n.T("overview.noWriteScope"), "lock"),
                     metric(I18n.T("overview.expires"), machine.formatTime(I18n, status.expiresAt), I18n.T("overview.expiresHint"), "clock"),
                 ]),
             ], "valimart-employee"),
@@ -591,12 +595,18 @@ function modelsView(env) {
         if (!model || typeof model !== "object") continue
         const id = machine.text(model.id)
         const name = machine.text(model.name, id)
-        const protocol = machine.text(model.protocol || machine.asArray(model.protocols).join(" / "), "chat-completions")
-        const levels = machine.asArray(model.reasoningLevels).filter((level) => typeof level === "string" && level)
+        const protocols = machine.asArray(model.protocols).filter((value) => typeof value === "string" && value)
+        const protocol = machine.text(model.protocol) || protocols[0] || "chat-completions"
+        const names = [...new Set([protocol, ...protocols])]
+            .filter((value) => value !== "images")
+            .map((value) => knownLabel(I18n, "models.protocol", value))
+        const levels = machine.asArray(model.reasoningLevels)
+            .filter((level) => typeof level === "string" && level)
+            .map((level) => knownLabel(I18n, "models.effort", level))
         const isDefault = data.default === id
-        const isImageGeneration = protocol === "images"
+        const isImageGeneration = protocol === "images" || protocols.includes("images")
         const badges = [
-            pill(protocol, { key: `model-protocol-${id}`, icon: "code" }),
+            ...(names.length ? [pill(names.join(" / "), { key: `model-protocol-${id}`, icon: "code" })] : []),
             ...(isImageGeneration
                 ? [pill(I18n.T("models.imageGeneration"), { key: `model-imagegen-${id}`, icon: "photo", tone: "success" })]
                 : []),
@@ -632,7 +642,7 @@ function modelsView(env) {
                                 ? machine.formatNumber(model.contextWindow)
                                 : I18n.T("models.notApplicable"),
                         }),
-                        MUTED,
+                        MUTED_INLINE,
                     ),
                     ui.text(
                         I18n.T("models.output", {
@@ -640,7 +650,7 @@ function modelsView(env) {
                                 ? machine.formatNumber(model.maxOutputTokens)
                                 : I18n.T("models.notApplicable"),
                         }),
-                        MUTED,
+                        MUTED_INLINE,
                     ),
                 ]),
                 ...(levels.length
@@ -663,14 +673,49 @@ function expireEmpty(I18n, titleKey, bodyKey, action) {
     return emptyState("dot-grid", I18n.T(titleKey), I18n.T(bodyKey), action)
 }
 
-function flattenStatus(data) {
-    if (!data || typeof data !== "object") return []
+// 网关返回的是字段名和状态码。只对约定的字段做展示转换，保留未识别的网关提示。
+function knownLabel(I18n, group, raw) {
+    const key = group + "." + raw
+    return I18n.Has(key) ? I18n.T(key) : raw
+}
+
+function memoryValue(I18n, field, value) {
+    if (typeof value === "boolean") return I18n.T(value ? "memory.state.on" : "memory.state.off")
+    if (typeof value === "number") {
+        if (["lastRecord", "lastDistill", "lastMaintenance"].includes(field)) return machine.formatTime(I18n, value)
+        if (field === "intervalHours") return I18n.T("memory.state.hours", { count: String(value) })
+        return machine.text(value)
+    }
+    if (typeof value !== "string") return ""
+    if (field === "running") return knownLabel(I18n, "memory.operation", value)
+    if (field === "error") return knownLabel(I18n, "memory.error", value)
+    return value
+}
+
+function flattenStatus(I18n, data) {
     const rows = []
-    for (const key of Object.keys(data)) {
-        const value = data[key]
-        if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-            rows.push({ key, value: typeof value === "boolean" ? (value ? "true" : "false") : machine.text(value) })
+    for (const field of Object.keys(machine.asObject(data))) {
+        const entry = data[field]
+        const key = knownLabel(I18n, "memory.field", field)
+        if (field === "settings" || field === "capabilities") {
+            const items = []
+            for (const name of Object.keys(machine.asObject(entry))) {
+                const label = knownLabel(I18n, "memory.field", name)
+                const item = entry[name]
+                if (typeof item === "boolean") {
+                    const setting = item ? "memory.state.settingOn" : "memory.state.settingOff"
+                    const capability = item ? "memory.state.available" : "memory.state.unavailable"
+                    items.push(I18n.T(field === "settings" ? setting : capability, { label }))
+                } else {
+                    const value = memoryValue(I18n, name, item)
+                    if (value) items.push(label + " " + value)
+                }
+            }
+            if (items.length) rows.push({ key, value: items.join(" · ") })
+            continue
         }
+        const value = memoryValue(I18n, field, entry)
+        if (value) rows.push({ key, value })
     }
     return rows
 }
@@ -722,12 +767,12 @@ function memoryView(env) {
     ])
     const children = [controls]
 
-    if (remote.status === "idle" || (remote.status === "loading" && !machine.hasData(remote))) {
-        children.push(spinner(I18n.T("loading.memory")))
-    } else if (remote.status === "error" && !machine.hasData(remote)) {
+    // 查询或范围变化后，旧数据不再代表当前检索。等待和失败时分别展示进度和重试入口。
+    if (remote.status === "idle" || remote.status === "loading") {
+        children.push(spinner(I18n.T(state.memoryQuery ? "loading.memorySearch" : "loading.memory")))
+    } else if (remote.status === "error") {
         children.push(errorBlock(remote.error || I18n.T("error.memory"), () => actions.loadMemory(), I18n.T("action.retry")))
     } else {
-        if (remote.status === "error") children.push(degradedBanner(remote, () => actions.loadMemory(), I18n.T("action.retry")))
         const parsed = machine.memoryView(remote.data)
         if (parsed.empty) {
             children.push(
@@ -761,7 +806,7 @@ function memoryView(env) {
         }
     }
 
-    const statusRows = flattenStatus(autoRemote.data)
+    const statusRows = flattenStatus(I18n, autoRemote.data)
     if (autoRemote.status === "error" && !machine.hasData(autoRemote)) {
         children.push(
             calloutStyle("warning", I18n.T("memory.autoStatusTitle"), I18n.T("memory.autoStatusError"), "warning", []),
@@ -816,10 +861,10 @@ function memoryView(env) {
     return ui.col({ w: "full", gap: 14 }, children)
 }
 
-function taskValueRows(task) {
+function taskValueRows(I18n, task) {
     return machine.asArray(task.facts).map((fact, index) => {
         if (!fact || typeof fact !== "object") return null
-        return valueRow(machine.text(fact.label, "fact"), machine.text(fact.value, "—"))
+        return valueRow(machine.text(fact.label, I18n.T("tasks.factFallback")), machine.text(fact.value, "—"))
     }).filter(Boolean)
 }
 
@@ -859,7 +904,7 @@ function tasksView(env) {
         const forms = machine.asArray(data.forms)
         const team = machine.asArray(data.team)
         const activity = machine.asArray(data.activity)
-        const facts = taskValueRows(data)
+        const facts = taskValueRows(I18n, data)
         const description = machine.taskDescription(data)
         const actionRows = [
             ...(data.hasNative
@@ -1052,8 +1097,8 @@ function tasksView(env) {
                             }),
                             ui.row({ w: "full", gap: 8, align: "center", wrap: true }, [
                                 ui.text(`#${id}`, { size: 11, weight: "regular", lineHeight: 16, color: "text-weaker", mono: true }),
-                                ...(task.status ? [pill(machine.text(task.status), { key: `task-status-${id}` })] : []),
-                                ...(task.deadline ? [ui.text(machine.text(task.deadline), MUTED)] : []),
+                                ...(task.status ? [pill(knownLabel(I18n, "tasks.status", machine.text(task.status)), { key: `task-status-${id}` })] : []),
+                                ...(task.deadline ? [ui.text(machine.text(task.deadline), MUTED_INLINE)] : []),
                             ]),
                         ]),
                         ui.icon("chevron-right", { size: 16, color: "icon-weak" }),

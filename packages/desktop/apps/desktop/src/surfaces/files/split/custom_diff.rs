@@ -87,8 +87,8 @@ pub(crate) fn render_custom_diff_failed(p: &session_view::palette::Pal, id: u64)
         .w_full().h_full().grow(1.0).shrink().min_h(0.0).center().padding(16.0).fill(p.bg_base)
         .child(
             col().w_full().max_w(360.0).padding(18.0).gap(8.0).radius(10.0).fill(p.layer1).border(0.5, p.border_muted)
-                .child(text("Couldn't load Diff").font(crate::widgets::BODY_MED).color(p.text).wrap().w_full())
-                .child(text("This diff could not be loaded. Recreate or reopen it to try again.").font(crate::widgets::BODY).color(p.muted).wrap().w_full()),
+                .child(text(opencode_i18n::t!("rune.lazy.diffFailed")).font(crate::widgets::BODY_MED).color(p.text).wrap().w_full())
+                .child(text(opencode_i18n::t!("rune.lazy.diffDescription")).font(crate::widgets::BODY).color(p.muted).wrap().w_full()),
         )
 }
 

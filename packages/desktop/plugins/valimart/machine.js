@@ -163,7 +163,8 @@ machine.formatTime = (I18n, value) => {
     if (typeof value !== "number") return machine.text(value, "—")
     if (!Number.isFinite(value)) return "—"
     try {
-        return I18n.Date(value, "short")
+        // 插件日期接口不支持 short，使用契约中的本地日期时间格式，避免有效时间被误显示为空。
+        return I18n.Date(value, "monthDayYearTime")
     } catch {
         return "—"
     }

@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import {
   CliRenderEvents,
   RGBA,
@@ -29,39 +30,39 @@ const CARD_HEIGHT = 4
 const CARD_GAP = 2
 /** How long a message such as "Volume 80%" stays on the picture. */
 const OSD_MS = 1_200
-const PLAYABLE_HINT = "The viewer plays MP4, MOV and M4V files with H.264 video and AAC audio."
+const PLAYABLE_HINT = tuiText("The viewer plays MP4, MOV and M4V files with H.264 video and AAC audio.")
 const KEYS = [
   {
-    title: "Playback",
+    title: tuiText("Playback"),
     keys: [
-      ["space", "Play or pause"],
-      ["⇧← ⇧→", "Seek 5 seconds"],
-      [", .", "Step one frame"],
-      ["0–9", "Jump to 0–90%"],
-      ["↑ ↓", "Volume"],
-      ["m", "Mute"],
-      ["l", "Loop"],
+      ["space", tuiText("Play or pause")],
+      ["⇧← ⇧→", tuiText("Seek 5 seconds")],
+      [", .", tuiText("Step one frame")],
+      ["0–9", tuiText("Jump to 0–90%")],
+      ["↑ ↓", tuiText("Volume")],
+      ["m", tuiText("Mute")],
+      ["l", tuiText("Loop")],
     ],
   },
   {
-    title: "Navigate",
+    title: tuiText("Navigate"),
     keys: [
-      ["← →", "Previous or next"],
-      ["p", "Picture-in-picture"],
-      ["esc", "Close"],
+      ["← →", tuiText("Previous or next")],
+      ["p", tuiText("Picture-in-picture")],
+      ["esc", tuiText("Close")],
     ],
   },
   {
-    title: "View",
+    title: tuiText("View"),
     keys: [
-      ["+ -", "Zoom"],
-      ["f", "Fit, fill, actual size"],
-      ["r", "Reset zoom"],
-      ["⇧← ⇧→", "Pan a zoomed picture"],
-      ["drag", "Pan a zoomed picture"],
-      ["i", "Details"],
-      ["c", "Copy path"],
-      ["?", "Keys"],
+      ["+ -", tuiText("Zoom")],
+      ["f", tuiText("Fit, fill, actual size")],
+      ["r", tuiText("Reset zoom")],
+      ["⇧← ⇧→", tuiText("Pan a zoomed picture")],
+      [tuiText("drag"), tuiText("Pan a zoomed picture")],
+      ["i", tuiText("Details")],
+      ["c", tuiText("Copy path")],
+      ["?", tuiText("Keys")],
     ],
   },
 ]
@@ -183,14 +184,17 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     const player = video()
     if (!player) return
     player.pause()
-    seek((Math.round(transport().position() * fps()) + frames) / fps(), frames > 0 ? "Next frame" : "Previous frame")
+    seek(
+      (Math.round(transport().position() * fps()) + frames) / fps(),
+      frames > 0 ? tuiText("Next frame") : tuiText("Previous frame"),
+    )
   }
 
   function zoom(next: (value: NonNullable<ReturnType<typeof geometry>>, view: ZoomView) => ZoomView, label?: string) {
     const value = geometry()
     if (!value) return
     setView(next(value, layout()!.view))
-    flash(label ?? (zoomed() ? `Zoom ${percent()}` : "Fit"))
+    flash(label ?? (zoomed() ? tuiText("Zoom {0}", percent()) : tuiText("Fit")))
   }
 
   function arrow(dx: number, dy: number) {
@@ -204,7 +208,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     if (dx !== 0) return seek(transport().position() + dx * 5, dx > 0 ? "+5s" : "−5s")
     if (!video()) return
     setVolume((value) => Math.round(Math.max(0, Math.min(1, value - dy * 0.1)) * 10) / 10)
-    flash(`Volume ${Math.round(volume() * 100)}%`)
+    flash(tuiText("Volume {0}%", Math.round(volume() * 100)))
   }
 
   function pip() {
@@ -238,56 +242,63 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
 
   const toggleMute = () => {
     setMuted((value) => !value)
-    flash(muted() ? "Muted" : `Volume ${Math.round(volume() * 100)}%`)
+    flash(muted() ? tuiText("Muted") : tuiText("Volume {0}%", Math.round(volume() * 100)))
   }
   const toggleLoop = () => {
     setLoop((value) => !value)
-    flash(loop() ? "Loop on" : "Loop off")
+    flash(loop() ? tuiText("Loop on") : tuiText("Loop off"))
   }
-  const command = (bind: string, title: string, run: () => void) => ({ bind, title, group: "Media", run })
+  const command = (bind: string, title: string, run: () => void) => ({ bind, title, group: tuiText("Media"), run })
   Keymap.createLayer(() => ({
     mode: "modal",
     enabled: dialog.stack.length === 0,
     commands: [
-      command("escape,q,ctrl+c", "Close keys, details or viewer", () => {
+      command("escape,q,ctrl+c", tuiText("Close keys, details or viewer"), () => {
         if (keys() || info()) return batch(() => (setKeys(false), setInfo(false)))
         media.closeViewer()
       }),
-      command("[,pageup", "Previous item", () => go(index() - 1)),
-      command("],pagedown", "Next item", () => go(index() + 1)),
-      command("left", "Previous item", () => go(index() - 1)),
-      command("right", "Next item", () => go(index() + 1)),
-      command("up", "Pan up or volume up", () => arrow(0, -1)),
-      command("down", "Pan down or volume down", () => arrow(0, 1)),
-      command("shift+left", "Pan left or seek back", () => arrow(-1, 0)),
-      command("shift+right", "Pan right or seek forward", () => arrow(1, 0)),
-      command("shift+up", "Pan up", () => arrow(0, -1)),
-      command("shift+down", "Pan down", () => arrow(0, 1)),
-      command("space", "Play or pause", () => video() && transport().toggle()),
-      command(".", "Next frame", () => step(1)),
+      command("[,pageup", tuiText("Previous item"), () => go(index() - 1)),
+      command("],pagedown", tuiText("Next item"), () => go(index() + 1)),
+      command("left", tuiText("Previous item"), () => go(index() - 1)),
+      command("right", tuiText("Next item"), () => go(index() + 1)),
+      command("up", tuiText("Pan up or volume up"), () => arrow(0, -1)),
+      command("down", tuiText("Pan down or volume down"), () => arrow(0, 1)),
+      command("shift+left", tuiText("Pan left or seek back"), () => arrow(-1, 0)),
+      command("shift+right", tuiText("Pan right or seek forward"), () => arrow(1, 0)),
+      command("shift+up", tuiText("Pan up"), () => arrow(0, -1)),
+      command("shift+down", tuiText("Pan down"), () => arrow(0, 1)),
+      command("space", tuiText("Play or pause"), () => video() && transport().toggle()),
+      command(".", tuiText("Next frame"), () => step(1)),
       ...Array.from({ length: 10 }, (_, digit) =>
-        command(String(digit), `Go to ${digit * 10}%`, () => seek(((metadata()?.duration ?? 0) * digit) / 10)),
+        command(String(digit), tuiText("Go to {0}%", digit * 10), () =>
+          seek(((metadata()?.duration ?? 0) * digit) / 10),
+        ),
       ),
-      command("m", "Mute", toggleMute),
-      command("l", "Loop", toggleLoop),
-      command("+,=", "Zoom in", () => zoom((value, view) => zoomAt(value, view, 1.5))),
-      command("-", "Zoom out", () => zoom((value, view) => zoomAt(value, view, 1 / 1.5))),
-      command("r", "Reset zoom", () => zoom((value) => initialView(value.source), "Fit")),
-      command("f", "Cycle fit, fill and actual size", () => {
+      command("m", tuiText("Mute"), toggleMute),
+      command("l", tuiText("Loop"), toggleLoop),
+      command("+,=", tuiText("Zoom in"), () => zoom((value, view) => zoomAt(value, view, 1.5))),
+      command("-", tuiText("Zoom out"), () => zoom((value, view) => zoomAt(value, view, 1 / 1.5))),
+      command("r", tuiText("Reset zoom"), () => zoom((value) => initialView(value.source), tuiText("Fit"))),
+      command("f", tuiText("Cycle fit, fill and actual size"), () => {
         const value = geometry()
         if (!value) return
         const fill = fillZoom(value)
         const actual = actualZoom(value, media.cellPixels())
         const target = [fill, actual].sort((a, b) => a - b).find((target) => target > layout()!.view.zoom + 1e-3) ?? 1
-        zoom((_, view) => ({ ...view, zoom: target }), target === 1 ? "Fit" : target === fill ? "Fill" : "Actual size")
+        zoom(
+          (_, view) => ({ ...view, zoom: target }),
+          target === 1 ? tuiText("Fit") : target === fill ? tuiText("Fill") : tuiText("Actual size"),
+        )
       }),
-      command("i", "Media details", () => setInfo((value) => !value)),
-      command("c", "Copy path", () => (mediaPath(current()) ? fileActions.copy() : flash("No file to copy"))),
-      command("?,shift+?,shift+/", "Keys", () => {
+      command("i", tuiText("Media details"), () => setInfo((value) => !value)),
+      command("c", tuiText("Copy path"), () =>
+        mediaPath(current()) ? fileActions.copy() : flash(tuiText("No file to copy")),
+      ),
+      command("?,shift+?,shift+/", tuiText("Keys"), () => {
         setKeyScroll(0)
         setKeys((value) => !value)
       }),
-      command("p", "Picture-in-picture", pip),
+      command("p", tuiText("Picture-in-picture"), pip),
     ],
   }))
 
@@ -329,39 +340,49 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
     const area = layout()
     const bytes = item.path ? Bun.file(item.path).size : 0
     const rows = [
-      ["Name", Locale.truncateMiddle(mediaName(item), 40)],
-      ["Type", item.mime || item.kind],
-      ["Resolution", facts() ? `${facts()!.width}×${facts()!.height}` : "…"],
-      item.kind === "video" && ["Duration", metadata() ? formatDuration(metadata()!.duration) : "…"],
-      item.kind === "video" && ["Frame rate", metadata()?.fps ? `${+metadata()!.fps.toFixed(2)} fps` : "…"],
+      [tuiText("Name"), Locale.truncateMiddle(mediaName(item), 40)],
+      [tuiText("Type"), item.mime || mediaName({ kind: item.kind })],
+      [tuiText("Resolution"), facts() ? `${facts()!.width}×${facts()!.height}` : "…"],
+      item.kind === "video" && [tuiText("Duration"), metadata() ? formatDuration(metadata()!.duration) : "…"],
       item.kind === "video" && [
-        "Sound",
+        tuiText("Frame rate"),
+        metadata()?.fps ? tuiText("{0} fps", +metadata()!.fps.toFixed(2)) : "…",
+      ],
+      item.kind === "video" && [
+        tuiText("Sound"),
         !metadata()?.hasAudio
-          ? "none"
+          ? tuiText("none")
           : remote
-            ? "off in a remote session"
+            ? tuiText("off in a remote session")
             : muted()
-              ? "muted"
+              ? tuiText("muted")
               : `${Math.round(volume() * 100)}%`,
       ],
       item.kind === "video" && [
-        "Quality",
-        transport().tier() ? `reduced to keep up (tier ${transport().tier()})` : "full size",
+        tuiText("Quality"),
+        transport().tier() ? tuiText("reduced to keep up (tier {0})", transport().tier()) : tuiText("full size"),
       ],
-      bytes > 0 && ["Size", bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`],
+      bytes > 0 && [tuiText("Size"), bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.ceil(bytes / 1e3)} KB`],
       [
-        "Protocol",
+        tuiText("Protocol"),
         media.protocol() === "kitty"
-          ? `kitty · ${fileState() === "ready" ? "file" : fileState() === "probing" ? "probing" : "raw"}`
+          ? `kitty · ${fileState() === "ready" ? tuiText("file") : fileState() === "probing" ? tuiText("probing") : tuiText("raw")}`
           : media.protocol(),
       ],
       [
-        "Zoom",
+        tuiText("Zoom"),
         area && zoomed()
-          ? `${percent()} · ${area.crop.width}×${area.crop.height} at ${area.crop.left},${area.crop.top}`
-          : "fit",
+          ? tuiText(
+              "{0} · {1}×{2} at {3},{4}",
+              percent(),
+              area.crop.width,
+              area.crop.height,
+              area.crop.left,
+              area.crop.top,
+            )
+          : tuiText("fit"),
       ],
-      mediaPath(item) && ["Path", Locale.truncateMiddle(mediaPath(item)!, 40)],
+      mediaPath(item) && [tuiText("Path"), Locale.truncateMiddle(mediaPath(item)!, 40)],
     ]
     return rows.filter((row): row is string[] => Array.isArray(row))
   }
@@ -369,7 +390,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   function VideoStage(stageProps: { item: MediaItem }) {
     const file = createVideoFile(() => stageProps.item)
     createEffect(() => {
-      if (file().failed) setError(["Couldn't load this video", "No source could supply its bytes."])
+      if (file().failed) setError([tuiText("Couldn't load this video"), tuiText("No source could supply its bytes.")])
     })
     return (
       <Show when={file().path}>
@@ -385,7 +406,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             width="100%"
             height="100%"
             {...transport().events}
-            onError={(cause) => setError(["Can't play this video", cause.message, PLAYABLE_HINT])}
+            onError={(cause) => setError([tuiText("Can't play this video"), cause.message, PLAYABLE_HINT])}
           />
         )}
       </Show>
@@ -395,7 +416,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
   function ImageStage(stageProps: { item: MediaItem }) {
     const source = createImageSource(() => stageProps.item)
     createEffect(() => {
-      if (source.failed()) setError(["Couldn't load this image"])
+      if (source.failed()) setError([tuiText("Couldn't load this image")])
     })
     return (
       <image
@@ -445,7 +466,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
         </text>
         <box flexDirection="row" gap={2} flexShrink={0}>
           <text fg={theme.text.muted} selectable={false}>
-            {`${index() + 1} of ${items.length}`}
+            {tuiText("{0} of {1}", index() + 1, items.length)}
           </text>
           <text fg={theme.text.muted} selectable={false} {...closeClick}>
             esc
@@ -549,7 +570,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             border
             borderStyle="rounded"
             borderColor={theme.border.base}
-            title=" Details "
+            title={tuiText("Details")}
             titleColor={theme.text.base}
             paddingX={1}
             flexDirection="column"
@@ -558,7 +579,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             <For each={infoRows()}>
               {(row) => (
                 <text wrapMode="none" truncate flexShrink={0} selectable={false}>
-                  <span style={{ fg: theme.text.muted }}>{row[0]!.padEnd(12)}</span>
+                  <span style={{ fg: theme.text.muted }}>{Locale.padEnd(row[0]!, 12)}</span>
                   <span style={{ fg: theme.text.base }}>{row[1]}</span>
                 </text>
               )}
@@ -625,7 +646,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
             border
             borderStyle="rounded"
             borderColor={theme.border.base}
-            title=" Keys "
+            title={tuiText("Keys")}
             titleColor={theme.text.base}
             backgroundColor={theme.background.raised.base}
             paddingX={2}
@@ -651,7 +672,7 @@ export function MediaViewer(props: { request: MediaViewerRequest }) {
                     <For each={group.keys}>
                       {(key) => (
                         <text wrapMode="none" selectable={false}>
-                          <span style={{ fg: theme.text.base }}>{key[0]!.padEnd(7)}</span>
+                          <span style={{ fg: theme.text.base }}>{Locale.padEnd(key[0]!, 7)}</span>
                           <span style={{ fg: theme.text.muted }}>{key[1]}</span>
                         </text>
                       )}
@@ -720,8 +741,9 @@ function Card(props: { item: MediaItem; width: number; current: boolean; onOpen:
 }
 
 function unsupported(item: MediaItem) {
-  if (item.kind === "other") return ["No preview for this file", item.mime]
-  if (item.kind === "video" && !isPlayableVideo(item)) return [`Can't play ${item.mime || "this video"}`, PLAYABLE_HINT]
+  if (item.kind === "other") return [tuiText("No preview for this file"), item.mime]
+  if (item.kind === "video" && !isPlayableVideo(item))
+    return [tuiText("Can't play {0}", item.mime || tuiText("this video")), PLAYABLE_HINT]
   return undefined
 }
 

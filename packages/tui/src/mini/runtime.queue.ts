@@ -8,6 +8,7 @@
 // and tracks per-turn wall-clock duration for the footer status line.
 //
 // Resolves when the footer closes and all in-flight work finishes.
+import { tuiText } from "../util/i18n"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { Locale } from "../util/locale"
 import { isCompactCommand, isExitCommand, isNewCommand } from "./prompt.shared"
@@ -98,11 +99,11 @@ export async function runPromptQueue(input: QueueInput): Promise<void> {
                 {
                   type: "stream.patch",
                   patch: {
-                    status: "new sessions unavailable",
+                    status: tuiText("new sessions unavailable"),
                   },
                 },
                 {
-                  status: "new sessions unavailable",
+                  status: tuiText("new sessions unavailable"),
                 },
               )
               continue
@@ -113,12 +114,12 @@ export async function runPromptQueue(input: QueueInput): Promise<void> {
                 type: "stream.patch",
                 patch: {
                   phase: "running",
-                  status: "starting new session",
+                  status: tuiText("starting new session"),
                 },
               },
               {
                 phase: "running",
-                status: "starting new session",
+                status: tuiText("starting new session"),
               },
             )
             await input.onNewSession()
@@ -131,12 +132,12 @@ export async function runPromptQueue(input: QueueInput): Promise<void> {
                 type: "stream.patch",
                 patch: {
                   phase: "running",
-                  status: "compacting session",
+                  status: tuiText("compacting session"),
                 },
               },
               {
                 phase: "running",
-                status: "compacting session",
+                status: tuiText("compacting session"),
               },
             )
             await input.onCompact?.()
@@ -156,7 +157,7 @@ export async function runPromptQueue(input: QueueInput): Promise<void> {
             { type: "turn.send" },
             {
               phase: "running",
-              status: "sending prompt",
+              status: tuiText("sending prompt"),
             },
           )
           const start = Date.now()

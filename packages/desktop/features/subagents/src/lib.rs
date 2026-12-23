@@ -707,7 +707,7 @@ fn build_subagent_row_shell(p: &Pal, it: &Running, name: String, model: Option<&
         .child(end_el);
     if let Some(m) = model {
         let mut tip = match &m.variant {
-            Some(v) => format!("{} {}", m.name, opencode_kit::model::capitalize(v)),
+            Some(v) => format!("{} {}", m.name, session_view::model_labels::effort_label(v)),
             None => m.name.clone(),
         };
         if let Some(provider) = m.provider.as_deref().filter(|pr| !pr.is_empty() && !m.name.starts_with(*pr)) {

@@ -1,3 +1,4 @@
+import { cliText } from "../../../ui/messages.zh"
 import { autocomplete, cancel, intro, isCancel, log, outro } from "@clack/prompts"
 import { OpenCode } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
@@ -14,7 +15,7 @@ export default Runtime.handler(
     Effect.gen(function* () {
       const requested = Option.getOrUndefined(input.session)
       if (!requested && !process.stdin.isTTY) {
-        yield* Effect.fail(new Error("Pass a session ID when running without an interactive terminal"))
+        yield* Effect.fail(new Error(cliText("Pass a session ID when running without an interactive terminal")))
       }
       const server = yield* ServerConnection.resolve()
       const client = OpenCode.make({
@@ -24,7 +25,7 @@ export default Runtime.handler(
       const sessionID = requested
         ? requested
         : yield* Effect.gen(function* () {
-            intro("Export session", { output: process.stderr })
+            intro(cliText("Export session"), { output: process.stderr })
             const location = yield* Effect.tryPromise({
               try: () => client.location.get({ location: { directory: process.cwd() } }),
               catch: (cause) => cause,
@@ -40,14 +41,14 @@ export default Runtime.handler(
               catch: (cause) => cause,
             })
             if (page.data.length === 0) {
-              log.error("No sessions found", { output: process.stderr })
-              outro("Done", { output: process.stderr })
+              log.error(cliText("No sessions found"), { output: process.stderr })
+              outro(cliText("Done"), { output: process.stderr })
               return undefined
             }
             const selected = yield* Effect.tryPromise({
               try: () =>
                 autocomplete({
-                  message: "Select session to export",
+                  message: cliText("Select session to export"),
                   maxItems: 10,
                   options: page.data.map((session) => ({
                     label: session.title,
@@ -59,11 +60,11 @@ export default Runtime.handler(
               catch: (cause) => cause,
             })
             if (isCancel(selected)) {
-              cancel("Cancelled", { output: process.stderr })
+              cancel(cliText("Cancelled"), { output: process.stderr })
               process.exitCode = 130
               return undefined
             }
-            outro("Exporting session...", { output: process.stderr })
+            outro(cliText("Exporting session..."), { output: process.stderr })
             return selected
           })
       if (!sessionID) return

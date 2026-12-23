@@ -361,14 +361,6 @@ pub fn select(s: &mut dyn SettingsHost, agent_id: String, value: String) {
     s.spawn_job(SettingsJob::ForServer { server: key.clone(), request: SettingsRequest::SetAgentModel { key, agent_id, value, previous } });
 }
 
-fn capitalize(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-        None => String::new(),
-    }
-}
-
 fn build_menu(s: &dyn SettingsHost, agent_id: &str, select_label: &str, default_label: &str) -> Menu {
     let server = &s.settings_pages().server.key;
     let current = s.settings_pages().roles.current(server, agent_id).to_owned();
@@ -397,7 +389,7 @@ fn build_menu(s: &dyn SettingsHost, agent_id: &str, select_label: &str, default_
                 for v in &m.variants {
                     let full = format!("{base}#{v}");
                     let checked = current == full;
-                    vsub = vsub.item(Item::new(full, capitalize(v)).checked(checked));
+                    vsub = vsub.item(Item::new(full, opencode_ui::model_labels::effort_label(v)).checked(checked));
                 }
                 sub = sub.submenu(format!("role-model-sub-{agent_id}-{base}"), m.name.to_string(), vsub);
             }
@@ -497,7 +489,7 @@ fn role_model_row_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal, spe
     }
     trigger_label = trigger_label.child(text(label_text.clone()).font(CTRL).color(p.text).truncate());
     if let (Some(_), Some(variant)) = (selected, parsed.as_ref().and_then(|r| r.variant.as_deref())) {
-        trigger_label = trigger_label.child(text(capitalize(variant)).font(CTRL).color(p.faint).ml(4.0));
+        trigger_label = trigger_label.child(text(opencode_ui::model_labels::effort_label(variant)).font(CTRL).color(p.faint).ml(4.0));
     }
 
     let trigger_args = RoleTriggerArgs {

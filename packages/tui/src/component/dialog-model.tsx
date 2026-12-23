@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createMemo, createSignal } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
@@ -63,7 +64,7 @@ export function DialogModel() {
             providerName: provider?.name ?? model.providerID,
             title: model.name,
             releaseDate: model.time.released,
-            description: newDesigns() ? undefined : favorite ? "(Favorite)" : undefined,
+            description: newDesigns() ? undefined : favorite ? tuiText("(Favorite)") : undefined,
             category: provider?.name ?? model.providerID,
             footer: trailing(favorite),
             // Search results name the provider inline. The trailing slot keeps the favorite marker instead of
@@ -115,12 +116,12 @@ export function DialogModel() {
       })
     }
 
-    const favoriteOptions = toOptions(favorites, "Favorites")
+    const favoriteOptions = toOptions(favorites, tuiText("Favorites"))
     const recentOptions = toOptions(
       recents.filter(
         (item) => !favorites.some((fav) => fav.providerID === item.providerID && fav.modelID === item.modelID),
       ),
-      "Recent",
+      tuiText("Recent"),
     )
 
     const listed = modelOptions().filter((option) => {
@@ -139,12 +140,14 @@ export function DialogModel() {
   return (
     <DialogSelect<ReturnType<typeof options>[number]["value"]>
       searchInTitle
-      titlePlaceholder="Search models"
+      titlePlaceholder={tuiText("Search models")}
       options={options()}
       actions={[
         {
           command: "model.dialog.favorite",
-          title: newDesigns() ? (option) => (isFavorite(option?.value) ? "unfavorite" : "favorite") : "Favorite",
+          title: newDesigns()
+            ? (option) => (isFavorite(option?.value) ? tuiText("unfavorite") : tuiText("favorite"))
+            : tuiText("Favorite"),
           onTrigger: (option) => {
             local.model.toggleFavorite(option.value as { providerID: string; modelID: string })
           },
@@ -154,13 +157,13 @@ export function DialogModel() {
       emptyView={
         models().length === 0 ? (
           <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-            <text>Sign in to the company gateway with /valimart.</text>
+            <text>{tuiText("Sign in to the company gateway with /valimart.")}</text>
           </box>
         ) : undefined
       }
       flat={true}
       skipFilter={true}
-      title="Company models"
+      title={tuiText("Company models")}
       current={local.model.current()}
     />
   )

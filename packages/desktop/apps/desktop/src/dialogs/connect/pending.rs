@@ -58,12 +58,12 @@ impl SplitOverlay {
 
     pub(super) fn keys(self) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
         match self {
-            Self::Connect => ("connect", "connect-dialog", "connect-split-region", "Connect provider", "provider dialog"),
-            Self::Welcome => ("chatgpt-welcome", "chatgpt-welcome-dialog", "connect-welcome-split-region", "Welcome", "welcome dialog"),
-            Self::UsageLimit => ("chatgpt-usage-limit", "chatgpt-usage-limit-dialog", "connect-limit-split-region", "Usage limit", "usage limit dialog"),
-            Self::Unpaid => ("unpaid-models", "unpaid-models-dialog", "connect-unpaid-split-region", "Models", "models dialog"),
-            Self::Mcp => ("mcp", "mcp-dialog", "mcp-split-region", "MCP servers", "MCP dialog"),
-            Self::McpSignIn => ("mcp-sign-in", "mcp-sign-in-dialog", "mcp-sign-in-split-region", "Sign in", "MCP sign-in dialog"),
+            Self::Connect => ("connect", "connect-dialog", "connect-split-region", opencode_i18n::t!("session.freeLimit.connect"), opencode_i18n::t!("rune.connection.providerDialog")),
+            Self::Welcome => ("chatgpt-welcome", "chatgpt-welcome-dialog", "connect-welcome-split-region", opencode_i18n::t!("rune.connection.welcome"), opencode_i18n::t!("rune.connection.welcomeDialog")),
+            Self::UsageLimit => ("chatgpt-usage-limit", "chatgpt-usage-limit-dialog", "connect-limit-split-region", opencode_i18n::t!("rune.connection.limit"), opencode_i18n::t!("rune.connection.limitDialog")),
+            Self::Unpaid => ("unpaid-models", "unpaid-models-dialog", "connect-unpaid-split-region", opencode_i18n::t!("settings.models.title"), opencode_i18n::t!("rune.connection.modelsDialog")),
+            Self::Mcp => ("mcp", "mcp-dialog", "mcp-split-region", opencode_i18n::t!("rune.connection.mcpServers"), opencode_i18n::t!("rune.connection.mcpDialog")),
+            Self::McpSignIn => ("mcp-sign-in", "mcp-sign-in-dialog", "mcp-sign-in-split-region", opencode_i18n::t!("dialog.mcp.signIn"), opencode_i18n::t!("rune.connection.mcpSignInDialog")),
         }
     }
 }
@@ -269,8 +269,8 @@ pub(super) fn settle_expired_mcp_reply(s: &mut App, server: &ServerKey, reply: &
 pub(super) fn notify_account_switch_cancelled(s: &mut App, provider_name: &str, account_label: &str) {
     crate::status_toast::say(
         s,
-        "Account switch cancelled",
-        format!("Switched away before activating {account_label} on {provider_name}."),
+        opencode_i18n::t!("rune.connection.cancelled"),
+        opencode_i18n::t!("rune.connection.switchedAway", account_label = account_label, provider_name = provider_name),
     );
 }
 
@@ -285,9 +285,9 @@ pub(super) fn settle_failed_nonmodal(s: &mut App, actions: Vec<PendingConnectAct
         match action {
             PendingConnectAction::ActivateAccount { provider_name, account_label, .. } => {
                 let (title, detail) = if stale {
-                    ("Reload to switch accounts", format!("A new version is available. Reload the page to activate {account_label} on {provider_name}."))
+                    (opencode_i18n::t!("rune.connection.reloadSwitch"), opencode_i18n::t!("rune.connection.switchReloadHelp", account_label = account_label, provider_name = provider_name))
                 } else {
-                    ("Couldn't switch account", format!("Failed to load provider actions for {account_label} on {provider_name}. Try again."))
+                    (opencode_i18n::t!("rune.connection.switchFailed"), opencode_i18n::t!("rune.connection.providerFailed", account_label = account_label, provider_name = provider_name))
                 };
                 crate::status_toast::fail(s, title, detail);
             }
@@ -309,9 +309,9 @@ pub(super) fn settle_failed_nonmodal(s: &mut App, actions: Vec<PendingConnectAct
                 _ if !reported_generic_mcp => {
                     reported_generic_mcp = true;
                     let (title, detail) = if stale {
-                        ("Reload to update MCP server", "A new version is available. Reload the page and try again.")
+                        (opencode_i18n::t!("rune.connection.reloadMcp"), opencode_i18n::t!("rune.connection.reloadRetry"))
                     } else {
-                        ("Couldn't update MCP server", "Failed to load the MCP module. Try again.")
+                        (opencode_i18n::t!("rune.connection.updateMcpFailed"), opencode_i18n::t!("rune.connection.mcpFailed"))
                     };
                     crate::status_toast::fail(s, title, detail);
                 }
@@ -328,18 +328,18 @@ pub(super) fn settle_failed_nonmodal(s: &mut App, actions: Vec<PendingConnectAct
             PendingConnectAction::ConnectJob { job, .. } => match job {
                 ConnectJob::Server { request: ConnectRequest::AccountActivate(op) | ConnectRequest::AccountRemove(op), .. } => {
                     let (title, detail) = if stale {
-                        ("Reload to update account", format!("A new version is available. Reload the page to update {} on {}.", op.account_label, op.provider_name))
+                        (opencode_i18n::t!("rune.connection.reloadUpdate"), opencode_i18n::t!("rune.connection.updateHelp", account_label = op.account_label, provider_name = op.provider_name))
                     } else {
-                        ("Couldn't update account", format!("Failed to load provider actions for {} on {}. Try again.", op.account_label, op.provider_name))
+                        (opencode_i18n::t!("rune.connection.updateFailed"), opencode_i18n::t!("rune.connection.providerFailed", account_label = op.account_label, provider_name = op.provider_name))
                     };
                     crate::status_toast::fail(s, title, detail);
                 }
                 _ if !reported_generic_connect => {
                     reported_generic_connect = true;
                     let (title, detail) = if stale {
-                        ("Reload to continue", "A new version is available. Reload the page and try again.")
+                        (opencode_i18n::t!("rune.connection.reloadContinue"), opencode_i18n::t!("rune.connection.reloadRetry"))
                     } else {
-                        ("Couldn't load provider actions", "Check your connection and try again.")
+                        (opencode_i18n::t!("rune.connection.actionsFailed"), opencode_i18n::t!("rune.lazy.offline"))
                     };
                     crate::status_toast::fail(s, title, detail);
                 }
@@ -366,9 +366,9 @@ pub(super) fn settle_failed_nonmodal(s: &mut App, actions: Vec<PendingConnectAct
 
 fn toast_mcp_failure(s: &mut App, name: &str, stale: bool) {
     let (title, detail) = if stale {
-        ("Reload to update MCP server", format!("A new version is available. Reload the page to toggle {name}."))
+        (opencode_i18n::t!("rune.connection.reloadMcp"), opencode_i18n::t!("rune.connection.reloadToggle", name = name))
     } else {
-        ("Couldn't update MCP server", format!("Failed to load the MCP module for {name}. Try again."))
+        (opencode_i18n::t!("rune.connection.updateMcpFailed"), opencode_i18n::t!("rune.connection.toggleFailed", name = name))
     };
     crate::status_toast::fail(s, title, detail);
 }

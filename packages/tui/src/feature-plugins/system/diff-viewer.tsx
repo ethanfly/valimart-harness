@@ -1,4 +1,6 @@
 /** @jsxImportSource @opentui/solid */
+import { tuiText } from "../../util/i18n"
+import { Locale } from "../../util/locale"
 import type { FileDiffInfo, LocationRef } from "@opencode/client"
 import type { Vcs } from "@opencode/schema/vcs"
 import { Plugin } from "@opencode/plugin/tui"
@@ -79,10 +81,10 @@ function storedView(value: unknown): DiffView | undefined {
 }
 
 const DIFF_SOURCES = {
-  branch: { label: "All", description: "Branch + local changes" },
-  committed: { label: "Committed", description: "Branch commits only" },
-  working: { label: "Uncommitted", description: "Local changes only" },
-  turn: { label: "Last turn", description: "Latest session turn" },
+  branch: { label: tuiText("All"), description: tuiText("Branch + local changes") },
+  committed: { label: tuiText("Committed"), description: tuiText("Branch commits only") },
+  working: { label: tuiText("Uncommitted"), description: tuiText("Local changes only") },
+  turn: { label: tuiText("Last turn"), description: tuiText("Latest session turn") },
 } satisfies Record<DiffMode, { label: string; description: string }>
 
 const VCS_SOURCES = ["branch", "committed", "working"] as const
@@ -183,13 +185,13 @@ function DiffViewer(props: {
   }
   const result = () => (diff.error || diff.loading ? undefined : diff())
   const sourceDetail = () => {
-    if (mode() === "turn") return diff.error ? "Diff unavailable" : undefined
-    if (mode() === "working") return "vs HEAD"
-    if (diff.error) return "Base or diff unavailable"
-    if (!result()) return "Resolving diff…"
+    if (mode() === "turn") return diff.error ? tuiText("Diff unavailable") : undefined
+    if (mode() === "working") return tuiText("vs HEAD")
+    if (diff.error) return tuiText("Base or diff unavailable")
+    if (!result()) return tuiText("Resolving diff…")
     const base = result()?.base
-    if (!base) return "Base not reported"
-    return `vs ${base.name}`
+    if (!base) return tuiText("Base not reported")
+    return tuiText("vs {0}", base.name)
   }
   return (
     <DiffViewerContent
@@ -272,24 +274,24 @@ function DiffBaseDialog(props: {
     <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
       <text fg={branches.error ? theme.text.feedback.error.base : theme.text.muted}>
         {branches.loading
-          ? "Loading branches…"
+          ? tuiText("Loading branches…")
           : branches.error
-            ? "Could not load branches. Reopen the picker to try again."
-            : "No branches found"}
+            ? tuiText("Could not load branches. Reopen the picker to try again.")
+            : tuiText("No branches found")}
       </text>
     </box>
   )
 
   return (
     <DialogSelect
-      title="Base branch"
-      placeholder="Search local and remote branches"
+      title={tuiText("Base branch")}
+      placeholder={tuiText("Search local and remote branches")}
       skipFilter
       current={props.current?.replace(/^refs\/(heads|remotes)\//, "")}
       onFilter={setSearch}
       emptyView={<Empty />}
       noMatchView={<Empty />}
-      footer={<text fg={theme.text.muted}>Remembered until the TUI exits</text>}
+      footer={<text fg={theme.text.muted}>{tuiText("Remembered until the TUI exits")}</text>}
       options={(branches.loading || branches.error ? [] : (branches()?.data ?? [])).map((name) => ({
         title: name,
         value: name,
@@ -589,14 +591,14 @@ export function DiffViewerContent(props: {
   const commands: KeymapCommand[] = [
     {
       id: "diff.close",
-      title: "Close diff viewer",
-      group: "VCS",
+      title: tuiText("Close diff viewer"),
+      group: tuiText("VCS"),
       run: close,
     },
     {
       id: "diff.down",
-      title: "Move diff viewer down",
-      group: "VCS",
+      title: tuiText("Move diff viewer down"),
+      group: tuiText("VCS"),
       run() {
         clearPatchSelection()
         scroll?.scrollBy(1)
@@ -604,8 +606,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.up",
-      title: "Move diff viewer up",
-      group: "VCS",
+      title: tuiText("Move diff viewer up"),
+      group: tuiText("VCS"),
       run() {
         clearPatchSelection()
         scroll?.scrollBy(-1)
@@ -613,32 +615,32 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.page.down",
-      title: "Page diff viewer down",
-      group: "VCS",
+      title: tuiText("Page diff viewer down"),
+      group: tuiText("VCS"),
       run: () => scrollPage(1, 1),
     },
     {
       id: "diff.page.up",
-      title: "Page diff viewer up",
-      group: "VCS",
+      title: tuiText("Page diff viewer up"),
+      group: tuiText("VCS"),
       run: () => scrollPage(-1, 1),
     },
     {
       id: "diff.half_page.down",
-      title: "Scroll down half a page",
-      group: "VCS",
+      title: tuiText("Scroll down half a page"),
+      group: tuiText("VCS"),
       run: () => scrollPage(1, 2),
     },
     {
       id: "diff.half_page.up",
-      title: "Scroll up half a page",
-      group: "VCS",
+      title: tuiText("Scroll up half a page"),
+      group: tuiText("VCS"),
       run: () => scrollPage(-1, 2),
     },
     {
       id: "diff.first",
-      title: "Go to the start of the diff",
-      group: "VCS",
+      title: tuiText("Go to the start of the diff"),
+      group: tuiText("VCS"),
       run() {
         clearPatchSelection()
         scroll?.scrollTo(0)
@@ -646,8 +648,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.last",
-      title: "Go to the end of the diff",
-      group: "VCS",
+      title: tuiText("Go to the end of the diff"),
+      group: tuiText("VCS"),
       run() {
         clearPatchSelection()
         if (scroll) scroll.scrollTo(scroll.scrollHeight)
@@ -655,40 +657,40 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.next_hunk",
-      title: "Jump to next diff hunk",
-      group: "VCS",
+      title: tuiText("Jump to next diff hunk"),
+      group: tuiText("VCS"),
       run() {
         jumpRelativeHunk(1)
       },
     },
     {
       id: "diff.previous_hunk",
-      title: "Jump to previous diff hunk",
-      group: "VCS",
+      title: tuiText("Jump to previous diff hunk"),
+      group: tuiText("VCS"),
       run() {
         jumpRelativeHunk(-1)
       },
     },
     {
       id: "diff.next_file",
-      title: "Jump to next diff file",
-      group: "VCS",
+      title: tuiText("Jump to next diff file"),
+      group: tuiText("VCS"),
       run() {
         jumpRelativePatchFile(1)
       },
     },
     {
       id: "diff.previous_file",
-      title: "Jump to previous diff file",
-      group: "VCS",
+      title: tuiText("Jump to previous diff file"),
+      group: tuiText("VCS"),
       run() {
         jumpRelativePatchFile(-1)
       },
     },
     {
       id: "diff.mark_reviewed",
-      title: "Toggle selected diff file reviewed",
-      group: "VCS",
+      title: tuiText("Toggle selected diff file reviewed"),
+      group: tuiText("VCS"),
       run() {
         const fileIndex = selectedFileIndex() ?? currentPatchFileIndex()
         if (fileIndex !== undefined && fileIndex === exhaustedFileIndex()) return
@@ -697,8 +699,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.toggle_file_tree",
-      title: "Toggle diff viewer file tree",
-      group: "VCS",
+      title: tuiText("Toggle diff viewer file tree"),
+      group: tuiText("VCS"),
       enabled: () => !compact(),
       run() {
         if (compact()) return
@@ -709,8 +711,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.single_patch",
-      title: "Toggle single patch view",
-      group: "VCS",
+      title: tuiText("Toggle single patch view"),
+      group: tuiText("VCS"),
       run() {
         setSelectedHunk(undefined)
         if (!singlePatch()) {
@@ -731,16 +733,16 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.switch_source",
-      title: "Switch diff viewer source",
-      group: "VCS",
+      title: tuiText("Switch diff viewer source"),
+      group: tuiText("VCS"),
       run() {
         openSwitchDiffDialog()
       },
     },
     {
       id: "diff.toggle_view",
-      title: "Toggle diff viewer split or unified view",
-      group: "VCS",
+      title: tuiText("Toggle diff viewer split or unified view"),
+      group: tuiText("VCS"),
       run() {
         if (!splitAvailable()) return
         setSelectedHunk(undefined)
@@ -751,8 +753,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.toggle_fullscreen",
-      title: "Toggle diff viewer full screen",
-      group: "VCS",
+      title: tuiText("Toggle diff viewer full screen"),
+      group: tuiText("VCS"),
       enabled: () => props.panel !== undefined,
       run: () => {
         const panel = props.panel
@@ -766,8 +768,8 @@ export function DiffViewerContent(props: {
     },
     {
       id: "diff.help",
-      title: "Show more diff viewer shortcuts",
-      group: "VCS",
+      title: tuiText("Show more diff viewer shortcuts"),
+      group: tuiText("VCS"),
       run() {
         openHelpDialog()
       },
@@ -775,8 +777,8 @@ export function DiffViewerContent(props: {
     // Specific diff bindings take precedence over app.exit's Ctrl+D binding.
     {
       id: "app.exit",
-      title: "Close diff viewer",
-      group: "VCS",
+      title: tuiText("Close diff viewer"),
+      group: tuiText("VCS"),
       run: close,
     },
   ]
@@ -784,7 +786,7 @@ export function DiffViewerContent(props: {
   const openSwitchDiffDialog = () => {
     dialog.show(() => (
       <DialogSelect<DiffMode | "base">
-        title="Diff source"
+        title={tuiText("Diff source")}
         skipFilter={true}
         renderFilter={false}
         current={mode()}
@@ -792,7 +794,7 @@ export function DiffViewerContent(props: {
           ...props.sources.map((source) => ({
             value: source,
             title: DIFF_SOURCES[source].label,
-            titleView: DIFF_SOURCES[source].label.padEnd(11),
+            titleView: Locale.padEnd(DIFF_SOURCES[source].label, 11),
             description: DIFF_SOURCES[source].description,
             onSelect() {
               dialog.clear()
@@ -802,10 +804,10 @@ export function DiffViewerContent(props: {
           ...(props.onChooseBase
             ? [
                 {
-                  title: "Base",
-                  titleView: "Base".padEnd(11),
+                  title: tuiText("Base"),
+                  titleView: Locale.padEnd(tuiText("Base"), 11),
                   value: "base" as const,
-                  description: props.sourceBase?.name ?? "Choose…",
+                  description: props.sourceBase?.name ?? tuiText("Choose…"),
                   onSelect: props.onChooseBase,
                 },
               ]
@@ -845,7 +847,7 @@ export function DiffViewerContent(props: {
         >
           {props.compact ? "?" : shortcut()}
           <Show when={!props.compact}>
-            <span style={props.muted ? {} : { fg: theme.text.muted }}> {props.label ?? "help"}</span>
+            <span style={props.muted ? {} : { fg: theme.text.muted }}> {props.label ?? tuiText("help")}</span>
           </Show>
         </text>
       )}
@@ -906,28 +908,30 @@ export function DiffViewerContent(props: {
         <Switch>
           <Match when={props.loading}>
             <box flexGrow={1} padding={2} paddingTop={compact() ? 1 : 2}>
-              <text fg={theme.text.muted}>Loading diff…</text>
+              <text fg={theme.text.muted}>{tuiText("Loading diff…")}</text>
             </box>
           </Match>
           <Match when={!props.loading && props.error}>
             <box flexGrow={1} padding={2} paddingTop={compact() ? 1 : 2}>
               <text fg={theme.text.feedback.error.base}>
                 {!props.sourceBase && needsBase(mode())
-                  ? "Could not load diff. Choose a base branch from Diff source, or select Uncommitted."
-                  : "Could not load diff. Reopen the diff viewer to try again."}
+                  ? tuiText("Could not load diff. Choose a base branch from Diff source, or select Uncommitted.")
+                  : tuiText("Could not load diff. Reopen the diff viewer to try again.")}
               </text>
             </box>
           </Match>
           <Match when={!props.loading && props.unavailable}>
             <box flexGrow={1} padding={2} paddingTop={compact() ? 1 : 2}>
               <text fg={theme.text.muted}>
-                Committed comparison unavailable without base metadata. Choose a base branch from Diff source.
+                {tuiText(
+                  "Committed comparison unavailable without base metadata. Choose a base branch from Diff source.",
+                )}
               </text>
             </box>
           </Match>
           <Match when={!props.loading && files().length === 0}>
             <box flexGrow={1} padding={2} paddingTop={compact() ? 1 : 2}>
-              <text fg={theme.text.muted}>No changes to show</text>
+              <text fg={theme.text.muted}>{tuiText("No changes to show")}</text>
             </box>
           </Match>
           <Match when={!props.loading}>
@@ -1042,7 +1046,7 @@ export function DiffViewerContent(props: {
                                   ✓
                                 </text>
                               </Show>
-                              <Show when={!image()} fallback={<text fg={theme.text.muted}>Image</text>}>
+                              <Show when={!image()} fallback={<text fg={theme.text.muted}>{tuiText("Image")}</text>}>
                                 <text flexShrink={0} fg={reviewed() ? theme.text.muted : theme.diff.text.added}>
                                   +{entry.file.additions}
                                 </text>
@@ -1068,10 +1072,14 @@ export function DiffViewerContent(props: {
                                   >
                                     <text fg={theme.text.muted}>
                                       {mode() === "committed" && image()
-                                        ? "Committed image preview unavailable. The working-tree image is not shown."
+                                        ? tuiText(
+                                            "Committed image preview unavailable. The working-tree image is not shown.",
+                                          )
                                         : entry.file.status === "deleted" && image()
-                                          ? "Deleted image. The previous revision is not available for preview."
-                                          : "No patch available for this file."}
+                                          ? tuiText(
+                                              "Deleted image. The previous revision is not available for preview.",
+                                            )
+                                          : tuiText("No patch available for this file.")}
                                     </text>
                                   </box>
                                 }
@@ -1159,10 +1167,12 @@ export function DiffViewerContent(props: {
             >
               {/* Without a prompt beside the viewer, closing is the way back to the session. */}
               <span>{props.context.keymap.shortcuts(docked() ? "pane.focus.left" : "diff.close")[0] ?? ""}</span>
-              <span style={focused() ? { fg: theme.text.muted } : {}}>{docked() ? " focus prompt" : " close"}</span>
+              <span style={focused() ? { fg: theme.text.muted } : {}}>
+                {docked() ? " " + tuiText("focus prompt") : " close"}
+              </span>
             </text>
             <box flexShrink={0}>
-              <HelpShortcut label="see all" muted={!focused()} />
+              <HelpShortcut label={tuiText("see all")} muted={!focused()} />
             </box>
           </box>
           <Show when={docked()}>
@@ -1226,38 +1236,46 @@ function DiffViewerHelpDialog(props: { context: Plugin.Context; single: boolean;
         .join(" / ")
   const groups = [
     {
-      title: "Review",
+      title: tuiText("Review"),
       rows: [
-        { shortcut: () => props.context.keymap.shortcuts("diff.next_file").join(" / "), label: "Next file" },
-        { shortcut: () => props.context.keymap.shortcuts("diff.previous_file").join(" / "), label: "Previous file" },
+        { shortcut: () => props.context.keymap.shortcuts("diff.next_file").join(" / "), label: tuiText("Next file") },
+        {
+          shortcut: () => props.context.keymap.shortcuts("diff.previous_file").join(" / "),
+          label: tuiText("Previous file"),
+        },
         {
           shortcut: shortcut("diff.mark_reviewed"),
-          label: props.single ? "Review + next / reopen" : "Review + collapse / reopen",
+          label: props.single ? tuiText("Review + next / reopen") : tuiText("Review + collapse / reopen"),
         },
-        { shortcut: shortcut("diff.next_hunk", "diff.previous_hunk"), label: "Next / previous change" },
-        { shortcut: () => "right-click", label: "File menu (heading or tree)" },
+        { shortcut: shortcut("diff.next_hunk", "diff.previous_hunk"), label: tuiText("Next / previous change") },
+        { shortcut: () => "right-click", label: tuiText("File menu (heading or tree)") },
       ],
     },
     {
-      title: "Scroll",
+      title: tuiText("Scroll"),
       rows: [
-        { shortcut: shortcut("diff.down", "diff.up"), label: "Down / up" },
-        { shortcut: shortcut("diff.half_page.down", "diff.half_page.up"), label: "Half page down / up" },
-        { shortcut: shortcut("diff.page.down", "diff.page.up"), label: "Page down / up" },
-        { shortcut: shortcut("diff.first", "diff.last"), label: "First / last" },
+        { shortcut: shortcut("diff.down", "diff.up"), label: tuiText("Down / up") },
+        { shortcut: shortcut("diff.half_page.down", "diff.half_page.up"), label: tuiText("Half page down / up") },
+        { shortcut: shortcut("diff.page.down", "diff.page.up"), label: tuiText("Page down / up") },
+        { shortcut: shortcut("diff.first", "diff.last"), label: tuiText("First / last") },
       ],
     },
     {
-      title: "View",
+      title: tuiText("View"),
       rows: [
-        { shortcut: shortcut("diff.toggle_view"), label: "Split / unified" },
-        { shortcut: shortcut("diff.single_patch"), label: "All files / single file" },
-        ...(props.tree ? [{ shortcut: shortcut("diff.toggle_file_tree"), label: "Show / hide file tree" }] : []),
-        { shortcut: shortcut("diff.switch_source"), label: "Switch diff source" },
-        ...(props.fullscreen
-          ? [{ shortcut: shortcut("diff.toggle_fullscreen"), label: "Full screen / split view" }]
+        { shortcut: shortcut("diff.toggle_view"), label: tuiText("Split / unified") },
+        { shortcut: shortcut("diff.single_patch"), label: tuiText("All files / single file") },
+        ...(props.tree
+          ? [{ shortcut: shortcut("diff.toggle_file_tree"), label: tuiText("Show / hide file tree") }]
           : []),
-        { shortcut: () => props.context.keymap.shortcuts("diff.close").join(" / "), label: "Close diff viewer" },
+        { shortcut: shortcut("diff.switch_source"), label: tuiText("Switch diff source") },
+        ...(props.fullscreen
+          ? [{ shortcut: shortcut("diff.toggle_fullscreen"), label: tuiText("Full screen / split view") }]
+          : []),
+        {
+          shortcut: () => props.context.keymap.shortcuts("diff.close").join(" / "),
+          label: tuiText("Close diff viewer"),
+        },
       ],
     },
   ]
@@ -1265,7 +1283,11 @@ function DiffViewerHelpDialog(props: { context: Plugin.Context; single: boolean;
   return (
     <DialogLayout
       header={
-        <DialogHeader title="Diff shortcuts" closeLabel="esc close" onClose={() => props.context.ui.dialog.clear()} />
+        <DialogHeader
+          title={tuiText("Diff shortcuts")}
+          closeLabel={tuiText("esc close")}
+          onClose={() => props.context.ui.dialog.clear()}
+        />
       }
     >
       <scrollbox
@@ -1292,7 +1314,7 @@ function DiffViewerHelpDialog(props: { context: Plugin.Context; single: boolean;
                   {(row) => (
                     <box flexDirection="row" gap={2}>
                       <text fg={theme.text.base} width={17} flexShrink={0}>
-                        {row.shortcut() || "unbound"}
+                        {row.shortcut() || tuiText("unbound")}
                       </text>
                       <text fg={theme.text.muted} flexGrow={1} minWidth={0}>
                         {row.label}
@@ -1316,9 +1338,9 @@ function Commands(props: { context: Plugin.Context }) {
     commands: [
       {
         id: "diff.open",
-        title: "Open diff viewer",
+        title: tuiText("Open diff viewer"),
         slash: { name: "diff" },
-        group: "VCS",
+        group: tuiText("VCS"),
         palette: true,
         run() {
           const route = props.context.ui.router.current()

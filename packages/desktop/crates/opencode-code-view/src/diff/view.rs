@@ -438,7 +438,7 @@ fn narrow_note(l: &CodeLook, file: &FileDiff, gutter: f32) -> El {
 
 #[allow(clippy::too_many_arguments)]
 fn narrow_gap<S: 'static>(p: &Pal, l: &CodeLook, gm: &GetMut<S>, f: usize, gap: usize, hidden: u32, expandable: bool, gutter: f32) -> El {
-    let label = if hidden == 1 { "1 unmodified line".to_owned() } else { format!("{hidden} unmodified lines") };
+    let label = opencode_i18n::plural!("rune.diff.unmodified", hidden);
     let (ty, mut inner) = (UI.lh(GAP_H), row().key("inner").h(GAP_H).center_y().gap(l.adv));
     if hidden > 0 && expandable {
         let (gm1, gm2, dir) = (gm.clone(), gm.clone(), if gap == 0 { Expand::Up } else { Expand::Down });

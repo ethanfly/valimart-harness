@@ -1,3 +1,4 @@
+import { pluralSuffix, tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import { contextUsage, formatContextUsage } from "../../util/session"
@@ -28,11 +29,11 @@ export function PromptFooter(props: {
       ? busyCounts({ data: props.context.data, sessionID: props.sessionID, location: props.context.location })
       : { scripts: 0, images: 0, videos: 0, subagents: 0, shells: 0 },
   )
-  const scripts = createMemo(() => label(counts().scripts, "script"))
-  const images = createMemo(() => label(counts().images, "image"))
-  const videos = createMemo(() => label(counts().videos, "video"))
-  const subagents = createMemo(() => label(counts().subagents, "subagent"))
-  const shells = createMemo(() => label(counts().shells, "shell"))
+  const scripts = createMemo(() => label(counts().scripts, tuiText("script")))
+  const images = createMemo(() => label(counts().images, tuiText("image")))
+  const videos = createMemo(() => label(counts().videos, tuiText("video")))
+  const subagents = createMemo(() => label(counts().subagents, tuiText("subagent")))
+  const shells = createMemo(() => label(counts().shells, tuiText("shell")))
   const status = createMemo(() => {
     if (!props.sessionID) return { core: [] as string[], extras: [] as string[] }
     const session = props.context.data.session.get(props.sessionID)
@@ -49,8 +50,10 @@ export function PromptFooter(props: {
       totalCost > 0 ? money.format(totalCost) : undefined,
     ].filter((item): item is string => Boolean(item))
     const extras = [
-      usage?.cacheHitPercent !== undefined && !usage.coldStart ? `${usage.cacheHitPercent}% cache` : undefined,
-      subagentCost > 0 ? `${money.format(subagentCost)} sub` : undefined,
+      usage?.cacheHitPercent !== undefined && !usage.coldStart
+        ? tuiText("{0}% cache", usage.cacheHitPercent)
+        : undefined,
+      subagentCost > 0 ? tuiText("{0} sub", money.format(subagentCost)) : undefined,
     ].filter((item): item is string => Boolean(item))
     return { core, extras }
   })
@@ -71,7 +74,7 @@ export function PromptFooter(props: {
       width: Math.max(0, dimensions().width - 8),
       core: items.core,
       extras: items.extras,
-      shortcuts: command ? [`${command} commands`] : [],
+      shortcuts: command ? [tuiText("{0} commands", command)] : [],
     })
   })
 
@@ -122,7 +125,7 @@ export function PromptFooter(props: {
               flexShrink={0}
             >
               {shortcut("agent.cycle")}{" "}
-              <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>agents</span>
+              <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>{tuiText("agents")}</span>
             </text>
           </Match>
         </Switch>
@@ -134,7 +137,7 @@ export function PromptFooter(props: {
             flexShrink={0}
           >
             {shortcut("command.palette.show")}{" "}
-            <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>commands</span>
+            <span style={interactive() ? { fg: props.context.theme.text.muted } : {}}>{tuiText("commands")}</span>
           </text>
         </Show>
       </Match>
@@ -142,7 +145,7 @@ export function PromptFooter(props: {
         <text fg={props.context.theme.text.base} flexShrink={0}>
           esc{" "}
           <span style={{ fg: props.context.theme.text.muted }}>
-            {dimensions().width < 44 ? "shell" : "exit shell mode"}
+            {dimensions().width < 44 ? tuiText("shell") : tuiText("exit shell mode")}
           </span>
         </text>
       </Match>
@@ -195,5 +198,5 @@ function promptFooterLayout(input: { width: number; core: string[]; extras: stri
 }
 
 function label(count: number, noun: string) {
-  return count ? `${count} ${noun}${count === 1 ? "" : "s"}` : undefined
+  return count ? `${count} ${noun}${pluralSuffix(count)}` : undefined
 }

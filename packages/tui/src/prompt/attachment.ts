@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { PromptInput } from "@opencode/schema"
 
 type PromptFile = PromptInput.FileAttachment
@@ -13,10 +14,10 @@ type ProjectedFile = Readonly<
 >
 
 function attachmentKind(uri: string) {
-  if (uri.startsWith("data:image/")) return "Image"
+  if (uri.startsWith("data:image/")) return tuiText("Image")
   if (uri.startsWith("data:application/pdf;")) return "PDF"
   // A pasted local video stays a file until the prompt is sent.
-  if (uri.startsWith("data:video/") || /^file:.*\.(mp4|mov|m4v)$/i.test(uri)) return "Video"
+  if (uri.startsWith("data:video/") || /^file:.*\.(mp4|mov|m4v)$/i.test(uri)) return tuiText("Video")
   return undefined
 }
 
@@ -78,7 +79,7 @@ export function deduplicateVisibleImages<T extends ProjectedFile>(files: readonl
 
 export function promptAttachmentLabel(files: readonly PromptFile[] | undefined, file: PromptFileIdentity) {
   const kind = attachmentKind(file.uri)
-  if (!kind) throw new Error(`Unsupported inline attachment: ${file.uri}`)
+  if (!kind) throw new Error(tuiText("Unsupported inline attachment: {0}", file.uri))
   const metadata = attachmentMetadata(file)
   const existing =
     kind === "Image"

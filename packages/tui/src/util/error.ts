@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import { isRecord } from "./record"
 
 type ConfigIssue = { message: string; path: string[] }
@@ -22,26 +23,34 @@ export function cliErrorMessage(input: unknown): string | undefined {
       ? model.suggestions.filter((item): item is string => typeof item === "string")
       : []
     return [
-      `Model not found: ${field(model, "providerID")}/${field(model, "modelID")}`,
-      ...(suggestions.length ? ["Did you mean: " + suggestions.join(", ")] : []),
-      "Try: `opencode models` to list available models",
-      "Or check your config (opencode.json) provider/model names",
+      tuiText("Model not found: {0}/{1}", field(model, "providerID"), field(model, "modelID")),
+      ...(suggestions.length ? [tuiText("Did you mean:") + " " + suggestions.join(", ")] : []),
+      tuiText("Try: `opencode models` to list available models"),
+      tuiText("Or check your config (opencode.json) provider/model names"),
     ].join("\n")
   }
 
   const provider = configData(input, "ProviderInitError")
   if (provider)
-    return `Failed to initialize provider "${field(provider, "providerID")}". Check credentials and configuration.`
+    return tuiText(
+      'Failed to initialize provider "{0}". Check credentials and configuration.',
+      field(provider, "providerID"),
+    )
 
   const json = configData(input, "ConfigJsonError")
   if (json) {
     const message = field(json, "message")
-    return `Config file at ${field(json, "path")} is not valid JSON(C)` + (message ? `: ${message}` : "")
+    return tuiText("Config file at {0} is not valid JSON(C)", field(json, "path")) + (message ? `: ${message}` : "")
   }
 
   const directory = configData(input, "ConfigDirectoryTypoError")
   if (directory) {
-    return `Directory "${field(directory, "dir")}" in ${field(directory, "path")} is not valid. Rename the directory to "${field(directory, "suggestion")}" or remove it. This is a common typo.`
+    return tuiText(
+      'Directory "{0}" in {1} is not valid. Rename the directory to "{2}" or remove it. This is a common typo.',
+      field(directory, "dir"),
+      field(directory, "path"),
+      field(directory, "suggestion"),
+    )
   }
 
   const frontmatter = configData(input, "ConfigFrontmatterError")
@@ -62,7 +71,8 @@ export function cliErrorMessage(input: unknown): string | undefined {
         })
       : []
     return [
-      `Configuration is invalid${path && path !== "config" ? ` at ${path}` : ""}` + (message ? `: ${message}` : ""),
+      tuiText("Configuration is invalid{0}", path && path !== "config" ? tuiText(" at {0}", path) : "") +
+        (message ? `: ${message}` : ""),
       ...issues.map((issue) => "↳ " + issue.message + " " + issue.path.join(".")),
     ].join("\n")
   }
@@ -105,13 +115,13 @@ export function errorFormat(error: unknown): string {
         const str = String(error)
         if (str && str !== "[object Object]") return str
         const ctor = error.constructor?.name
-        const prefix = ctor && ctor !== "Object" ? ctor : "Error"
+        const prefix = ctor && ctor !== "Object" ? ctor : tuiText("Error")
         const names = Object.getOwnPropertyNames(error)
-        return names.length === 0 ? `${prefix} (no message)` : `${prefix} { ${names.join(", ")} }`
+        return names.length === 0 ? tuiText("{0} (no message)", prefix) : `${prefix} { ${names.join(", ")} }`
       }
       return json
     } catch {
-      return "Unexpected error (unserializable)"
+      return tuiText("Unexpected error (unserializable)")
     }
   }
 
@@ -137,5 +147,5 @@ export function errorMessage(error: unknown): string {
 
   const formatted = errorFormat(error)
   if (formatted) return formatted
-  return "unknown error"
+  return tuiText("unknown error")
 }

@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { ProgramStatus, ProgramStatusKind } from "@opentui/core"
 import { createHash } from "node:crypto"
 import { createEffect, onCleanup } from "solid-js"
@@ -59,14 +60,14 @@ function root(sessions: PendingSession[]): ProgramStatus {
       state: "blocked",
       kind: blocked.every((session) => session.kind === blocked[0].kind) ? blocked[0].kind : undefined,
       app: APP,
-      message: `${blocked.length} sessions need input`,
+      message: tuiText("{0} sessions need input", blocked.length),
     }
   for (const state of ["working", "error", "done"] as const) {
     const matches = sessions.filter((session) => session.state === state)
     if (matches.length === 1) return record(matches[0])
     if (matches.length > 1) {
       const label = state === "error" ? "failed" : state
-      return { state, app: APP, message: `${matches.length} sessions ${label}` }
+      return { state, app: APP, message: tuiText("{0} sessions {1}", matches.length, label) }
     }
   }
   return { state: "idle", app: APP }

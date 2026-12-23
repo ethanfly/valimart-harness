@@ -4,6 +4,7 @@
 import { createCliRenderer, RGBA, TextAttributes, type CliRenderer } from "@opentui/core"
 import { render, useTerminalDimensions } from "@opentui/solid"
 import { OPENCODE_VERSION } from "../version"
+import { cliText } from "../ui/messages.zh"
 import "@opencode/tui/component/spinner-renderable"
 import { SPINNER_FRAMES } from "@opencode/tui/component/spinner"
 import { go } from "@opencode/tui/logo"
@@ -22,7 +23,11 @@ import {
   untrack,
 } from "solid-js"
 
-const stages = ["Keeping your session safe", "Starting the new background service", "Loading Valimart"] as const
+const stages = [
+  cliText("Keeping your session safe"),
+  cliText("Starting the new background service"),
+  cliText("Loading Valimart"),
+] as const
 const stageFloor = 480
 const transitionDuration = 420
 const completionHold = 650
@@ -41,7 +46,7 @@ export const make = (): Handle => {
     begin: (from) => {
       if (!process.stdout.isTTY || !process.stdin.isTTY) return false
       session ??= open(from).catch(() => {
-        process.stderr.write("Restarting background server (version mismatch)...\n")
+        process.stderr.write(cliText("Restarting background server (version mismatch)...") + "\n")
         return undefined
       })
       return true
@@ -328,25 +333,25 @@ function UpdateFooter(props: {
   const runningHeader = () =>
     phrase(
       ["Valimart", colors.muted, true],
-      ["is updating", colors.muted],
+      [cliText("is updating"), colors.muted],
       ...(props.from
         ? ([
-            ["from", colors.muted],
+            [cliText("from"), colors.muted],
             [props.from, colors.accentDim],
           ] as const)
         : []),
-      ["to", colors.muted],
+      [cliText("to"), colors.muted],
       [OPENCODE_VERSION, colors.accent],
     )
   const completedHeader = phrase(
     ["Valimart", colors.muted, true],
-    ["updated to", colors.muted],
+    [cliText("updated to"), colors.muted],
     [OPENCODE_VERSION, colors.accent],
   )
-  const pausedHeader = phrase(["Valimart", colors.muted, true], ["update paused", colors.muted])
+  const pausedHeader = phrase(["Valimart", colors.muted, true], [cliText("update paused"), colors.muted])
   const outcomeStatus = () =>
     props.outcome() === "success"
-      ? [...styled("✓", colors.success), ...styled(" Ready", colors.text)]
+      ? [...styled("✓", colors.success), ...styled(cliText(" Ready"), colors.text)]
       : [...styled("!", colors.error), ...styled(" " + props.failure(), colors.text)]
   let previousStage: string = stages[0]
   createEffect(

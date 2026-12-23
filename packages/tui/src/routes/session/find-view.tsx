@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import {
   CodeRenderable,
   StyledText,
@@ -51,9 +52,14 @@ export function FindBar(props: {
   Keymap.createLayer(() => ({
     mode: FIND_MODE,
     commands: [
-      { bind: "return,down", title: "Next match", group: "Find", run: () => props.onMove(1) },
-      { bind: "shift+return,up", title: "Previous match", group: "Find", run: () => props.onMove(-1) },
-      { bind: "escape", title: "Close find", group: "Find", run: props.onClose },
+      { bind: "return,down", title: tuiText("Next match"), group: tuiText("Find"), run: () => props.onMove(1) },
+      {
+        bind: "shift+return,up",
+        title: tuiText("Previous match"),
+        group: tuiText("Find"),
+        run: () => props.onMove(-1),
+      },
+      { bind: "escape", title: tuiText("Close find"), group: tuiText("Find"), run: props.onClose },
     ],
   }))
 
@@ -88,7 +94,7 @@ export function FindBar(props: {
             ref={input}
             width="100%"
             onInput={props.onInput}
-            placeholder="Find in session..."
+            placeholder={tuiText("Find in session...")}
             placeholderColor={theme.text.muted}
             backgroundColor="transparent"
             focusedBackgroundColor="transparent"
@@ -99,11 +105,11 @@ export function FindBar(props: {
           />
           <box flexDirection="row" flexShrink={0} paddingTop={1}>
             <text fg={theme.text.base} wrapMode="none">
-              Find
+              {tuiText("Find")}
               <Show when={props.query}>
                 <span style={{ fg: theme.text.muted }}>
                   {" · "}
-                  {props.count ? `${props.index + 1} of ${props.count}` : "No matches"}
+                  {props.count ? tuiText("{0} of {1}", props.index + 1, props.count) : tuiText("No matches")}
                 </span>
               </Show>
             </text>
@@ -127,14 +133,14 @@ export function FindBar(props: {
       <box width="100%" height={1} flexDirection="row" justifyContent="flex-end" gap={2}>
         <Show when={dimensions().width >= 50}>
           <text fg={theme.text.base} wrapMode="none" flexShrink={0}>
-            enter <span style={{ fg: theme.text.muted }}>next</span>
+            enter <span style={{ fg: theme.text.muted }}>{tuiText("next")}</span>
           </text>
           <text fg={theme.text.base} wrapMode="none" flexShrink={0}>
-            shift+enter <span style={{ fg: theme.text.muted }}>previous</span>
+            shift+enter <span style={{ fg: theme.text.muted }}>{tuiText("previous")}</span>
           </text>
         </Show>
         <text fg={theme.text.base} wrapMode="none" flexShrink={0}>
-          esc <span style={{ fg: theme.text.muted }}>close</span>
+          esc <span style={{ fg: theme.text.muted }}>{tuiText("close")}</span>
         </text>
       </box>
     </box>

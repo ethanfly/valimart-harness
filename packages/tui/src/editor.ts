@@ -1,3 +1,4 @@
+import { tuiText } from "./util/i18n"
 import type { CliRenderer } from "@opentui/core"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { readFile, rm, writeFile } from "node:fs/promises"
@@ -13,7 +14,7 @@ type EditorStdio = "inherit" | "pipe" | "ignore" | number | Stream
 
 export async function openEditor(input: { value: string; renderer: CliRenderer; cwd?: string; stdin?: EditorStdio }) {
   const editor = process.env.VISUAL || process.env.EDITOR
-  if (!editor) throw new Error("Set $VISUAL or $EDITOR to open an external editor")
+  if (!editor) throw new Error(tuiText("Set $VISUAL or $EDITOR to open an external editor"))
   const file = path.join(os.tmpdir(), `${Date.now()}.md`)
   await writeFile(file, input.value)
   await input.renderer.suspend()
@@ -28,7 +29,11 @@ export async function openEditor(input: { value: string; renderer: CliRenderer; 
       child.on("error", reject)
       child.on("exit", (code, signal) => {
         if (code === 0) return resolve()
-        reject(new Error(`Editor exited with ${signal ? `signal ${signal}` : `code ${code}`}`))
+        reject(
+          new Error(
+            tuiText("Editor exited with {0}", signal ? tuiText("signal {0}", signal) : tuiText("code {0}", code)),
+          ),
+        )
       })
     })
     return (await readFile(file, "utf8")) || undefined

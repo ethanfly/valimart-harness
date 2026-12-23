@@ -65,5 +65,16 @@
   "zoom.percent": "{{percent}}%",
   "link.copy": "复制链接",
   "history.clear": "清除历史记录",
-  "extensions.compat.feature.management": "管理其他扩展程序"
+  "extensions.compat.feature.management": "管理其他扩展程序",
+  "tab.mute": "将标签页静音",
+  "tab.unmute": "取消标签页静音",
+  "command.muteAll": "将所有浏览器标签页静音",
+  "command.unmuteAll": "取消所有浏览器标签页的静音",
+  "command.playing": "转到正在播放音频的浏览器标签页",
+  "zoom.resetHint": "页面缩放 {{percent}}%，点击重置为 100%",
+  "settings.sound.title": "声音",
+  "settings.sound.muteAgent.title": "将智能体打开的网页静音",
+  "settings.sound.muteAgent.description": "点击标签页上的扬声器图标可取消静音",
+  "settings.sound.muteHidden.title": "将不可见的标签页静音",
+  "settings.sound.muteHidden.description": "网页会继续静音播放，切回该标签页后恢复声音"
 }

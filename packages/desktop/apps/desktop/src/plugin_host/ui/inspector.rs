@@ -440,7 +440,7 @@ fn inspector_card(p: &Pal, lp: &Plugin, session: &InspectorSession) -> El {
         .child(logs_pane(p, &lp.manifest.id, &lines, last_error.is_some()))
         .child(rule(0.5, p.border))
         .child(repl_bar(p, lp, session));
-    dialog_shell(p, format!("{} — {}", t!("rune.plugins.inspector.title"), lp.manifest.name), inner)
+    dialog_shell(p, format!("{} — {}", t!("rune.plugins.inspector.title"), super::labels::name(lp)), inner)
 }
 
 fn missing_card(p: &Pal, plugin_id: &str) -> El {
@@ -491,7 +491,7 @@ fn header(p: &Pal, lp: &Plugin) -> El {
     header_row(
         p,
         vec![
-            text(lp.manifest.name.clone()).font(TITLE).color(p.text),
+            text(super::labels::name(lp).to_owned()).font(TITLE).color(p.text),
             rune::el::text_fmt(format_args!("v{}", lp.manifest.version)).font(VERSION).color(p.muted),
             status_pill,
         ],

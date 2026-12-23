@@ -700,7 +700,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
             return Ok(col().key(key).w_full().grow(1.0).min_h(0.0).fill(pal.bg_base));
         }
         crate::files::split::request_load_from_render(app, false);
-        Ok(crate::files::split::render_lazy(app, &pal, &key, "Files", false, |m| {
+        Ok(crate::files::split::render_lazy(app, &pal, &key, opencode_i18n::t!("desktop.dialog.files"), false, |m| {
             (m.files_view)(app, &pal, &sid, &path, tab_scoped)
         }))
     })

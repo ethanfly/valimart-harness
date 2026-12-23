@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { OpenCodeClient, OpenCodeEvent } from "@opencode/client"
 import { createClientConnection, createPersistentPtyClient } from "@opencode/client/solid"
 import { createGlobalEmitter } from "@solid-primitives/event-bus"
@@ -68,7 +69,7 @@ export const {
         return headers
       },
       get persistentPty() {
-        if (!persistentPty) throw new Error("Persistent terminal server endpoint is unavailable")
+        if (!persistentPty) throw new Error(tuiText("Persistent terminal server endpoint is unavailable"))
         return persistentPty
       },
       event: {

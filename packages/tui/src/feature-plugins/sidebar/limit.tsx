@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, Show } from "solid-js"
 import { useUsageLimits } from "../../component/usage"
@@ -25,10 +26,10 @@ export function SidebarLimit(props: { context: Plugin.Context }) {
       {(value) => (
         <box>
           <text fg={theme.text.base}>
-            <b>Limit</b>
+            <b>{tuiText("Limit")}</b>
           </text>
           <text fg={value().danger ? theme.text.feedback.error.base : theme.text.muted}>
-            {formatDollars(value().left)} remaining
+            {formatDollars(value().left)} {tuiText("remaining")}
           </text>
         </box>
       )}

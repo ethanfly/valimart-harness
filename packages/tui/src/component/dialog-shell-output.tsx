@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { isShellNotFoundError, type LocationRef, type ShellInfo } from "@opencode/client"
@@ -77,7 +78,11 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
         .catch((cause: unknown) => {
           if (disposed) return
           missing = isShellNotFoundError(cause)
-          setError(missing ? "Shell output is no longer available." : "Unable to read shell output. Retrying…")
+          setError(
+            missing
+              ? tuiText("Shell output is no longer available.")
+              : tuiText("Unable to read shell output. Retrying…"),
+          )
         })
         .then((more) => {
           // Poll only while the viewer is open, including after exit so the final
@@ -93,10 +98,10 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
   })
 
   const status = () => {
-    if (info().status === "running") return "Running"
-    if (info().status === "timeout") return "Timed out"
-    if (info().status === "killed") return "Killed"
-    return info().exit === undefined ? "Exited" : `Exited · code ${info().exit}`
+    if (info().status === "running") return tuiText("Running")
+    if (info().status === "timeout") return tuiText("Timed out")
+    if (info().status === "killed") return tuiText("Killed")
+    return info().exit === undefined ? tuiText("Exited") : tuiText("Exited · code {0}", info().exit)
   }
 
   const copy = (kind: "command" | "output") => {
@@ -110,24 +115,39 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
 
   const copyAction = (kind: "command" | "output", key: string) =>
     copied() === kind
-      ? { title: "✓ copied", color: theme.text.feedback.success.base, onTrigger: () => copy(kind) }
-      : { title: `copy ${kind}`, key, onTrigger: () => copy(kind) }
+      ? { title: tuiText("✓ copied"), color: theme.text.feedback.success.base, onTrigger: () => copy(kind) }
+      : { title: tuiText("copy {0}", kind), key, onTrigger: () => copy(kind) }
 
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
       ...(newDesigns()
         ? [
-            { bind: "c", title: "Copy command", group: "Shell", run: () => copy("command") },
-            { bind: "o", title: "Copy output", group: "Shell", run: () => copy("output") },
+            { bind: "c", title: tuiText("Copy command"), group: tuiText("Shell"), run: () => copy("command") },
+            { bind: "o", title: tuiText("Copy output"), group: tuiText("Shell"), run: () => copy("output") },
           ]
         : []),
-      { bind: "up", title: "Scroll output up", group: "Shell", run: () => scroll?.scrollBy(-1) },
-      { bind: "down", title: "Scroll output down", group: "Shell", run: () => scroll?.scrollBy(1) },
-      { bind: "pageup", title: "Previous output page", group: "Shell", run: () => scroll?.scrollBy(-height()) },
-      { bind: "pagedown", title: "Next output page", group: "Shell", run: () => scroll?.scrollBy(height()) },
-      { bind: "home", title: "First loaded output", group: "Shell", run: () => scroll?.scrollTo(0) },
-      { bind: "end", title: "Follow shell output", group: "Shell", run: () => scroll?.scrollTo(Infinity) },
+      { bind: "up", title: tuiText("Scroll output up"), group: tuiText("Shell"), run: () => scroll?.scrollBy(-1) },
+      { bind: "down", title: tuiText("Scroll output down"), group: tuiText("Shell"), run: () => scroll?.scrollBy(1) },
+      {
+        bind: "pageup",
+        title: tuiText("Previous output page"),
+        group: tuiText("Shell"),
+        run: () => scroll?.scrollBy(-height()),
+      },
+      {
+        bind: "pagedown",
+        title: tuiText("Next output page"),
+        group: tuiText("Shell"),
+        run: () => scroll?.scrollBy(height()),
+      },
+      { bind: "home", title: tuiText("First loaded output"), group: tuiText("Shell"), run: () => scroll?.scrollTo(0) },
+      {
+        bind: "end",
+        title: tuiText("Follow shell output"),
+        group: tuiText("Shell"),
+        run: () => scroll?.scrollTo(Infinity),
+      },
     ],
   }))
 
@@ -138,7 +158,7 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
           gap={dimensions().width < 60 ? 1 : 2}
           titleView={
             <text fg={theme.text.base} attributes={TextAttributes.BOLD} flexGrow={1}>
-              Shell output
+              {tuiText("Shell output")}
             </text>
           }
         >
@@ -148,7 +168,7 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
       footer={{
         actions: {
           primary: [
-            { title: "follow", key: "end", onTrigger: () => scroll?.scrollTo(Infinity) },
+            { title: tuiText("follow"), key: "end", onTrigger: () => scroll?.scrollTo(Infinity) },
             copyAction("command", "c"),
             copyAction("output", "o"),
           ],
@@ -158,9 +178,9 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
         <DialogFooter
           actions={{
             secondary: [
-              { title: "scroll", key: "↑/↓" },
-              { title: "follow", key: "end" },
-              { title: "back", key: "esc" },
+              { title: tuiText("scroll"), key: "↑/↓" },
+              { title: tuiText("follow"), key: "end" },
+              { title: tuiText("back"), key: "esc" },
             ],
           }}
         />
@@ -171,7 +191,7 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
           {props.shell.command}
         </text>
         <Show when={omitted()}>
-          <text fg={theme.text.muted}>Earlier output omitted · showing recent output</text>
+          <text fg={theme.text.muted}>{tuiText("Earlier output omitted · showing recent output")}</text>
         </Show>
         <scrollbox
           id="shell-output-scroll"
@@ -184,8 +204,8 @@ export function DialogShellOutput(props: { shell: ShellInfo; location: LocationR
           <text fg={theme.text.base} wrapMode="word">
             {text() ||
               (output() === undefined
-                ? "Loading output…"
-                : "No captured output. Output redirected to files is not shown here.")}
+                ? tuiText("Loading output…")
+                : tuiText("No captured output. Output redirected to files is not shown here."))}
           </text>
         </scrollbox>
         <Show when={error()}>

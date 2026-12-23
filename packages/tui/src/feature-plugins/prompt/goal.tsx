@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import type { Plugin } from "@opencode/plugin/tui"
 import { Goal } from "@opencode/schema/goal"
 import type { ScrollBoxRenderable } from "@opentui/core"
@@ -58,8 +59,8 @@ function goalColor(theme: Plugin.Context["theme"], goal: Goal.State) {
 }
 
 function goalLabel(goal: Goal.State) {
-  if (goal.status === "paused") return "goal paused"
-  if (goal.status === "complete") return "goal met"
+  if (goal.status === "paused") return tuiText("goal paused")
+  if (goal.status === "complete") return tuiText("goal met")
   return "goal"
 }
 
@@ -97,7 +98,7 @@ export function GoalStatus(props: {
 /** Opens the goal dialog for a Session, or explains how to start one. */
 function showGoal(context: Plugin.Context, sessionID: string, goal: Accessor<Goal.State | undefined>) {
   if (!goal()) {
-    context.ui.toast.show({ message: "No goal is set. Start one with /goal <objective>.", variant: "info" })
+    context.ui.toast.show({ message: tuiText("No goal is set. Start one with /goal <objective>."), variant: "info" })
     return
   }
   context.ui.dialog.show(() => <GoalDialog context={context} sessionID={sessionID} goal={goal} />)
@@ -131,7 +132,7 @@ export function GoalDialog(props: {
     if (text === "clear") props.context.ui.dialog.clear()
     void props.context.client.session.command({ sessionID: props.sessionID, name: "goal", text }).catch((error) =>
       props.context.ui.toast.show({
-        title: "Failed to update the goal",
+        title: tuiText("Failed to update the goal"),
         message: error instanceof Error ? error.message : String(error),
         variant: "error",
       }),
@@ -141,9 +142,9 @@ export function GoalDialog(props: {
     const current = goal()
     if (!current) return []
     return [
-      ...(current.status === "active" ? [{ title: "pause", key: "p", onTrigger: () => run("pause") }] : []),
-      ...(current.status === "paused" ? [{ title: "resume", key: "r", onTrigger: () => run("resume") }] : []),
-      { title: "clear", key: "x", onTrigger: () => run("clear") },
+      ...(current.status === "active" ? [{ title: tuiText("pause"), key: "p", onTrigger: () => run("pause") }] : []),
+      ...(current.status === "paused" ? [{ title: tuiText("resume"), key: "r", onTrigger: () => run("resume") }] : []),
+      { title: tuiText("clear"), key: "x", onTrigger: () => run("clear") },
     ]
   })
 
@@ -152,30 +153,56 @@ export function GoalDialog(props: {
     commands: [
       {
         bind: "p",
-        title: "Pause goal",
-        group: "Dialog",
+        title: tuiText("Pause goal"),
+        group: tuiText("Dialog"),
         enabled: goal()?.status === "active",
         run: () => run("pause"),
       },
       {
         bind: "r",
-        title: "Resume goal",
-        group: "Dialog",
+        title: tuiText("Resume goal"),
+        group: tuiText("Dialog"),
         enabled: goal()?.status === "paused",
         run: () => run("resume"),
       },
-      { bind: "x", title: "Clear goal", group: "Dialog", enabled: goal() !== undefined, run: () => run("clear") },
-      ...["up", "k"].map((bind) => ({ bind, title: "Scroll up", group: "Dialog", run: () => scroll()?.scrollBy(-1) })),
+      {
+        bind: "x",
+        title: tuiText("Clear goal"),
+        group: tuiText("Dialog"),
+        enabled: goal() !== undefined,
+        run: () => run("clear"),
+      },
+      ...["up", "k"].map((bind) => ({
+        bind,
+        title: tuiText("Scroll up"),
+        group: tuiText("Dialog"),
+        run: () => scroll()?.scrollBy(-1),
+      })),
       ...["down", "j"].map((bind) => ({
         bind,
-        title: "Scroll down",
-        group: "Dialog",
+        title: tuiText("Scroll down"),
+        group: tuiText("Dialog"),
         run: () => scroll()?.scrollBy(1),
       })),
-      { bind: "pageup", title: "Previous page", group: "Dialog", run: () => scroll()?.scrollBy(-maxHeight()) },
-      { bind: "pagedown", title: "Next page", group: "Dialog", run: () => scroll()?.scrollBy(maxHeight()) },
-      { bind: "home", title: "Scroll to top", group: "Dialog", run: () => scroll()?.scrollTo(0) },
-      { bind: "end", title: "Scroll to bottom", group: "Dialog", run: () => scroll()?.scrollTo(Infinity) },
+      {
+        bind: "pageup",
+        title: tuiText("Previous page"),
+        group: tuiText("Dialog"),
+        run: () => scroll()?.scrollBy(-maxHeight()),
+      },
+      {
+        bind: "pagedown",
+        title: tuiText("Next page"),
+        group: tuiText("Dialog"),
+        run: () => scroll()?.scrollBy(maxHeight()),
+      },
+      { bind: "home", title: tuiText("Scroll to top"), group: tuiText("Dialog"), run: () => scroll()?.scrollTo(0) },
+      {
+        bind: "end",
+        title: tuiText("Scroll to bottom"),
+        group: tuiText("Dialog"),
+        run: () => scroll()?.scrollTo(Infinity),
+      },
     ],
   }))
 
@@ -183,7 +210,7 @@ export function GoalDialog(props: {
     <Show when={goal()}>
       {(current) => (
         <DialogLayout
-          header={<DialogHeader title="Goal" />}
+          header={<DialogHeader title={tuiText("Goal")} />}
           footer={{ actions: { primary: actions() } }}
           legacyFooter={<DialogFooter actions={{ primary: actions() }} />}
         >
@@ -198,7 +225,12 @@ export function GoalDialog(props: {
               <text fg={theme.text.base}>{current().objective}</text>
               <box>
                 <text fg={goalColor(theme, current())} wrapMode="none">
-                  ◎ {current().status === "active" ? "Active" : current().status === "paused" ? "Paused" : "Met"}
+                  ◎{" "}
+                  {current().status === "active"
+                    ? tuiText("Active")
+                    : current().status === "paused"
+                      ? tuiText("Paused")
+                      : tuiText("Met")}
                 </text>
                 <Show when={current().reason}>{(reason) => <text fg={theme.text.muted}>{reason()}</text>}</Show>
               </box>

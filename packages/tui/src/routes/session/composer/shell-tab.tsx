@@ -1,3 +1,4 @@
+import { tuiText } from "../../../util/i18n"
 import { createMemo, For, Show, createEffect, onMount, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { TextAttributes, ScrollBoxRenderable } from "@opentui/core"
@@ -49,12 +50,12 @@ export function ShellTab(props: { sessionID: string }) {
   onMount(() => {
     const cleanup = composer.register({
       id: "shell",
-      label: "Shell",
+      label: tuiText("Shell"),
       hints: () =>
         selectedEntry()
           ? [
-              { label: "output", shortcut: shortcuts.get("composer.shell.select") ?? "" },
-              { label: "kill", shortcut: shortcuts.get("composer.shell.kill") ?? "" },
+              { label: tuiText("output"), shortcut: shortcuts.get("composer.shell.select") ?? "" },
+              { label: tuiText("kill"), shortcut: shortcuts.get("composer.shell.kill") ?? "" },
             ]
           : [],
     })
@@ -68,8 +69,8 @@ export function ShellTab(props: { sessionID: string }) {
     commands: [
       {
         id: "composer.shell.up",
-        title: "Previous shell",
-        group: "Composer",
+        title: tuiText("Previous shell"),
+        group: tuiText("Composer"),
         run() {
           if (store.selected === 0) {
             composer.close()
@@ -80,8 +81,8 @@ export function ShellTab(props: { sessionID: string }) {
       },
       {
         id: "composer.shell.down",
-        title: "Next shell",
-        group: "Composer",
+        title: tuiText("Next shell"),
+        group: tuiText("Composer"),
         run() {
           const list = entries()
           if (list.length === 0) return
@@ -90,14 +91,14 @@ export function ShellTab(props: { sessionID: string }) {
       },
       {
         id: "composer.shell.select",
-        title: "View shell output",
-        group: "Composer",
+        title: tuiText("View shell output"),
+        group: tuiText("Composer"),
         run: open,
       },
       {
         id: "composer.shell.kill",
-        title: "Kill shell command",
-        group: "Composer",
+        title: tuiText("Kill shell command"),
+        group: tuiText("Composer"),
         run() {
           const entry = selectedEntry()
           if (!entry) return
@@ -113,7 +114,7 @@ export function ShellTab(props: { sessionID: string }) {
   return (
     <Show when={composer.active("shell")}>
       <scrollbox scrollbarOptions={{ visible: false }} maxHeight={5} ref={(r: ScrollBoxRenderable) => (scroll = r)}>
-        <Show when={entries().length > 0} fallback={<text fg={theme.text.muted}> No shell commands</text>}>
+        <Show when={entries().length > 0} fallback={<text fg={theme.text.muted}> {tuiText("No shell commands")}</text>}>
           <For each={entries()}>
             {(shell, index) => {
               const active = createMemo(() => index() === store.selected)

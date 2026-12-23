@@ -6,7 +6,7 @@ use crate::pickers::PickerHost as _;
 use rune::time::Instant;
 
 use super::{
-    HOLD, HistoryEffect, HistoryEvent, Key, OpenEvent, Opening, Page, Pages, QueueState, STALL_AFTER, STILL_TRYING,
+    HOLD, HistoryEffect, HistoryEvent, Key, OpenEvent, Opening, Page, Pages, QueueState, STALL_AFTER,
     Stall, State, is_timed_history, ready,
 };
 
@@ -408,7 +408,7 @@ impl crate::App {
         let cur = rune::Tracked::untracked(&self.pages).stall;
         match (silent, cur) {
             (Some(for_how_long), Stall::Quiet) if for_how_long >= after => {
-                self.pages.stall = Stall::Told { toast: crate::status_toast::waiting(self, STILL_TRYING) };
+                self.pages.stall = Stall::Told { toast: crate::status_toast::waiting(self, opencode_i18n::t!("rune.session.stillTrying")) };
                 true
             }
             (None, Stall::Told { toast }) => {

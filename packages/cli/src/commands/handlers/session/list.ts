@@ -1,3 +1,4 @@
+import { cliText } from "../../../ui/messages.zh"
 import { OpenCode, type SessionInfo } from "@opencode/client"
 import { Service } from "@opencode/client/effect/service"
 import { Effect, Option, Stream } from "effect"
@@ -98,7 +99,7 @@ function formatList(sessions: ReadonlyArray<SessionInfo>) {
     .map((session) =>
       [
         session.id,
-        (session.title ?? "Untitled session").replace(/[\r\n\t]/g, " "),
+        (session.title ?? cliText("Untitled session")).replace(/[\r\n\t]/g, " "),
         new Date(session.time.updated).toLocaleString(),
       ].join("\t"),
     )

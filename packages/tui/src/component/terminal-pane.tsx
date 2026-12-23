@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { EmbeddedTerminalRenderable, type RGBA } from "@opentui/core"
 import { decodePersistentPtyMessage, persistentPtyFrame } from "@opencode/client/solid"
 import { rgbToOklch, type ResolvedThemeTokens } from "@opencode/theme/tui"
@@ -235,7 +236,7 @@ export function TerminalPane(props: {
       }
       if (message.type !== "attached") return
       if (message.inputProtocol !== 1) {
-        setFailure("Persistent terminal server is out of date; restart OpenCode")
+        setFailure(tuiText("Persistent terminal server is out of date; restart OpenCode"))
         next.close()
         return
       }
@@ -247,7 +248,7 @@ export function TerminalPane(props: {
       if (disposed) return
       const focused = terminal?.focused
       terminal = undefined
-      setFailure("Terminal connection failed")
+      setFailure(tuiText("Terminal connection failed"))
       if (focused) props.onDisconnect?.()
     })
     next.addEventListener("close", () => {
@@ -255,7 +256,7 @@ export function TerminalPane(props: {
       const focused = terminal?.focused
       terminal = undefined
       // The removal event arrives separately; keep the terminal visible until then.
-      if (!exited) setFailure("Terminal disconnected")
+      if (!exited) setFailure(tuiText("Terminal disconnected"))
       if (focused) props.onDisconnect?.()
     })
     socket = next

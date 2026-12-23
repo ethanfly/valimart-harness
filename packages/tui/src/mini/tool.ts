@@ -11,6 +11,7 @@
 //                scrollback entries
 //
 // Tools not in TOOL_RULES get fallback formatting.
+import { agentLabel, pluralSuffix, tuiText } from "../util/i18n"
 import os from "os"
 import path from "path"
 import stripAnsi from "strip-ansi"
@@ -276,10 +277,10 @@ function span(frame: ToolFrame): string {
 function fail(ctx: ToolFrame): string {
   const error = toolError(ctx)
   if (error) {
-    return `✖ ${ctx.name} failed: ${error}`
+    return tuiText("✖ {0} failed: {1}", ctx.name, error)
   }
 
-  return `✖ ${ctx.name} failed`
+  return tuiText("✖ {0} failed", ctx.name)
 }
 
 function toolError(ctx: ToolFrame): string {
@@ -315,10 +316,10 @@ function fallbackFinal(ctx: ToolFrame): string {
 
   const time = span(ctx)
   if (!time) {
-    return `${ctx.name} completed`
+    return tuiText("{0} completed", ctx.name)
   }
 
-  return `${ctx.name} completed · ${time}`
+  return tuiText("{0} completed · {1}", ctx.name, time)
 }
 
 export function toolPath(input?: string, opts: { home?: boolean; directory?: string } = {}): string {
@@ -334,7 +335,7 @@ function displayPath(p: ToolProps, input?: string, opts: { home?: boolean } = {}
 }
 
 function fallbackInline(ctx: ToolFrame): ToolInline {
-  const title = Object.keys(ctx.input).length > 0 ? JSON.stringify(ctx.input) : "Unknown"
+  const title = Object.keys(ctx.input).length > 0 ? JSON.stringify(ctx.input) : tuiText("Unknown")
 
   return {
     icon: "⚙",
@@ -342,16 +343,16 @@ function fallbackInline(ctx: ToolFrame): ToolInline {
   }
 }
 
-function count(n: number, label: string): string {
-  return `${n} ${label}${n === 1 ? "" : "es"}`
+function matchCount(total: number) {
+  return total === 1 ? tuiText("{0} match", total) : tuiText("{0} matches", total)
 }
 
 function runGlob(p: ToolProps): ToolInline {
   const root = p.input.path ?? ""
-  const title = `Glob "${p.input.pattern ?? ""}"`
-  const suffix = root ? `in ${displayPath(p, root)}` : ""
+  const title = tuiText('Glob "{0}"', p.input.pattern ?? "")
+  const suffix = root ? tuiText("in {0}", displayPath(p, root)) : ""
   const matches = p.metadata.count
-  const description = matches === undefined ? suffix : `${suffix}${suffix ? " · " : ""}${count(matches, "match")}`
+  const description = matches === undefined ? suffix : `${suffix}${suffix ? " · " : ""}${matchCount(matches)}`
   return {
     icon: "✱",
     title,
@@ -361,10 +362,10 @@ function runGlob(p: ToolProps): ToolInline {
 
 function runGrep(p: ToolProps): ToolInline {
   const root = p.input.path ?? ""
-  const title = `Grep "${p.input.pattern ?? ""}"`
-  const suffix = root ? `in ${displayPath(p, root)}` : ""
+  const title = tuiText('Grep "{0}"', p.input.pattern ?? "")
+  const suffix = root ? tuiText("in {0}", displayPath(p, root)) : ""
   const matches = p.metadata.matches
-  const description = matches === undefined ? suffix : `${suffix}${suffix ? " · " : ""}${count(matches, "match")}`
+  const description = matches === undefined ? suffix : `${suffix}${suffix ? " · " : ""}${matchCount(matches)}`
   return {
     icon: "✱",
     title,
@@ -376,7 +377,7 @@ function runList(p: ToolProps): ToolInline {
   const dir = text(dict(p.input).path)
   return {
     icon: "→",
-    title: dir ? `List ${displayPath(p, dir)}` : "List",
+    title: dir ? tuiText("List {0}", displayPath(p, dir)) : tuiText("List"),
   }
 }
 
@@ -385,7 +386,7 @@ function runRead(p: ToolProps): ToolInline {
   const description = primitiveInputSummary(p.frame.input, ["path"]) || undefined
   return {
     icon: "→",
-    title: `Read ${file}`,
+    title: tuiText("Read {0}", file),
     ...(description && { description }),
   }
 }
@@ -393,7 +394,7 @@ function runRead(p: ToolProps): ToolInline {
 function runWrite(p: ToolProps): ToolInline {
   return {
     icon: "←",
-    title: `Write ${displayPath(p, p.input.path)}`,
+    title: tuiText("Write {0}", displayPath(p, p.input.path)),
     mode: "block",
     body: p.frame.status === "completed" ? p.frame.output : undefined,
   }
@@ -403,7 +404,7 @@ function runWebfetch(p: ToolProps): ToolInline {
   const url = p.input.url ?? ""
   return {
     icon: "%",
-    title: url ? `WebFetch ${url}` : "WebFetch",
+    title: url ? tuiText("WebFetch {0}", url) : tuiText("WebFetch"),
   }
 }
 
@@ -411,7 +412,7 @@ function runEdit(p: ToolProps): ToolInline {
   const file = list<PatchFile>(p.metadata.files)[0]
   return {
     icon: "←",
-    title: `Edit ${displayPath(p, p.input.path)}`,
+    title: tuiText("Edit {0}", displayPath(p, p.input.path)),
     mode: "block",
     body: file?.patch ?? p.metadata.diff,
   }
@@ -426,13 +427,13 @@ function runWebSearch(p: ToolProps): ToolInline {
 }
 
 function runTask(p: ToolProps): ToolInline {
-  const kind = Locale.titlecase(p.input.agent || "unknown")
+  const kind = p.input.agent ? agentLabel(p.input.agent, Locale.titlecase(p.input.agent)) : tuiText("Unknown")
   const desc = p.input.description
   const icon = p.frame.status === "error" ? "✗" : p.frame.status === "running" ? "•" : "✓"
   return {
     icon,
-    title: desc || `${kind} Subagent`,
-    description: desc ? `${kind} Agent` : undefined,
+    title: desc || tuiText("{0} Subagent", kind),
+    description: desc ? tuiText("{0} Agent", kind) : undefined,
   }
 }
 
@@ -440,7 +441,7 @@ function runSkill(p: ToolProps): ToolInline {
   const name = p.metadata.name ?? p.input.id ?? ""
   return {
     icon: "→",
-    title: `Skill "${name}"`,
+    title: tuiText('Skill "{0}"', name),
   }
 }
 
@@ -449,20 +450,20 @@ function runPatch(p: ToolProps): ToolInline {
   if (files === 0) {
     return {
       icon: "%",
-      title: "Patch",
+      title: tuiText("Patch"),
     }
   }
 
   return {
     icon: "%",
-    title: `Patch ${files} file${files === 1 ? "" : "s"}`,
+    title: tuiText("Patch {0} file{1}", files, pluralSuffix(files)),
   }
 }
 
 function runTodo(p: ToolProps): ToolInline {
   return {
     icon: "#",
-    title: "Todos",
+    title: tuiText("Todos"),
     mode: "block",
     body: parseTodos(p.frame.input.todos)
       .map((item) => `${todoMarker(item.status)} ${item.content}`)
@@ -474,14 +475,14 @@ function runQuestion(p: ToolProps): ToolInline {
   const total = list(p.frame.input.questions).length
   return {
     icon: "→",
-    title: `Asked ${total} question${total === 1 ? "" : "s"}`,
+    title: tuiText("Asked {0} question{1}", total, pluralSuffix(total)),
   }
 }
 
 function runInvalid(p: ToolProps): ToolInline {
   return {
     icon: "✗",
-    title: "Invalid Tool",
+    title: tuiText("Invalid Tool"),
     mode: "block",
     body: p.frame.status === "completed" ? p.frame.output : undefined,
   }
@@ -491,7 +492,7 @@ function runBatch(p: ToolProps): ToolInline {
   const calls = list(dict(p.input).tool_calls).length
   return {
     icon: "#",
-    title: calls > 0 ? `Batch ${calls} tool${calls === 1 ? "" : "s"}` : "Batch",
+    title: calls > 0 ? tuiText("Batch {0} tool{1}", calls, pluralSuffix(calls)) : tuiText("Batch"),
     mode: "block",
     body: p.frame.status === "completed" ? p.frame.output : undefined,
   }
@@ -506,7 +507,7 @@ function lspTitle(
   },
   opts: { home?: boolean; directory?: string } = {},
 ): string {
-  const op = input.operation || "request"
+  const op = input.operation || tuiText("request")
   const file = input.path ? toolPath(input.path, opts) : ""
   const line = typeof input.line === "number" ? input.line : undefined
   const char = typeof input.character === "number" ? input.character : undefined
@@ -527,16 +528,16 @@ function runLsp(p: ToolProps): ToolInline {
 
 function patchTitle(file: PatchFile, directory?: string): string {
   if (file.status === "added") {
-    return `# Created ${toolPath(file.file, { directory })}`
+    return tuiText("# Created {0}", toolPath(file.file, { directory }))
   }
   if (file.status === "deleted") {
-    return `# Deleted ${toolPath(file.file, { directory })}`
+    return tuiText("# Deleted {0}", toolPath(file.file, { directory }))
   }
   if (file.status === "moved") {
-    return `# Moved ${toolPath(file.from, { directory })} -> ${toolPath(file.file, { directory })}`
+    return tuiText("# Moved {0} -> {1}", toolPath(file.from, { directory }), toolPath(file.file, { directory }))
   }
 
-  return `# Patched ${toolPath(file.file, { directory })}`
+  return tuiText("# Patched {0}", toolPath(file.file, { directory }))
 }
 
 function snapWrite(p: ToolProps): ToolSnapshot | undefined {
@@ -548,7 +549,7 @@ function snapWrite(p: ToolProps): ToolSnapshot | undefined {
 
   return {
     kind: "code",
-    title: `# Wrote ${displayPath(p, file)}`,
+    title: tuiText("# Wrote {0}", displayPath(p, file)),
     content,
     file,
   }
@@ -566,7 +567,7 @@ function snapEdit(p: ToolProps): ToolSnapshot | undefined {
     kind: "diff",
     items: [
       {
-        title: `# Edited ${displayPath(p, file)}`,
+        title: tuiText("# Edited {0}", displayPath(p, file)),
         diff,
         file,
       },
@@ -612,13 +613,13 @@ function snapPatch(p: ToolProps): ToolSnapshot | undefined {
 }
 
 function snapTask(p: ToolProps): ToolSnapshot {
-  const kind = Locale.titlecase(p.input.agent || "general")
+  const kind = agentLabel(p.input.agent || "general", Locale.titlecase(p.input.agent || "general"))
   const desc = p.input.description
   const rows = [desc].filter((item): item is string => Boolean(item))
 
   return {
     kind: "task",
-    title: `# ${kind} Subagent`,
+    title: tuiText("# {0} Subagent", kind),
     rows,
     tail: "",
   }
@@ -636,8 +637,8 @@ function snapQuestion(p: ToolProps): ToolSnapshot {
   const items = list<{ question?: string }>(p.frame.input.questions).map((item, i) => {
     const answer = list<string>(answers[i]).filter((entry) => typeof entry === "string")
     return {
-      question: item.question || `Question ${i + 1}`,
-      answer: answer.length > 0 ? answer.join(", ") : "(no answer)",
+      question: item.question || tuiText("Question {0}", i + 1),
+      answer: answer.length > 0 ? answer.join(", ") : tuiText("(no answer)"),
     }
   })
 
@@ -706,20 +707,20 @@ function scrollShellFinal(p: ToolProps): string {
   const time = span(p.frame)
   if (code === undefined) {
     if (!time) {
-      return "shell completed"
+      return tuiText("shell completed")
     }
 
-    return `shell completed · ${time}`
+    return tuiText("shell completed · {0}", time)
   }
 
-  return `shell completed (exit ${code})${time ? ` · ${time}` : ""}`
+  return tuiText("shell completed (exit {0}){1}", code, time ? ` · ${time}` : "")
 }
 
 function scrollReadStart(p: ToolProps): string {
   const file = displayPath(p, p.input.path)
   const extra = primitiveInputSummary(p.frame.input, ["path"])
   const tail = extra ? ` ${extra}` : ""
-  return `→ Read ${file}${tail}`.trim()
+  return tuiText("→ Read {0}{1}", file, tail).trim()
 }
 
 function scrollWriteStart(_: ToolProps): string {
@@ -736,17 +737,17 @@ function scrollPatchStart(_: ToolProps): string {
 
 function patchLine(file: PatchFile, directory?: string): string {
   if (file.status === "added") {
-    return `+ Created ${toolPath(file.file, { directory })}`
+    return tuiText("+ Created {0}", toolPath(file.file, { directory }))
   }
 
   if (file.status === "deleted") {
-    return `- Deleted ${toolPath(file.file, { directory })}`
+    return tuiText("- Deleted {0}", toolPath(file.file, { directory }))
   }
   if (file.status === "moved") {
-    return `→ Moved ${toolPath(file.from, { directory })} → ${toolPath(file.file, { directory })}`
+    return tuiText("→ Moved {0} → {1}", toolPath(file.from, { directory }), toolPath(file.file, { directory }))
   }
 
-  return `~ Patched ${toolPath(file.file, { directory })}`
+  return tuiText("~ Patched {0}", toolPath(file.file, { directory }))
 }
 
 function scrollPatchFinal(p: ToolProps): string {
@@ -758,17 +759,17 @@ function scrollPatchFinal(p: ToolProps): string {
   if (files.length === 0) {
     const time = span(p.frame)
     if (!time) {
-      return "patch"
+      return tuiText("patch")
     }
 
-    return `patch · ${time}`
+    return tuiText("patch · {0}", time)
   }
 
   const showModified = !files.some((file) => file?.status && file.status !== "modified")
   const shown = files.filter((file) => showModified || file.status !== "modified")
   const rows = shown.slice(0, 6).map((file) => patchLine(file, p.frame.directory))
   if (shown.length > 6) {
-    rows.push(`… and ${shown.length - 6} more`)
+    rows.push(tuiText("… and {0} more", shown.length - 6))
   }
 
   if (rows.length > 0) {
@@ -805,13 +806,13 @@ function scrollTaskFinal(p: ToolProps): string {
     return fail(p.frame)
   }
 
-  const kind = Locale.titlecase(p.input.agent || "general")
+  const kind = agentLabel(p.input.agent || "general", Locale.titlecase(p.input.agent || "general"))
   const row = p.input.description
   if (!row) {
-    return `# ${kind} Subagent`
+    return tuiText("# {0} Subagent", kind)
   }
 
-  return `# ${kind} Subagent\n${row}`
+  return tuiText("# {0} Subagent\n{1}", kind, row)
 }
 
 function scrollTodoStart(_: ToolProps): string {
@@ -828,22 +829,22 @@ function scrollQuestionFinal(p: ToolProps): string {
   const time = span(p.frame)
   if (q.length === 0) {
     if (!time) {
-      return "0 questions"
+      return tuiText("0 questions")
     }
 
-    return `0 questions · ${time}`
+    return tuiText("0 questions · {0}", time)
   }
 
   const rows: string[] = []
   for (const [i, item] of q.slice(0, 4).entries()) {
     const prompt = item.question
     const reply = a[i] ?? []
-    rows.push(`? ${prompt || `Question ${i + 1}`}`)
-    rows.push(`  ${reply.length > 0 ? reply.join(", ") : "(no answer)"}`)
+    rows.push(`? ${prompt || tuiText("Question {0}", i + 1)}`)
+    rows.push(`  ${reply.length > 0 ? reply.join(", ") : tuiText("(no answer)")}`)
   }
 
   if (q.length > 4) {
-    rows.push(`… and ${q.length - 4} more`)
+    rows.push(tuiText("… and {0} more", q.length - 4))
   }
 
   return rows.join("\n")
@@ -854,18 +855,18 @@ function scrollLspStart(p: ToolProps): string {
 }
 
 function scrollSkillStart(p: ToolProps): string {
-  return `→ Skill "${p.metadata.name ?? p.input.id ?? ""}"`
+  return tuiText('→ Skill "{0}"', p.metadata.name ?? p.input.id ?? "")
 }
 
 function scrollGlobStart(p: ToolProps): string {
   const pattern = p.input.pattern ?? ""
-  const head = pattern ? `✱ Glob "${pattern}"` : "✱ Glob"
+  const head = pattern ? tuiText('✱ Glob "{0}"', pattern) : tuiText("✱ Glob")
   const dir = p.input.path ?? ""
   if (!dir) {
     return head
   }
 
-  return `${head} in ${displayPath(p, dir)}`
+  return tuiText("{0} in {1}", head, displayPath(p, dir))
 }
 
 function scrollGlobFinal(p: ToolProps): string {
@@ -874,31 +875,31 @@ function scrollGlobFinal(p: ToolProps): string {
 
 function scrollGrepStart(p: ToolProps): string {
   const pattern = p.input.pattern ?? ""
-  const head = pattern ? `✱ Grep "${pattern}"` : "✱ Grep"
+  const head = pattern ? tuiText('✱ Grep "{0}"', pattern) : tuiText("✱ Grep")
   const dir = p.input.path ?? ""
   if (!dir) {
     return head
   }
 
-  return `${head} in ${displayPath(p, dir)}`
+  return tuiText("{0} in {1}", head, displayPath(p, dir))
 }
 
 function scrollListStart(p: ToolProps): string {
   const dir = text(dict(p.input).path)
   if (!dir) {
-    return "→ List"
+    return tuiText("→ List")
   }
 
-  return `→ List ${displayPath(p, dir)}`
+  return tuiText("→ List {0}", displayPath(p, dir))
 }
 
 function scrollWebfetchStart(p: ToolProps): string {
   const url = p.input.url ?? ""
   if (!url) {
-    return "% WebFetch"
+    return tuiText("% WebFetch")
   }
 
-  return `% WebFetch ${url}`
+  return tuiText("% WebFetch {0}", url)
 }
 
 function scrollWebSearchStart(p: ToolProps): string {

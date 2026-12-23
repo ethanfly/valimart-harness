@@ -352,11 +352,11 @@ pub(super) async fn execute_upload(
         Ok(at) => Ok(PathAttachment { name, mime: final_mime, path: at, mentions: Vec::new() }),
         Err(UploadError::Aborted) => Err(None),
         Err(UploadError::Unauthorized(status)) => Err(Some(Failed {
-            error: format!("Upload failed with status {status}"),
+            error: opencode_i18n::t!("rune.attachment.uploadFailed", status = status),
             kind: FailKind::Unauthorized(status),
         })),
         Err(UploadError::Redirected(status)) => Err(Some(Failed {
-            error: format!("Upload interrupted by sign-in redirect ({status})"),
+            error: opencode_i18n::t!("rune.attachment.signInRedirect", status = status),
             kind: FailKind::Redirected(status),
         })),
         Err(UploadError::Failed(error)) => Err(Some(Failed { error: *error, kind: FailKind::Other })),

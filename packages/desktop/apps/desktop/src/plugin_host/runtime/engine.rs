@@ -460,11 +460,11 @@ pub(crate) fn request_load(app: &mut App, mut tx: Option<&mut Tx>) {
 fn format_load_error(err: Option<&LazyError<SplitError>>) -> String {
     match err {
         Some(LazyError::Load(SplitError::Stale { .. })) => {
-            "A new version is available. Reload the page to load this plugin.".to_owned()
+            opencode_i18n::t!("rune.pluginRuntime.reload").to_owned()
         }
-        Some(LazyError::TimedOut) => "Loading the plugin runtime timed out.".to_owned(),
-        Some(other) => format!("Couldn't load the plugin runtime: {other}"),
-        None => "Couldn't load the plugin runtime.".to_owned(),
+        Some(LazyError::TimedOut) => opencode_i18n::t!("rune.pluginRuntime.timeout").to_owned(),
+        Some(other) => opencode_i18n::t!("rune.pluginRuntime.loadError", other = other),
+        None => opencode_i18n::t!("rune.pluginRuntime.failed").to_owned(),
     }
 }
 

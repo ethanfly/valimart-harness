@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createMemo, createSignal } from "solid-js"
 import type { ConfigFlag } from "@opencode/schema/config/flag"
 import { useConfig, useNewDesigns } from "../config"
@@ -27,34 +28,34 @@ type Experiment = {
 export const experiments: Experiment[] = [
   {
     id: "new-designs",
-    title: "New designs",
-    description: "Preview the new TUI designs",
+    title: tuiText("New designs"),
+    description: tuiText("Preview the new TUI designs"),
     default: true,
   },
   {
     id: "client-mcp",
-    title: "TUI tools",
-    description: "Let the agent open terminals in this TUI (requires server support)",
+    title: tuiText("TUI tools"),
+    description: tuiText("Let the agent open terminals in this TUI (requires server support)"),
   },
   {
     id: "session-find",
-    title: "Find in session",
-    description: "Search the open session's messages with /find or <leader>f",
+    title: tuiText("Find in session"),
+    description: tuiText("Search the open session's messages with /find or <leader>f"),
   },
   {
     id: "compaction_fold",
-    title: "Fold compactions",
-    description: "Show a finished compaction as one line that opens its summary",
+    title: tuiText("Fold compactions"),
+    description: tuiText("Show a finished compaction as one line that opens its summary"),
   },
   {
     id: "terminal-results",
-    title: "Terminal result badges",
-    description: "Report unread completions and errors to terminals that support OSC 7501",
+    title: tuiText("Terminal result badges"),
+    description: tuiText("Report unread completions and errors to terminals that support OSC 7501"),
   },
   {
     id: "rich_media",
-    title: "Rich media",
-    description: "Inline video, a fullscreen media viewer and picture-in-picture",
+    title: tuiText("Rich media"),
+    description: tuiText("Inline video, a fullscreen media viewer and picture-in-picture"),
     flag: "rich_media",
   },
 ]
@@ -77,7 +78,7 @@ export function DialogExperiments() {
     experiments.map((experiment) => ({
       title: experiment.title,
       searchText: experiment.description,
-      footer: enabled(experiment) ? "on" : "off",
+      footer: enabled(experiment) ? tuiText("on") : tuiText("off"),
       value: experiment,
     })),
   )
@@ -88,7 +89,7 @@ export function DialogExperiments() {
     if (!experiment) return
     if (experiment.flag && flagState(experiment.flag, config.data.experimental, app.channel).source === "env")
       return toast.show({
-        message: `OPENCODE_FLAGS sets ${experiment.title}, so this setting cannot change it`,
+        message: tuiText("OPENCODE_FLAGS sets {0}, so this setting cannot change it", experiment.title),
         variant: "warning",
       })
     const next = !enabled(experiment)
@@ -104,30 +105,30 @@ export function DialogExperiments() {
 
   return (
     <DialogSelect
-      title="Experiments"
+      title={tuiText("Experiments")}
       options={options()}
       renderFilter={experiments.length > 0}
       onMove={(option) => setSelected(option.value)}
       onSelect={(option) => void change(option.value)}
       emptyView={
         <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-          <text fg={theme.text.muted}>No experiments available</text>
+          <text fg={theme.text.muted}>{tuiText("No experiments available")}</text>
         </box>
       }
-      footerHints={experiments.length > 0 && !newDesigns() ? [{ title: "change", label: "←/→" }] : []}
+      footerHints={experiments.length > 0 && !newDesigns() ? [{ title: tuiText("change"), label: "←/→" }] : []}
       bindings={
         experiments.length > 0
           ? [
               {
                 bind: "left",
-                title: "Previous value",
-                group: "Experiments",
+                title: tuiText("Previous value"),
+                group: tuiText("Experiments"),
                 run: () => void change(),
               },
               {
                 bind: "right",
-                title: "Next value",
-                group: "Experiments",
+                title: tuiText("Next value"),
+                group: tuiText("Experiments"),
                 run: () => void change(),
               },
             ]

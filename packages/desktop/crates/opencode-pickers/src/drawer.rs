@@ -147,7 +147,7 @@ fn provider_inner(s: &dyn provider_ops::ProviderOps, p: &Pal, items: &[Item], se
     )
     .mirror_in_rtl()
     .a11y_hidden();
-    let button_label = (!searching).then(|| format!("{name} models"));
+    let button_label = (!searching).then(|| opencode_i18n::t!("rune.models.group", name = name));
     let mut header = row()
         .key("header")
         .w_full()

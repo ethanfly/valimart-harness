@@ -282,10 +282,10 @@ impl Look {
         let p = &self.p;
         let hidden = gap.len;
         let (shown, a11y, glyph) = if expanded {
-            let s = if hidden == 1 { "Hide 1 unchanged line".to_owned() } else { format!("Hide {hidden} unchanged lines") };
+            let s = opencode_i18n::plural!("rune.diff.hideUnchanged", hidden);
             (s.clone(), s, &COLLAPSE_GAP)
         } else {
-            let s = if hidden == 1 { "… 1 unchanged line".to_owned() } else { format!("… {hidden} unchanged lines") };
+            let s = opencode_i18n::plural!("rune.diff.unchanged", hidden);
             (s, opencode_i18n::t!("rune.diff.showHidden", count = hidden), &EXPAND_GAP)
         };
         row()

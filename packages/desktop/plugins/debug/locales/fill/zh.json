@@ -3,7 +3,7 @@
   "console.costs": "{{plugin}} · {{kb}} KB · 每次渲染 {{us}} µs · {{hits}} 次缓存命中",
   "console.errors.one": "{{count}} 个错误",
   "console.errors.other": "{{count}} 个错误",
-  "console.label": "CONSOLE",
+  "console.label": "控制台",
   "console.lines.one": "{{count}} 行",
   "console.lines.other": "{{count}} 行",
   "console.placeholder": "JavaScript：输入表达式或语句，按 Enter 运行",

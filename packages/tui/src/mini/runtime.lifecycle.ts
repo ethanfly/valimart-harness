@@ -8,6 +8,7 @@
 //
 // Also wires SIGINT so Ctrl-c clears a live prompt draft first, then falls
 // back to the usual two-press exit sequence through RunFooter.requestExit().
+import { tuiText } from "../util/i18n"
 import path from "path"
 import {
   CliRenderEvents,
@@ -222,7 +223,7 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
     agents: input.agents,
     references: input.references,
     agent: input.agent,
-    modelLabel: input.model ? formatModelLabel(input.model, input.variant) : "Default model",
+    modelLabel: input.model ? formatModelLabel(input.model, input.variant) : tuiText("Default model"),
     model: input.model,
     variant: input.variant,
     first: input.first,
@@ -371,12 +372,12 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
     },
     async resetForReplay() {
       if (closed || renderer.isDestroyed || footer.isClosed) {
-        throw new Error("runtime closed")
+        throw new Error(tuiText("runtime closed"))
       }
 
       await footer.idle()
       if (closed || renderer.isDestroyed || footer.isClosed) {
-        throw new Error("runtime closed")
+        throw new Error(tuiText("runtime closed"))
       }
 
       footer.resetForReplay(true)

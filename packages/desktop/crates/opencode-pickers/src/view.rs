@@ -1,7 +1,8 @@
 //! The pickers on screen: the toolbar's triggers, the open menu, and the layer a host mounts
 //! over its window ([`layer`]). The model picker is a dialog of its own ([`super::dialog`]).
 
-use opencode_kit::model::{ModelRef, capitalize, effort_label, is_default_effort};
+use opencode_kit::model::{ModelRef, is_default_effort};
+use opencode_ui::model_labels::{agent_label, effort_label};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
 use opencode_ui::popover::{self as pop, MENU, Opt};
@@ -511,7 +512,7 @@ pub fn triggers<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
             s,
             p,
             Kind::Agent,
-            &capitalize(&selected.agent),
+            &agent_label(&selected.agent),
             p.muted,
             true,
         ));

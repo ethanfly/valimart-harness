@@ -4,6 +4,9 @@ import { directory, json } from "./fixture/tui-client"
 import { tmpdir } from "./fixture/fixture"
 import { createAppFixture } from "./fixture/app"
 import { until } from "./fixture/turn"
+import { terminalLanguage } from "@opencode/util/valimart-locale"
+
+const chinese = terminalLanguage === "zh"
 
 test("custom commands commit the captured agent, model and variant before execution", async () => {
   await using state = await tmpdir()
@@ -16,7 +19,7 @@ test("custom commands commit the captured agent, model and variant before execut
     projectID: "project",
     title: "Command selection fixture",
     agent: "build",
-    model: { providerID: "demo", id: "first" },
+    model: { providerID: "valimart", id: "first" },
     location: { directory },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
@@ -36,13 +39,20 @@ test("custom commands commit the captured agent, model and variant before execut
           location,
           data: ["build", "plan"].map((id) => ({ id, mode: "primary", hidden: false, permissions: [] })),
         })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "demo", name: "Demo" }] })
+      if (url.pathname === "/api/provider")
+        return json({
+          location,
+          data: [
+            { id: "valimart", name: "Demo" },
+            { id: "external", name: "External" },
+          ],
+        })
       if (url.pathname === "/api/model")
         return json({
           location,
-          data: ["first", "second"].map((id) => ({
+          data: ["first", "second", "filtered"].map((id) => ({
             id,
-            providerID: "demo",
+            providerID: id === "filtered" ? "external" : "valimart",
             name: `${id} model`,
             variants: [{ id: "low" }, { id: "high" }],
             cost: [],
@@ -62,30 +72,34 @@ test("custom commands commit the captured agent, model and variant before execut
   })
   try {
     await setup.ready
-    await setup.waitForFrame((frame) => frame.includes("Build · first model"))
+    await setup.waitForFrame((frame) => frame.includes(chinese ? "构建 · first model" : "Build · first model"))
     setup.mockInput.pressKey("F6")
-    await setup.waitForFrame((frame) => frame.includes("Plan ·"))
+    await setup.waitForFrame((frame) => frame.includes(chinese ? "计划 ·" : "Plan ·"))
     setup.mockInput.pressKey("F8")
-    await setup.waitForFrame(
-      (frame) => frame.includes("Select model") && setup.renderer.currentFocusedRenderable instanceof InputRenderable,
+    // 上游测试里的非网关模型会被产品过滤。用真实提供商 ID 走选择流程，同时保留一个不应出现的干扰项。
+    const models = await setup.waitForFrame(
+      (frame) =>
+        frame.includes(chinese ? "公司模型" : "Company models") &&
+        frame.includes("second model") &&
+        setup.renderer.currentFocusedRenderable instanceof InputRenderable,
     )
+    expect(models).not.toContain("filtered model")
     await setup.mockInput.typeText("second")
     await setup.renderOnce()
     setup.mockInput.pressEnter()
     // DialogSelect focuses its filter on a timer; typing earlier is dropped and Enter picks "Default".
     await setup.waitForFrame(
       (frame) =>
-        frame.includes("Select variant") &&
-        frame.includes("low") &&
+        frame.includes(chinese ? "选择模型配置" : "Select variant") &&
+        frame.includes(chinese ? "低" : "low") &&
         setup.renderer.currentFocusedRenderable instanceof InputRenderable,
     )
     await setup.mockInput.typeText("low")
     await setup.renderOnce()
     setup.mockInput.pressEnter()
+    const selected = chinese ? "计划 · second model Demo · 低" : "Plan · second model Demo · low"
     await setup.waitForFrame(
-      (frame) =>
-        frame.includes("Plan · second model Demo · low") &&
-        setup.renderer.currentFocusedRenderable instanceof TextareaRenderable,
+      (frame) => frame.includes(selected) && setup.renderer.currentFocusedRenderable instanceof TextareaRenderable,
     )
     await setup.mockInput.typeText("/review selected input")
     setup.mockInput.pressEscape()
@@ -94,14 +108,14 @@ test("custom commands commit the captured agent, model and variant before execut
     expect(mutations).toEqual([{ type: "agent", body: { agent: "plan" } }])
 
     // A later local edit must not change the in-flight command's selection.
-    await waitForFrame(setup, (frame) => frame.includes("Plan · second model Demo · low"))
+    await waitForFrame(setup, (frame) => frame.includes(selected))
     setup.mockInput.pressKey("F7")
-    await waitForFrame(setup, (frame) => frame.includes("high"))
+    await waitForFrame(setup, (frame) => frame.includes(chinese ? "Demo · 高" : "Demo · high"))
     agent.resolve(new Response(null, { status: 204 }))
     await setup.waitFor(() => mutations.length === 2)
     expect(mutations[1]).toEqual({
       type: "model",
-      body: { model: { providerID: "demo", id: "second", variant: "low" } },
+      body: { model: { providerID: "valimart", id: "second", variant: "low" } },
     })
     model.resolve(new Response(null, { status: 204 }))
     await setup.waitFor(() => mutations.length === 3)

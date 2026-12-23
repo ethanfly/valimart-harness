@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createEffect, createMemo, createSignal, Show } from "solid-js"
 import { useData } from "../context/data"
 import { useClient } from "../context/client"
@@ -19,18 +20,18 @@ function statusError(status: McpServer["status"]) {
 
 function Status(props: { status: McpServer["status"]; loading: boolean }) {
   if (props.loading || props.status.status === "pending") {
-    return <>Connecting …</>
+    return <>{tuiText("Connecting …")}</>
   }
   if (props.status.status === "connected") {
-    return <span style={{ attributes: TextAttributes.BOLD }}>Connected ✓</span>
+    return <span style={{ attributes: TextAttributes.BOLD }}>{tuiText("Connected ✓")}</span>
   }
   if (props.status.status === "failed") {
-    return <>Failed !</>
+    return <>{tuiText("Failed !")}</>
   }
   if (props.status.status === "needs_auth") {
-    return <>Sign in required →</>
+    return <>{tuiText("Sign in required →")}</>
   }
-  return <>Disabled ○</>
+  return <>{tuiText("Disabled ○")}</>
 }
 
 export function DialogMcp(props: { initialServer?: string; details?: boolean } = {}) {
@@ -84,10 +85,10 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
 
   const toggleTitle = createMemo(() => {
     const status = focusedServer()?.status.status
-    if (status === "connected") return "disconnect"
-    if (status === "failed") return "retry"
-    if (status === "needs_auth") return "sign in"
-    return "connect"
+    if (status === "connected") return tuiText("disconnect")
+    if (status === "failed") return tuiText("retry")
+    if (status === "needs_auth") return tuiText("sign in")
+    return tuiText("connect")
   })
 
   const focusedError = createMemo(() => {
@@ -127,7 +128,10 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
     setLoading((prev) => new Set(prev).add(name))
     const target = current()
     const input = { server: name, location: { directory: target.directory } }
-    const call = server.status.status === "connected" ? client.api.experimental.mcp.disconnect(input) : client.api.experimental.mcp.connect(input)
+    const call =
+      server.status.status === "connected"
+        ? client.api.experimental.mcp.disconnect(input)
+        : client.api.experimental.mcp.connect(input)
     void call.catch(toast.error).finally(() =>
       setLoading((prev) => {
         const next = new Set(prev)
@@ -143,9 +147,9 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
         when={detail()}
         fallback={
           <DialogSelect
-            title="MCP servers"
+            title={tuiText("MCP servers")}
             searchInTitle
-            titlePlaceholder="Search MCP servers"
+            titlePlaceholder={tuiText("Search MCP servers")}
             options={options()}
             preserveSelection
             focusTarget={props.initialServer}
@@ -161,17 +165,20 @@ export function DialogMcp(props: { initialServer?: string; details?: boolean } =
                 },
               },
             ]}
-            footerHints={focusedError() ? [{ title: "view error", label: "enter", group: "primary" }] : []}
+            footerHints={focusedError() ? [{ title: tuiText("view error"), label: "enter", group: "primary" }] : []}
           />
         }
       >
         {(server) => (
           <DialogErrorDetails
-            title={`MCP server: ${server().name}`}
-            error={statusError(server().status) ?? "Unknown MCP connection error"}
-            context={`Status: ${server().status.status}\nConfiguration: mcp.servers.${server().name}${
-              server().integrationID ? `\nIntegration: ${server().integrationID}` : ""
-            }`}
+            title={tuiText("MCP server: {0}", server().name)}
+            error={statusError(server().status) ?? tuiText("Unknown MCP connection error")}
+            context={tuiText(
+              "Status: {0}\nConfiguration: mcp.servers.{1}{2}",
+              server().status.status,
+              server().name,
+              server().integrationID ? tuiText("\nIntegration: {0}", server().integrationID) : "",
+            )}
             onBack={() => {
               setDetail(undefined)
               dialog.setSize("medium")

@@ -1,3 +1,6 @@
+import { tuiText } from "../../util/i18n"
+import { Locale } from "../../util/locale"
+import { stringWidth } from "../../util/string-width"
 import { createStore, unwrap } from "solid-js/store"
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { usePaste, useRenderer } from "@opentui/solid"
@@ -40,7 +43,8 @@ import type { FormAnswerField } from "../../util/form"
 export const FORM_MODE = "form"
 
 function truncate(label: string, max: number) {
-  return label.length > max ? label.slice(0, max - 1).trimEnd() + "…" : label
+  // 中文和表情可能占多列，截断和换行判定必须使用同一套终端宽度。
+  return Locale.truncateWidth(label, max)
 }
 
 type FormDraft = {
@@ -120,7 +124,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   })
   const tabs = createMemo(() => (single() ? 1 : fields().length + 1))
   const tabbed = createMemo(() => {
-    const width = fields().reduce((sum, item) => sum + truncate(formLabel(item), 24).length + 3, "Submit".length + 3)
+    const width = fields().reduce(
+      (sum, item) => sum + stringWidth(truncate(formLabel(item), 24)) + 3,
+      stringWidth(tuiText("Submit")) + 3,
+    )
     return width <= dimensions().width - 8
   })
   const completed = (item: FormField) => {
@@ -180,10 +187,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       const minimum = typeof current.minimum === "number" ? current.minimum : undefined
       const maximum = typeof current.maximum === "number" ? current.maximum : undefined
       if (minimum !== undefined && maximum !== undefined) return `${minimum}-${maximum}`
-      if (minimum !== undefined) return `at least ${minimum}`
-      if (maximum !== undefined) return `at most ${maximum}`
+      if (minimum !== undefined) return tuiText("at least {0}", minimum)
+      if (maximum !== undefined) return tuiText("at most {0}", maximum)
     }
-    return "Type your answer"
+    return tuiText("Type your answer")
   })
   const other = createMemo(() => custom() && store.selected === rows().length)
   const input = createMemo(() => store.custom[answerField()?.key ?? ""] ?? "")
@@ -196,19 +203,19 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   })
   const customChecked = createMemo(() => customPicked() || (multi() && other() && store.editing))
   const actionLabel = createMemo(() => {
-    if (confirm()) return "submit"
+    if (confirm()) return tuiText("submit")
     const external = externalField()
     if (external) {
-      if (store.answers[external.key] === true) return "continue"
-      return store.externalReady[external.key] ? "I finished" : "open link"
+      if (store.answers[external.key] === true) return tuiText("continue")
+      return store.externalReady[external.key] ? tuiText("I finished") : tuiText("open link")
     }
     if (multi()) {
-      if (other() && store.editing) return "done"
-      if (other() && !input()) return "edit"
-      return "toggle"
+      if (other() && store.editing) return tuiText("done")
+      if (other() && !input()) return tuiText("edit")
+      return tuiText("toggle")
     }
-    if (single()) return "submit"
-    return "confirm"
+    if (single()) return tuiText("submit")
+    return tuiText("confirm")
   })
 
   onCleanup(() => {
@@ -483,7 +490,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     setStore("error", "")
     void openUrl(current.url)
       .then(() => setStore("externalReady", { ...store.externalReady, [current.key]: true }))
-      .catch(() => setStore("error", "Could not open the browser. Copy the URL and continue manually."))
+      .catch(() => setStore("error", tuiText("Could not open the browser. Copy the URL and continue manually.")))
   }
 
   function copyExternal() {
@@ -493,7 +500,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       .write(current.url)
       .then(() => {
         setStore("externalReady", { ...store.externalReady, [current.key]: true })
-        toast.show({ message: "Copied URL to clipboard", variant: "info" })
+        toast.show({ message: tuiText("Copied URL to clipboard"), variant: "info" })
       })
       .catch(toast.error)
   }
@@ -516,14 +523,14 @@ export function FormPrompt(props: { form: FormWithLocation }) {
   function submit() {
     const unacknowledged = fields().find((field) => field.type === "external" && store.answers[field.key] !== true)
     if (unacknowledged) {
-      setStore("error", `External action must be acknowledged: ${formLabel(unacknowledged)}`)
+      setStore("error", tuiText("External action must be acknowledged: {0}", formLabel(unacknowledged)))
       return
     }
     const invalid = fields()
       .filter(isFormAnswerField)
       .find((field) => formValidateValue(field, store.answers[field.key]))
     if (invalid) {
-      setStore("error", formValidateValue(invalid, store.answers[invalid.key]) ?? "Invalid answer")
+      setStore("error", formValidateValue(invalid, store.answers[invalid.key]) ?? tuiText("Invalid answer"))
       return
     }
     reply(
@@ -544,8 +551,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     commands: [
       {
         id: "prompt.paste",
-        title: "Paste from clipboard",
-        group: "Form",
+        title: tuiText("Paste from clipboard"),
+        group: tuiText("Form"),
         run: (_input, event) => {
           event?.preventDefault()
           event?.stopPropagation()
@@ -562,8 +569,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
     commands: [
       {
         id: "prompt.clear",
-        title: "Clear answer edit",
-        group: "Form",
+        title: tuiText("Clear answer edit"),
+        group: tuiText("Form"),
         run() {
           const text = textarea?.plainText ?? ""
           if (!text) {
@@ -579,8 +586,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       },
       {
         bind: "escape",
-        title: textual() ? "Dismiss form" : "Close answer edit",
-        group: "Form",
+        title: textual() ? tuiText("Dismiss form") : tuiText("Close answer edit"),
+        group: tuiText("Form"),
         run: () => {
           if (textual()) {
             cancel()
@@ -591,8 +598,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       },
       {
         bind: "tab",
-        title: "Next field",
-        group: "Form",
+        title: tuiText("Next field"),
+        group: tuiText("Form"),
         run: () => {
           const text = textarea?.plainText?.trim() ?? ""
           submitInput(text)
@@ -600,8 +607,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       },
       {
         bind: "shift+tab",
-        title: "Previous field",
-        group: "Form",
+        title: tuiText("Previous field"),
+        group: tuiText("Form"),
         run: () => {
           const text = textarea?.plainText?.trim() ?? ""
           submitInput(text, -1)
@@ -609,8 +616,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       },
       {
         bind: "up",
-        title: "Leave answer edit",
-        group: "Form",
+        title: tuiText("Leave answer edit"),
+        group: tuiText("Form"),
         run: () => {
           if (textual() || !textarea || textarea.isDestroyed || store.selected === 0) return false
           if (textarea.scrollY + textarea.visualCursor.visualRow > 0) return false
@@ -620,8 +627,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       },
       {
         bind: "return",
-        title: "Submit answer edit",
-        group: "Form",
+        title: tuiText("Submit answer edit"),
+        group: tuiText("Form"),
         run: () => {
           const text = textarea?.plainText?.trim() ?? ""
           const current = answerField()
@@ -653,34 +660,44 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       commands: [
         {
           id: "app.exit",
-          title: "Dismiss form",
-          group: "Form",
+          title: tuiText("Dismiss form"),
+          group: tuiText("Form"),
           run: cancel,
         },
         {
           bind: "left",
-          title: "Previous field",
-          group: "Form",
+          title: tuiText("Previous field"),
+          group: tuiText("Form"),
           run: () => selectTab((store.tab - 1 + tabs()) % tabs()),
         },
         {
           bind: "h",
-          title: "Previous field",
-          group: "Form",
+          title: tuiText("Previous field"),
+          group: tuiText("Form"),
           run: () => selectTab((store.tab - 1 + tabs()) % tabs()),
         },
-        { bind: "right", title: "Next field", group: "Form", run: () => selectTab((store.tab + 1) % tabs()) },
-        { bind: "l", title: "Next field", group: "Form", run: () => selectTab((store.tab + 1) % tabs()) },
+        {
+          bind: "right",
+          title: tuiText("Next field"),
+          group: tuiText("Form"),
+          run: () => selectTab((store.tab + 1) % tabs()),
+        },
+        {
+          bind: "l",
+          title: tuiText("Next field"),
+          group: tuiText("Form"),
+          run: () => selectTab((store.tab + 1) % tabs()),
+        },
         {
           bind: "tab",
-          title: "Next field",
-          group: "Form",
+          title: tuiText("Next field"),
+          group: tuiText("Form"),
           run: () => selectTab((store.tab + 1) % tabs()),
         },
         {
           bind: "shift+tab",
-          title: "Previous field",
-          group: "Form",
+          title: tuiText("Previous field"),
+          group: tuiText("Form"),
           run: () => selectTab((store.tab - 1 + tabs()) % tabs()),
         },
         ...(external
@@ -689,40 +706,50 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                 bind: "return",
                 title:
                   store.answers[external.key] === true
-                    ? "Continue"
+                    ? tuiText("Continue")
                     : store.externalReady[external.key]
-                      ? "Confirm completion"
-                      : "Open link",
-                group: "Form",
+                      ? tuiText("Confirm completion")
+                      : tuiText("Open link"),
+                group: tuiText("Form"),
                 run: acknowledgeExternal,
               },
-              { bind: "c", title: "Copy link", group: "Form", run: copyExternal },
-              { bind: "escape", title: "Dismiss form", group: "Form", run: cancel },
+              { bind: "c", title: tuiText("Copy link"), group: tuiText("Form"), run: copyExternal },
+              { bind: "escape", title: tuiText("Dismiss form"), group: tuiText("Form"), run: cancel },
             ]
           : confirm()
             ? [
                 {
                   bind: "return",
-                  title: "Submit form",
-                  group: "Form",
+                  title: tuiText("Submit form"),
+                  group: tuiText("Form"),
                   run: submit,
                 },
                 {
                   bind: "escape",
-                  title: "Dismiss form",
-                  group: "Form",
+                  title: tuiText("Dismiss form"),
+                  group: tuiText("Form"),
                   run: cancel,
                 },
-                { bind: "up", title: "Scroll review", group: "Form", run: () => review?.scrollBy(-1) },
-                { bind: "k", title: "Scroll review", group: "Form", run: () => review?.scrollBy(-1) },
-                { bind: "down", title: "Scroll review", group: "Form", run: () => review?.scrollBy(1) },
-                { bind: "j", title: "Scroll review", group: "Form", run: () => review?.scrollBy(1) },
+                {
+                  bind: "up",
+                  title: tuiText("Scroll review"),
+                  group: tuiText("Form"),
+                  run: () => review?.scrollBy(-1),
+                },
+                { bind: "k", title: tuiText("Scroll review"), group: tuiText("Form"), run: () => review?.scrollBy(-1) },
+                {
+                  bind: "down",
+                  title: tuiText("Scroll review"),
+                  group: tuiText("Form"),
+                  run: () => review?.scrollBy(1),
+                },
+                { bind: "j", title: tuiText("Scroll review"), group: tuiText("Form"), run: () => review?.scrollBy(1) },
               ]
             : [
                 ...Array.from({ length: max }, (_, index) => ({
                   bind: String(index + 1),
-                  title: `Select answer ${index + 1}`,
-                  group: "Form",
+                  title: tuiText("Select answer {0}", index + 1),
+                  group: tuiText("Form"),
                   run: () => {
                     setStore("selected", index)
                     selectOption()
@@ -730,36 +757,43 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                 })),
                 {
                   bind: "up",
-                  title: "Previous answer",
-                  group: "Form",
+                  title: tuiText("Previous answer"),
+                  group: tuiText("Form"),
                   run: () => setStore("selected", (store.selected - 1 + total) % total),
                 },
                 {
                   bind: "k",
-                  title: "Previous answer",
-                  group: "Form",
+                  title: tuiText("Previous answer"),
+                  group: tuiText("Form"),
                   run: () => setStore("selected", (store.selected - 1 + total) % total),
                 },
                 {
                   bind: "down",
-                  title: "Next answer",
-                  group: "Form",
+                  title: tuiText("Next answer"),
+                  group: tuiText("Form"),
                   run: () => setStore("selected", (store.selected + 1) % total),
                 },
                 {
                   bind: "j",
-                  title: "Next answer",
-                  group: "Form",
+                  title: tuiText("Next answer"),
+                  group: tuiText("Form"),
                   run: () => setStore("selected", (store.selected + 1) % total),
                 },
-                { bind: "return", title: "Select answer", group: "Form", run: () => selectOption() },
+                { bind: "return", title: tuiText("Select answer"), group: tuiText("Form"), run: () => selectOption() },
                 ...(multi()
-                  ? [{ bind: "space", title: "Toggle answer", group: "Form", run: () => selectOption() }]
+                  ? [
+                      {
+                        bind: "space",
+                        title: tuiText("Toggle answer"),
+                        group: tuiText("Form"),
+                        run: () => selectOption(),
+                      },
+                    ]
                   : []),
                 {
                   bind: "escape",
-                  title: "Dismiss form",
-                  group: "Form",
+                  title: tuiText("Dismiss form"),
+                  group: tuiText("Form"),
                   run: cancel,
                 },
               ]),
@@ -786,11 +820,13 @@ export function FormPrompt(props: { form: FormWithLocation }) {
         <Show when={!single() && !tabbed()}>
           <box flexDirection="row" gap={3} paddingLeft={1}>
             <text fg={theme.text.muted}>
-              {confirm() ? "Review" : `Field ${Math.min(store.tab, fields().length - 1) + 1} of ${fields().length}`}
+              {confirm()
+                ? tuiText("Review")
+                : tuiText("Field {0} of {1}", Math.min(store.tab, fields().length - 1) + 1, fields().length)}
             </text>
             <Show when={fields().length > 0}>
               <text fg={theme.text.muted}>
-                · {answered()}/{fields().length} completed
+                · {answered()}/{fields().length} {tuiText("completed")}
               </text>
             </Show>
           </box>
@@ -801,11 +837,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
               {(item, index) => {
                 const isTab = () => index() === store.tab
                 const color = () =>
-                  isTab()
-                    ? theme.text.base
-                    : tabHover() === index()
-                      ? theme.text.formfield.focused
-                      : theme.text.muted
+                  isTab() ? theme.text.base : tabHover() === index() ? theme.text.formfield.focused : theme.text.muted
                 return (
                   <box
                     paddingRight={2}
@@ -843,7 +875,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                 }
                 attributes={confirm() ? TextAttributes.BOLD : undefined}
               >
-                Submit
+                {tuiText("Submit")}
               </text>
             </box>
           </box>
@@ -867,14 +899,12 @@ export function FormPrompt(props: { form: FormWithLocation }) {
               >
                 {external().url}
               </text>
-              <text
-                fg={store.answers[external().key] === true ? theme.text.feedback.success.base : theme.text.muted}
-              >
+              <text fg={store.answers[external().key] === true ? theme.text.feedback.success.base : theme.text.muted}>
                 {store.answers[external().key] === true
                   ? "✓ Acknowledged"
                   : store.externalReady[external().key]
-                    ? "Complete the external action, then press enter to confirm."
-                    : "Open or copy the URL, complete the external action, then confirm."}
+                    ? tuiText("Complete the external action, then press enter to confirm.")
+                    : tuiText("Open or copy the URL, complete the external action, then confirm.")}
               </text>
             </box>
           )}
@@ -931,18 +961,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                         }}
                       >
                         <box flexDirection="row">
-                          <box
-                            backgroundColor={theme.background.raised.base}
-                            paddingRight={1}
-                          >
-                            <text
-                              fg={active() ? theme.text.formfield.focused : theme.text.muted}
-                            >{`${i() + 1}.`}</text>
+                          <box backgroundColor={theme.background.raised.base} paddingRight={1}>
+                            <text fg={active() ? theme.text.formfield.focused : theme.text.muted}>{`${i() + 1}.`}</text>
                           </box>
-                          <box
-                            backgroundColor={theme.background.raised.base}
-                            flexDirection="row"
-                          >
+                          <box backgroundColor={theme.background.raised.base} flexDirection="row">
                             <Show when={multi()}>
                               <text
                                 width={4}
@@ -985,19 +1007,12 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                     }}
                   >
                     <box flexDirection="row">
-                      <box
-                        backgroundColor={theme.background.raised.base}
-                        paddingRight={1}
-                      >
+                      <box backgroundColor={theme.background.raised.base} paddingRight={1}>
                         <text fg={other() ? theme.text.formfield.focused : theme.text.muted}>
                           {`${rows().length + 1}.`}
                         </text>
                       </box>
-                      <box
-                        flexDirection="row"
-                        flexGrow={1}
-                        backgroundColor={theme.background.raised.base}
-                      >
+                      <box flexDirection="row" flexGrow={1} backgroundColor={theme.background.raised.base}>
                         <Show when={multi()}>
                           <text
                             width={4}
@@ -1018,7 +1033,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                           fallback={
                             <>
                               <text fg={other() ? theme.text.formfield.focused : theme.text.formfield.base}>
-                                {input() || "Type your own answer"}
+                                {input() || tuiText("Type your own answer")}
                               </text>
                               <Show when={!multi() && customPicked()}>
                                 <text fg={theme.text.formfield.selected}>✓</text>
@@ -1040,7 +1055,7 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                               })
                             }}
                             initialValue={input()}
-                            placeholder="Type your own answer"
+                            placeholder={tuiText("Type your own answer")}
                             placeholderColor={theme.text.muted}
                             minHeight={1}
                             maxHeight={6}
@@ -1085,12 +1100,10 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                           <span style={{ fg: theme.text.muted }}>{truncate(formLabel(item), 40)}:</span>{" "}
                           <span
                             style={{
-                              fg: acknowledged()
-                                ? theme.text.feedback.success.base
-                                : theme.text.feedback.error.base,
+                              fg: acknowledged() ? theme.text.feedback.success.base : theme.text.feedback.error.base,
                             }}
                           >
-                            {acknowledged() ? "Acknowledged" : "(acknowledgement required)"}
+                            {acknowledged() ? tuiText("Acknowledged") : tuiText("(acknowledgement required)")}
                           </span>
                         </text>
                       </box>
@@ -1114,7 +1127,8 @@ export function FormPrompt(props: { form: FormWithLocation }) {
                                   : theme.text.muted,
                           }}
                         >
-                          {invalid() ?? (answered() ? value() : missing() ? "(required)" : "(not answered)")}
+                          {invalid() ??
+                            (answered() ? value() : missing() ? tuiText("(required)") : tuiText("(not answered)"))}
                         </span>
                       </text>
                     </box>
@@ -1137,17 +1151,17 @@ export function FormPrompt(props: { form: FormWithLocation }) {
         <box flexDirection="row" gap={2}>
           <Show when={!single()}>
             <text fg={theme.text.base}>
-              {"⇆"} <span style={{ fg: theme.text.muted }}>tab</span>
+              {"⇆"} <span style={{ fg: theme.text.muted }}>{tuiText("tab")}</span>
             </text>
           </Show>
           <Show when={!confirm() && !textual() && !externalField() && !store.editing}>
             <text fg={theme.text.base}>
-              {"↑↓"} <span style={{ fg: theme.text.muted }}>select</span>
+              {"↑↓"} <span style={{ fg: theme.text.muted }}>{tuiText("select")}</span>
             </text>
           </Show>
           <Show when={confirm() && reviewContentHeight() > reviewMaxHeight()}>
             <text fg={theme.text.base}>
-              {"↑↓"} <span style={{ fg: theme.text.muted }}>scroll</span>
+              {"↑↓"} <span style={{ fg: theme.text.muted }}>{tuiText("scroll")}</span>
             </text>
           </Show>
           <text
@@ -1162,11 +1176,14 @@ export function FormPrompt(props: { form: FormWithLocation }) {
           </text>
           <Show when={externalField()}>
             <text fg={theme.text.base} onMouseUp={copyExternal}>
-              c <span style={{ fg: theme.text.muted }}>copy</span>
+              c <span style={{ fg: theme.text.muted }}>{tuiText("copy")}</span>
             </text>
           </Show>
           <text fg={theme.text.base} onMouseUp={cancel}>
-            esc <span style={{ fg: theme.text.muted }}>{store.editing && !textual() ? "close" : "dismiss"}</span>
+            esc{" "}
+            <span style={{ fg: theme.text.muted }}>
+              {store.editing && !textual() ? tuiText("close") : tuiText("dismiss")}
+            </span>
           </text>
         </box>
         <Show when={store.error}>

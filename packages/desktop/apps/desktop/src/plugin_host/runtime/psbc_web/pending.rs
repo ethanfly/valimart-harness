@@ -192,7 +192,7 @@ fn enqueue_for_loading(app: &mut App, plugin: &str, action: PendingAction) -> Op
                 super::super::engine::mark_explicit(app);
             }
             if let Some(evicted) = evicted {
-                cancel_single_action(app, evicted, "too many pending plugin actions");
+                cancel_single_action(app, evicted, opencode_i18n::t!("rune.pluginRuntime.queueFull"));
             }
             None
         }
@@ -639,9 +639,9 @@ pub(super) fn replay_actions(
         let still_running =
             app.plugins.find(plugin).is_some_and(|i| app.plugins.list[i].running());
         if !still_running {
-            cancel_single_action(app, action, "plugin stopped before replay");
+            cancel_single_action(app, action, opencode_i18n::t!("rune.pluginRuntime.stopped"));
             for rest in iter {
-                cancel_single_action(app, rest, "plugin stopped before replay");
+                cancel_single_action(app, rest, opencode_i18n::t!("rune.pluginRuntime.stopped"));
             }
             return;
         }
@@ -662,7 +662,7 @@ pub(super) fn replay_actions(
                             &id,
                             &raw,
                             &origin,
-                            "switched sessions before plugin finished loading",
+                            opencode_i18n::t!("rune.pluginRuntime.changedSession"),
                         );
                     }
                     continue;
@@ -683,7 +683,7 @@ pub(super) fn replay_actions(
                         &id,
                         &raw,
                         &origin,
-                        "command was unavailable when plugin finished loading",
+                        opencode_i18n::t!("rune.pluginRuntime.noCommand"),
                     );
                 }
             }
@@ -737,7 +737,7 @@ fn restore_or_notify_slash(
         if app.composer.text.trim().is_empty() {
             app.composer.insert(raw);
         }
-        crate::status_toast::say(app, "Command cancelled", &format!("{command_id}: {reason}"));
+        crate::status_toast::say(app, opencode_i18n::t!("ui.tool.shell.cancelled"), &opencode_i18n::t!("rune.pluginRuntime.cancelled", command_id = command_id, reason = reason));
         return;
     }
     if let Some(key) = origin.session.as_deref().or(origin.tab.as_deref())
@@ -762,11 +762,11 @@ fn restore_or_notify_slash(
         if restored {
             crate::status_toast::say(
                 app,
-                "Command cancelled",
-                &format!("{command_id}: restored input to the previous session's draft."),
+                opencode_i18n::t!("ui.tool.shell.cancelled"),
+                &opencode_i18n::t!("rune.pluginRuntime.restored", command_id = command_id),
             );
             return;
         }
     }
-    crate::status_toast::say(app, "Command cancelled", &format!("{command_id}: {reason}"));
+    crate::status_toast::say(app, opencode_i18n::t!("ui.tool.shell.cancelled"), &opencode_i18n::t!("rune.pluginRuntime.cancelled", command_id = command_id, reason = reason));
 }

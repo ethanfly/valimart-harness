@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { createMemo } from "solid-js"
 import { useRenderer } from "@opentui/solid"
 import { useData } from "../../context/data"
@@ -21,20 +22,20 @@ export function DialogMessage(props: { messageID: string; sessionID: string }) {
 
   return (
     <DialogSelect
-      title="Message Actions"
+      title={tuiText("Message Actions")}
       searchInTitle
-      titlePlaceholder="Search actions"
+      titlePlaceholder={tuiText("Search actions")}
       options={[
         {
-          title: "Jump to",
+          title: tuiText("Jump to"),
           value: "message.jump",
-          description: "view message in session",
+          description: tuiText("view message in session"),
           onSelect: (dialog) => dialog.clear(),
         },
         {
-          title: "Revert",
+          title: tuiText("Revert"),
           value: "session.revert",
-          description: "undo messages and file changes",
+          description: tuiText("undo messages and file changes"),
           onSelect: (dialog) => {
             const value = message()
             const { sessionID, messageID } = props
@@ -48,9 +49,9 @@ export function DialogMessage(props: { messageID: string; sessionID: string }) {
           },
         },
         {
-          title: "Copy",
+          title: tuiText("Copy"),
           value: "message.copy",
-          description: "message text to clipboard",
+          description: tuiText("message text to clipboard"),
           onSelect: async (dialog) => {
             const value = message()
             if (!value) return
@@ -74,9 +75,9 @@ export function DialogMessage(props: { messageID: string; sessionID: string }) {
           },
         },
         {
-          title: "Fork",
+          title: tuiText("Fork"),
           value: "session.fork",
-          description: "create a new session",
+          description: tuiText("create a new session"),
           onSelect: (dialog) => {
             const value = message()
             if (!value || value.type !== "user") return

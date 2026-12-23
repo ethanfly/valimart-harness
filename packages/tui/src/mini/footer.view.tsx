@@ -8,6 +8,7 @@
 // All state comes from the parent RunFooter through SolidJS signals.
 // The view itself is stateless except for derived memos.
 /** @jsxImportSource @opentui/solid */
+import { pluralSuffix, tuiText, variantLabel } from "../util/i18n"
 import { useRenderer } from "@opentui/solid"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { RGBA, TextBuffer, TextBufferView } from "@opentui/core"
@@ -213,7 +214,7 @@ export function RunFooterView(props: RunFooterViewProps) {
     return current && current.tokens > 0 ? formatContextUsage(current.tokens, current.percent) : ""
   })
   const cacheHit = createMemo(() =>
-    usage()?.cacheHitPercent !== undefined ? `${usage()!.cacheHitPercent}% cache` : "",
+    usage()?.cacheHitPercent !== undefined ? tuiText("{0}% cache", usage()!.cacheHitPercent) : "",
   )
   const cost = createMemo(() => (usage()?.cost ? money.format(usage()!.cost!) : ""))
   const takeover = createMemo(() => exiting() || (busy() && armed()) || !!props.state().notice.trim())
@@ -238,14 +239,15 @@ export function RunFooterView(props: RunFooterViewProps) {
   const block = createMemo(() => runTheme().block)
   const footerStatus = createMemo(() => {
     const current = model()?.model ?? props.state().model.trim()
-    const variant = props.currentVariant()
-    const details = [busy() ? "running" : "idle", `agent ${props.currentAgent()}`]
+    const variant = variantLabel(props.currentVariant())
+    const details = [busy() ? tuiText("running") : tuiText("idle"), tuiText("agent {0}", props.currentAgent())]
     if (current) details.push(variant ? `${current} ${variant}` : current)
     if (contextUsage()) details.push(contextUsage())
     if (cacheHit()) details.push(cacheHit())
     if (cost()) details.push(cost())
-    if (queuedPrompts().length > 0) details.push(`${queuedPrompts().length} pending`)
-    if (activeTabs().length > 0) details.push(`${activeTabs().length} subagent${activeTabs().length === 1 ? "" : "s"}`)
+    if (queuedPrompts().length > 0) details.push(tuiText("{0} pending", queuedPrompts().length))
+    if (activeTabs().length > 0)
+      details.push(tuiText("{0} subagent{1}", activeTabs().length, pluralSuffix(activeTabs().length)))
     return details.join(props.mono ? " - " : " · ")
   })
   const permission = createMemo<Extract<FooterView, { type: "permission" }> | undefined>(() => {
@@ -333,7 +335,11 @@ export function RunFooterView(props: RunFooterViewProps) {
       )
       if (!error) return true
       props.onStatus(
-        `failed to ${failureLabel ?? (action === "cancel" ? "delete" : action)} pending prompt: ${errorMessage(error)}`,
+        tuiText(
+          "failed to {0} pending prompt: {1}",
+          failureLabel ?? (action === "cancel" ? tuiText("delete") : tuiText(action)),
+          errorMessage(error),
+        ),
       )
       return false
     })
@@ -402,24 +408,24 @@ export function RunFooterView(props: RunFooterViewProps) {
   const statusText = createMemo(() => {
     if (exiting() || (busy() && armed())) {
       const key = exiting() ? clearShortcut() : interruptLabel()
-      const action = exiting() ? "exit" : "stop"
-      if (!key) return exiting() ? "Exit pending" : "Stop pending"
+      const action = exiting() ? tuiText("exit") : tuiText("stop")
+      if (!key) return exiting() ? tuiText("Exit pending") : tuiText("Stop pending")
       const phrases = [
-        `Press ${key} again to ${exiting() ? "exit" : "interrupt"}`,
-        `${key} again to ${exiting() ? "exit" : "interrupt"}`,
-        `${key} again: ${action}`,
+        tuiText("Press {0} again to {1}", key, exiting() ? tuiText("exit") : tuiText("interrupt")),
+        tuiText("{0} again to {1}", key, exiting() ? tuiText("exit") : tuiText("interrupt")),
+        tuiText("{0} again: {1}", key, action),
         `${key} ${action}`,
       ]
       return phrases.find((text) => stringWidth(text) <= statusWidth()) ?? phrases[phrases.length - 1]!
     }
 
     if (notice()) return notice()
-    if (!footerDetails()) return shell() ? "Shell" : ""
+    if (!footerDetails()) return shell() ? tuiText("Shell") : ""
     if (busy()) {
-      if (stateStatus() === "reconnecting") return "reconnecting"
-      return interruptLabel() ? `${interruptLabel()} stop` : "Running"
+      if (stateStatus() === "reconnecting") return tuiText("reconnecting")
+      return interruptLabel() ? tuiText("{0} stop", interruptLabel()) : tuiText("Running")
     }
-    return stateStatus() || (shell() ? "Shell" : "")
+    return stateStatus() || (shell() ? tuiText("Shell") : "")
   })
   const agentStatus = createMemo(() => {
     if (!footerDetails() || !prompt() || shell()) return undefined
@@ -431,7 +437,7 @@ export function RunFooterView(props: RunFooterViewProps) {
     return {
       model: current,
       provider: model()?.provider,
-      variant: props.currentVariant(),
+      variant: variantLabel(props.currentVariant()),
     }
   })
   const statusColor = createMemo(() => {
@@ -456,14 +462,14 @@ export function RunFooterView(props: RunFooterViewProps) {
 
     const items: Array<{ id: "queued" | "subagents"; key: string; label: string; expanded?: string }> = []
     if (queuedPrompts().length > 0 && queuedShortcut()) {
-      items.push({ id: "queued", key: queuedShortcut(), label: `${queuedPrompts().length} pending` })
+      items.push({ id: "queued", key: queuedShortcut(), label: tuiText("{0} pending", queuedPrompts().length) })
     }
     if (activeTabs().length > 0 && subagentShortcut()) {
       items.push({
         id: "subagents",
         key: subagentShortcut(),
-        label: `${activeTabs().length} sub`,
-        expanded: `${activeTabs().length} subagent${activeTabs().length === 1 ? "" : "s"}`,
+        label: tuiText("{0} sub", activeTabs().length),
+        expanded: tuiText("{0} subagent{1}", activeTabs().length, pluralSuffix(activeTabs().length)),
       })
     }
     return items
@@ -471,7 +477,7 @@ export function RunFooterView(props: RunFooterViewProps) {
   const commandHint = createMemo(() => {
     if (!prompt() || takeover() || shell()) return
     if (command()) {
-      return { key: command(), label: "menu" }
+      return { key: command(), label: tuiText("menu") }
     }
   })
   const statuslineLayout = createMemo(() => {
@@ -481,16 +487,17 @@ export function RunFooterView(props: RunFooterViewProps) {
       mono: props.mono,
       status: {
         text: statusText(),
-        expanded: footerDetails() && busy() && interruptLabel() ? `${interruptLabel()} interrupt` : undefined,
+        expanded:
+          footerDetails() && busy() && interruptLabel() ? tuiText("{0} interrupt", interruptLabel()) : undefined,
       },
-      escape: shell() && !takeover() ? { key: "esc", label: "normal" } : undefined,
+      escape: shell() && !takeover() ? { key: "esc", label: tuiText("normal") } : undefined,
       work: contextHintCandidates(),
       model: info ? { name: info.model, variant: info.variant } : undefined,
       agent: agentStatus(),
       context:
         footerDetails() && contextUsage()
           ? {
-              compact: usage()?.percent === undefined ? contextUsage() : `${usage()!.percent}% ctx`,
+              compact: usage()?.percent === undefined ? contextUsage() : tuiText("{0}% ctx", usage()!.percent),
               full: cacheHit() ? `${contextUsage()} · ${cacheHit()}` : contextUsage(),
             }
           : undefined,
@@ -548,8 +555,8 @@ export function RunFooterView(props: RunFooterViewProps) {
     commands: [
       {
         id: "app.clear",
-        title: "Clear screen",
-        group: "System",
+        title: tuiText("Clear screen"),
+        group: tuiText("System"),
         run: clearScreen,
       },
     ],
@@ -560,14 +567,14 @@ export function RunFooterView(props: RunFooterViewProps) {
     commands: [
       {
         id: "command.palette.show",
-        title: "Open command palette",
-        group: "Prompt",
+        title: tuiText("Open command palette"),
+        group: tuiText("Prompt"),
         run: openCommand,
       },
       {
         id: "variant.cycle",
-        title: "Cycle model variant",
-        group: "Model",
+        title: tuiText("Cycle model variant"),
+        group: tuiText("Model"),
         run: props.onCycle,
       },
     ],
@@ -578,8 +585,8 @@ export function RunFooterView(props: RunFooterViewProps) {
     commands: [
       {
         id: "session.child.first",
-        title: "View subagents",
-        group: "Session",
+        title: tuiText("View subagents"),
+        group: tuiText("Session"),
         run: openSubagentMenu,
       },
     ],
@@ -590,8 +597,8 @@ export function RunFooterView(props: RunFooterViewProps) {
     commands: [
       {
         id: "session.queued_prompts",
-        title: "View pending prompts",
-        group: "Prompt",
+        title: tuiText("View pending prompts"),
+        group: tuiText("Prompt"),
         run: openQueuedMenu,
       },
     ],
@@ -607,8 +614,8 @@ export function RunFooterView(props: RunFooterViewProps) {
     commands: [
       {
         id: "composer.subagent.interrupt",
-        title: "Interrupt subagent",
-        group: "Session",
+        title: tuiText("Interrupt subagent"),
+        group: tuiText("Session"),
         run: () => {
           const current = selectedTab()
           if (current?.status !== "running") {
@@ -786,10 +793,10 @@ export function RunFooterView(props: RunFooterViewProps) {
                             onUndo={async (item) => {
                               const current = composer.current()
                               if (current.mode === "shell" && current.text) {
-                                props.onStatus("leave shell mode before undoing a queued prompt")
+                                props.onStatus(tuiText("leave shell mode before undoing a queued prompt"))
                                 return
                               }
-                              if (!(await queuedPromptAction("cancel", item.messageID, "undo"))) return
+                              if (!(await queuedPromptAction("cancel", item.messageID, tuiText("undo")))) return
                               closePanel()
                               composer.replacePrompt(
                                 promptAppend(composer.current(), item.prompt, renderer.widthMethod),

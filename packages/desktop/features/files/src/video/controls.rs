@@ -225,14 +225,14 @@ fn controls<H: FilesHost + 'static>(sid: &str, path: &str, v: &FileVideo, w: f32
     let time = match v.scrub() { Scrub::Dragging { preview, .. } => preview.at(), Scrub::Idle => player.time() };
     let playing = player.is_playing();
     let play_btn = button::<H>(
-        sid, path, "media-play", if playing { &PAUSE } else { &PLAY }, if playing { "Pause" } else { "Play" },
+        sid, path, "media-play", if playing { &PAUSE } else { &PLAY }, if playing { opencode_i18n::t!("lab.pause") } else { opencode_i18n::t!("lab.play") },
         |v| if v.player.is_playing() { v.player.pause() } else { v.player.play() },
     );
     // A clip with no sound track greys its mute button, as Chromium disables it.
     let mute_btn = match player.has_sound() {
-        Some(false) => disabled_button("media-mute", &SOUND, "Mute"),
+        Some(false) => disabled_button("media-mute", &SOUND, opencode_i18n::t!("voice.mute")),
         _ => button::<H>(
-            sid, path, "media-mute", if player.muted() { &MUTED } else { &SOUND }, if player.muted() { "Unmute" } else { "Mute" },
+            sid, path, "media-mute", if player.muted() { &MUTED } else { &SOUND }, if player.muted() { opencode_i18n::t!("voice.unmute") } else { opencode_i18n::t!("voice.mute") },
             |v| v.player.set_muted(!v.player.muted()),
         ),
     };
@@ -333,7 +333,7 @@ fn timeline_shell(track: f32, played: f32, scrubbing: bool) -> El {
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
         .h(TIMELINE)
         .role("slider")
-        .label("Video time scrubber")
+        .label(opencode_i18n::t!("rune.video.scrubber"))
         .child(
             el().absolute(TRACK_INSET, 0.0)
                 .w(track)

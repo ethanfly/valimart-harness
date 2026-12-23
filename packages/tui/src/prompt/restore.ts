@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { useRenderer } from "@opentui/solid"
 import { useClient } from "../context/client"
 import { useToast } from "../ui/toast"
@@ -30,8 +31,8 @@ export function usePromptRestore() {
       toast.show({
         message:
           missing === 1
-            ? "An image in this message is no longer stored, so it can't be restored"
-            : `${missing} images in this message are no longer stored, so they can't be restored`,
+            ? tuiText("An image in this message is no longer stored, so it can't be restored")
+            : tuiText("{0} images in this message are no longer stored, so they can't be restored", missing),
         variant: "warning",
       })
     return { ...promptMentionsToCells(prompt, renderer.widthMethod), pasted: [] }

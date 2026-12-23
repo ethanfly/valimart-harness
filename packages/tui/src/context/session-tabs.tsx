@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useKeyboard, useRenderer } from "@opentui/solid"
@@ -211,7 +212,10 @@ export const { use: useSessionTabs, provider: SessionTabsProvider } = createSimp
                 title: title(sessionID),
                 state: "blocked",
                 kind: session.attention,
-                message: session.attention === "permission" ? "Permission needs input" : "Input needs response",
+                message:
+                  session.attention === "permission"
+                    ? tuiText("Permission needs input")
+                    : tuiText("Input needs response"),
               },
             ]
           if (session.busy) return [{ id: sessionID, title: title(sessionID), state: "working" }]

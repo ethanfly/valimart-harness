@@ -378,7 +378,7 @@ impl Drop for ReadGuard {
             return;
         }
         let now = Instant::now();
-        let err = WireError::new("GET", &self.path, WireKind::Other("File read interrupted".into()));
+        let err = WireError::new("GET", &self.path, WireKind::Other(opencode_i18n::t!("rune.file.interrupted").into()));
         self.deliver(Body::Failed(err), [self.started, now, now]);
     }
 }

@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import path from "path"
 import { createMemo, createResource, createSignal, useContext } from "solid-js"
 import { parseSessionID } from "@opencode/util/session-mention"
@@ -70,7 +71,7 @@ export function CommandPaletteDialog() {
         ? `${name} · ${basename}`
         : name || basename
     const searchFooter = [
-      session.time.archived !== undefined ? "Archived session" : "Session",
+      session.time.archived !== undefined ? tuiText("Archived session") : tuiText("Session"),
       label ? Locale.truncate(label, 30) : undefined,
     ]
       .filter(Boolean)
@@ -78,7 +79,7 @@ export function CommandPaletteDialog() {
     return [
       {
         title: withTimestampedFallback(session),
-        category: "Session",
+        category: tuiText("Session"),
         searchText: filter().trim(),
         searchFooter,
         value: `session:${session.id}`,
@@ -115,7 +116,7 @@ export function CommandPaletteDialog() {
     title: setting.title,
     category: setting.category,
     searchText: setting.keywords?.join(" "),
-    searchFooter: `Settings · ${setting.category}`,
+    searchFooter: tuiText("Settings · {0}", setting.category),
     value: `setting:${settingID(setting)}`,
     onSelect: (dialog: DialogContext) => {
       dialog.replace(() => <DialogConfig current={settingID(setting)} />)
@@ -131,7 +132,7 @@ export function CommandPaletteDialog() {
         .map((option) => ({
           ...option,
           value: `suggested:${option.value}`,
-          category: "Suggested",
+          category: tuiText("Suggested"),
         })),
       ...options(),
     ]
@@ -140,15 +141,15 @@ export function CommandPaletteDialog() {
   return (
     <DialogSelect
       ref={(value) => (ref = value)}
-      title="Commands"
+      title={tuiText("Commands")}
       searchInTitle
-      titlePlaceholder="Search commands"
+      titlePlaceholder={tuiText("Search commands")}
       options={list()}
       onFilter={setFilter}
       noMatchView={
         sessionID() && matched.loading ? (
           <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-            <text fg={theme.text.muted}>Searching session…</text>
+            <text fg={theme.text.muted}>{tuiText("Searching session…")}</text>
           </box>
         ) : undefined
       }

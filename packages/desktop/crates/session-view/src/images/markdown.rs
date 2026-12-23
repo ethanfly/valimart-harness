@@ -511,7 +511,7 @@ impl MdStore {
         match self.enqueue(owned.clone(), max_pt, scale, display) {
             Enqueue::Unready => {}
             Enqueue::Queued => { self.slots.borrow_mut().insert(owned, Slot::Fetching); }
-            Enqueue::Failed => { self.slots.borrow_mut().insert(owned, Slot::Failed("Image reader stopped".into())); }
+            Enqueue::Failed => { self.slots.borrow_mut().insert(owned, Slot::Failed(opencode_i18n::t!("rune.attachment.readerStopped").into())); }
         }
         None
     }

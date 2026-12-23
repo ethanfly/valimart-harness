@@ -70,6 +70,32 @@ pub fn pending_trigger_label(trigger: &AutomationTrigger) -> String {
     label
 }
 
+// 定时任务的间隔由服务端以英文单位保存。只在展示时转换，避免改动可编辑的原始计划。
+fn interval_label(every: &str) -> String {
+    if opencode_i18n::locale().id() == "zh"
+        && let Some((amount, unit)) = every.trim().split_once(char::is_whitespace)
+        && amount.parse::<f64>().is_ok_and(|count| count.is_finite() && count > 0.0)
+    {
+        let unit = match unit.trim().trim_end_matches('s') {
+            "second" => Some(t!("rune.automations.edit.seconds")),
+            "minute" => Some(t!("rune.automations.edit.minutes")),
+            "hour" => Some(t!("rune.automations.edit.hours")),
+            "day" => Some(t!("rune.automations.edit.days")),
+            "week" => Some(t!("rune.automations.trigger.week")),
+            _ => None,
+        };
+        if let Some(unit) = unit {
+            return if amount == "1" {
+                t!("rune.automations.trigger.single", unit = unit)
+            } else {
+                t!("rune.automations.trigger.interval", amount = amount, unit = unit)
+            };
+        }
+    }
+    let interval = every.strip_prefix("1 ").unwrap_or(every);
+    t!("automations.trigger.every", interval = interval)
+}
+
 fn format_trigger(trigger: &AutomationTrigger, row: Option<&AutomationInfo>) -> String {
     match trigger {
         AutomationTrigger::At { at, tz } => {
@@ -82,10 +108,7 @@ fn format_trigger(trigger: &AutomationTrigger, row: Option<&AutomationInfo>) -> 
             };
             t!("automations.trigger.at", date = date)
         }
-        AutomationTrigger::Every { every, .. } => {
-            let interval = every.strip_prefix("1 ").unwrap_or(every.as_str());
-            t!("automations.trigger.every", interval = interval)
-        }
+        AutomationTrigger::Every { every, .. } => interval_label(every),
         AutomationTrigger::Cron { cron, tz } => {
             let (mut base, kind) = match describe_cron(cron) {
                 Some(desc) => (desc.label, desc.zone_kind),

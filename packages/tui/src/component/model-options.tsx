@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import type { ModelInfo } from "@opencode/client"
 import { For, Show } from "solid-js"
 import { useTheme } from "../context/theme"
@@ -56,7 +57,7 @@ export function ModelDetail(props: {
 }) {
   const theme = useTheme().surface("dialog")
   const price = () => {
-    if (isFreeModel(props.model)) return "Free"
+    if (isFreeModel(props.model)) return tuiText("Free")
     const cost = props.model.cost[0]
     if (!cost) return ""
     return `$${dollars(cost.input)}/$${dollars(cost.output)}`
@@ -65,7 +66,7 @@ export function ModelDetail(props: {
     [
       props.model.capabilities.input.map(modality).join(", "),
       tokens(props.model.limit.context),
-      ...(props.model.variants.length > 0 ? ["Reasoning"] : []),
+      ...(props.model.variants.length > 0 ? [tuiText("Reasoning")] : []),
     ].filter(Boolean)
   const list = (items: string[]) => (
     <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
@@ -98,7 +99,12 @@ export function ModelDetail(props: {
           <text fg={usage().danger ? theme.text.feedback.error.base : theme.text.muted} wrapMode="none">
             {usage().text}
           </text>
-          {list([...(price() && price() !== "Free" ? [`${price()} per 1M`] : [price()]), ...facts()].filter(Boolean))}
+          {list(
+            [
+              ...(price() && !isFreeModel(props.model) ? [tuiText("{0} per 1M", price())] : [price()]),
+              ...facts(),
+            ].filter(Boolean),
+          )}
         </box>
       )}
     </Show>

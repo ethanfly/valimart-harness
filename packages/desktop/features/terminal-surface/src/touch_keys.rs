@@ -169,19 +169,19 @@ impl TouchKey {
         }
     }
 
-    const fn a11y_label(self) -> &'static str {
+    fn a11y_label(self) -> &'static str {
         match self {
             Self::Esc => "Escape",
             Self::Tab => "Tab",
             Self::CtrlC => "Ctrl+C",
-            Self::Up => "Up arrow",
-            Self::Down => "Down arrow",
-            Self::Left => "Left arrow",
-            Self::Right => "Right arrow",
-            Self::Slash => "Slash",
-            Self::Minus => "Hyphen",
-            Self::Pipe => "Pipe",
-            Self::Tilde => "Tilde",
+            Self::Up => opencode_i18n::t!("rune.terminal.key.up"),
+            Self::Down => opencode_i18n::t!("rune.terminal.key.down"),
+            Self::Left => opencode_i18n::t!("rune.terminal.key.left"),
+            Self::Right => opencode_i18n::t!("rune.terminal.key.right"),
+            Self::Slash => opencode_i18n::t!("rune.terminal.key.slash"),
+            Self::Minus => opencode_i18n::t!("rune.terminal.key.minus"),
+            Self::Pipe => opencode_i18n::t!("rune.terminal.key.pipe"),
+            Self::Tilde => opencode_i18n::t!("rune.terminal.key.tilde"),
         }
     }
 
@@ -362,7 +362,7 @@ fn strip_shell(p: &Pal, keys: El) -> El {
     row()
         .key("narrow-terminal-touch-keys")
         .role("toolbar")
-        .label_static("Terminal keys")
+        .label_static(opencode_i18n::t!("rune.terminal.key.keys"))
         .w_full()
         .h(STRIP_H)
         .min_h(STRIP_H)
@@ -399,7 +399,7 @@ fn key_pill_shell(p: &Pal, key: TouchKey) -> El {
 fn ctrl_pill_shell(p: &Pal, latch: CtrlLatch) -> El {
     let (a11y, fill, border_w, border_c, hover, press, ink) = match latch {
         CtrlLatch::Off => (
-            "Control",
+            opencode_i18n::t!("rune.terminal.key.ctrl"),
             p.layer1,
             if p.forced { 1.0 } else { 0.5 },
             p.border,
@@ -410,7 +410,7 @@ fn ctrl_pill_shell(p: &Pal, latch: CtrlLatch) -> El {
         CtrlLatch::OneShot { .. } => {
             let tint = if p.dark { 0.18 } else { 0.14 };
             (
-                "Control latched",
+                opencode_i18n::t!("rune.terminal.key.latched"),
                 p.accent.alpha(tint),
                 1.0,
                 p.accent,
@@ -420,7 +420,7 @@ fn ctrl_pill_shell(p: &Pal, latch: CtrlLatch) -> El {
             )
         }
         CtrlLatch::Locked => (
-            "Control locked",
+            opencode_i18n::t!("rune.terminal.key.locked"),
             p.accent,
             1.0,
             if p.forced { p.text } else { p.accent },

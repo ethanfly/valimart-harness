@@ -475,12 +475,8 @@ fn matches_o_series(name: &str) -> bool {
 pub fn speed_name(speed: Option<&str>) -> String {
     match speed {
         None => opencode_i18n::t!("model.speed.standard").to_owned(),
-        Some("fast") => opencode_i18n::t!("model.speed.fast").to_owned(),
-        Some("priority") => opencode_i18n::t!("model.speed.priority").to_owned(),
-        Some("ultrafast") => opencode_i18n::t!("model.speed.ultrafast").to_owned(),
-        Some("flex") => opencode_i18n::t!("model.speed.flex").to_owned(),
-        Some("standby") => opencode_i18n::t!("model.speed.standby").to_owned(),
-        Some(other) => opencode_kit::model::capitalize(other),
+        Some(id) => opencode_ui::model_labels::speed_label(id)
+            .map_or_else(|| opencode_kit::model::capitalize(id), str::to_owned),
     }
 }
 
@@ -550,10 +546,10 @@ fn format_until_date(until: &str) -> Option<String> {
 /// Effort label in the segmented bar, shortening crowded names (`SHORT_EFFORTS`).
 pub fn short_effort_label(level: &str, crowded: bool) -> String {
     match level {
-        "minimal" if crowded => "Min".to_owned(),
-        "medium" if crowded => "Med".to_owned(),
-        "xhigh" if crowded => "Xhigh".to_owned(),
-        other => opencode_kit::model::effort_label(other),
+        "minimal" if crowded => opencode_i18n::t!("rune.effort.minShort").to_owned(),
+        "medium" if crowded => opencode_i18n::t!("rune.effort.medShort").to_owned(),
+        "xhigh" if crowded => opencode_i18n::t!("rune.effort.xhighShort").to_owned(),
+        other => opencode_ui::model_labels::effort_label(other),
     }
 }
 

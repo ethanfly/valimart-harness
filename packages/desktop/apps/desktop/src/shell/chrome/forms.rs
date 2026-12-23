@@ -246,7 +246,7 @@ impl App {
 
     pub fn submit_form(&mut self, id: &str) {
         let Some(answer) = self.form_answer(id) else {
-            crate::status_toast::say(self, "Answer the questions first", "");
+            crate::status_toast::say(self, opencode_i18n::t!("rune.form.answerFirst"), "");
             return;
         };
         self.send_form(id, Action::Reply(answer));

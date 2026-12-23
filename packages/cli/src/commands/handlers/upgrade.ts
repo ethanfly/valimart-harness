@@ -1,3 +1,4 @@
+import { cliText } from "../../ui/messages.zh"
 import { intro, log, outro, spinner } from "@clack/prompts"
 import { Effect, Option } from "effect"
 import { Commands } from "../commands"
@@ -11,7 +12,7 @@ export default Runtime.handler(
   Commands.commands.upgrade,
   Effect.fn("cli.upgrade")(
     function* (input) {
-      intro("Upgrade")
+      intro(cliText("Upgrade"))
       const updater = yield* Updater.Service
       const method = Option.getOrUndefined(input.method) ?? (yield* updater.method())
       if (!method)
@@ -25,18 +26,18 @@ export default Runtime.handler(
       const version = target.trim().replace(/^v/, "")
       if (version === OPENCODE_VERSION) {
         log.warn(`OpenCode upgrade skipped: ${version} is already installed`)
-        outro("Done")
+        outro(cliText("Done"))
         return
       }
 
       log.info(`From ${OPENCODE_VERSION} → ${version}`)
       const progress = spinner()
-      progress.start("Upgrading...")
+      progress.start(cliText("Upgrading..."))
       yield* updater.upgrade(method, target).pipe(
-        Effect.tap(() => Effect.sync(() => progress.stop("Upgrade complete"))),
-        Effect.tapCause(() => Effect.sync(() => progress.stop("Upgrade failed", 1))),
+        Effect.tap(() => Effect.sync(() => progress.stop(cliText("Upgrade complete")))),
+        Effect.tapCause(() => Effect.sync(() => progress.stop(cliText("Upgrade failed"), 1))),
       )
-      outro("Done")
+      outro(cliText("Done"))
     },
     (effect) =>
       handlePromptErrors(
@@ -57,8 +58,8 @@ function formatUpgradeError(error: Updater.UpgradeError) {
     line(error.title),
     "",
     detail,
-    ...(error.command ? ["", field("Command", line(error.command))] : []),
-    field("Retry", line(error.retry)),
+    ...(error.command ? ["", field(cliText("Command"), line(error.command))] : []),
+    field(cliText("Retry"), line(error.retry)),
   ].join("\n")
 }
 

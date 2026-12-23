@@ -89,13 +89,17 @@ impl Args {
 }
 
 fn uninstall(a: &Args) -> i32 {
+    // 卸载入口早于主窗口的语言初始化，独立弹窗需要先加载系统语言。
+    if !a.quiet {
+        opencode_i18n::set_locale(opencode_i18n::detect());
+    }
     let built = crate::launch::product();
     let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else { return 1 };
     let Some(p) = win_install::registered_product_for_root(&built, &root) else {
         let registered = win_install::installed_root(&built);
         a.log(&format!("{} isn't where {} is installed ({registered:?}); nothing removed", root.display(), built.name()));
         if !a.quiet {
-            dialog::error(&built, &format!("This copy of {} wasn't installed by its setup, so there's nothing to uninstall here.", built.name()));
+            dialog::error(&built, &opencode_i18n::t!("rune.uninstall.notInstalled", name = built.name()));
         }
         return 1;
     };
@@ -103,7 +107,7 @@ fn uninstall(a: &Args) -> i32 {
     if let Err(why) = check_root(&root) {
         a.log(&format!("{} can't be uninstalled from ({why}); nothing removed", root.display()));
         if !a.quiet {
-            dialog::error(&p, &format!("{} can't be uninstalled from {}: {why}.", p.name(), root.display()));
+            dialog::error(&p, &opencode_i18n::t!("rune.uninstall.invalid", name = p.name(), path = root.display(), why = why));
         }
         return 1;
     }
@@ -137,7 +141,7 @@ fn uninstall(a: &Args) -> i32 {
     if delete_data && let Err(why) = data_free(&exe) {
         a.log(&format!("{why}; nothing removed"));
         if !a.quiet {
-            dialog::error(&p, &format!("{why}. Close it and try again, or uninstall without deleting your settings."));
+            dialog::error(&p, &opencode_i18n::t!("rune.uninstall.busy", why = why));
         }
         return 1;
     }
@@ -145,7 +149,7 @@ fn uninstall(a: &Args) -> i32 {
     if !win_install::close_running(&root, CLOSE_GRACE) {
         a.log("a running copy didn't close; nothing removed");
         if !a.quiet {
-            dialog::error(&p, &format!("Close {} and try again.", p.name()));
+            dialog::error(&p, &opencode_i18n::t!("rune.uninstall.close", name = p.name()));
         }
         return 1;
     }
@@ -323,10 +327,10 @@ fn data_free(exe: &Path) -> Result<(), String> {
     let held = |file: PathBuf| std::fs::File::open(&file).is_ok_and(|f| f.try_lock().is_err());
     let name = crate::launch::product().name().to_owned();
     if crate::dirs::data().is_some_and(|d| held(d.join("opencode.sqlite-boot"))) {
-        return Err(format!("a running copy of {name} uses its settings"));
+        return Err(opencode_i18n::t!("rune.uninstall.settings", name = name));
     }
     if crate::dirs::engine().is_some_and(|e| held(browser_pane::profile::profile_dir_for(e.state(), exe).join("engine.lock"))) {
-        return Err(format!("{name}'s browser is still running"));
+        return Err(opencode_i18n::t!("rune.uninstall.browser", name = name));
     }
     Ok(())
 }
@@ -357,16 +361,16 @@ fn folder_of(id: &str) -> String {
 /// of the user's own folders (nor holding one), not a junction or link, and holding the app.
 fn check_root(root: &Path) -> Result<(), String> {
     if !root.is_absolute() || root.file_name().is_none() || root.parent().and_then(Path::parent).is_none() {
-        return Err("a drive or a folder at a drive's top".into());
+        return Err(opencode_i18n::t!("rune.uninstall.drive").into());
     }
     if win_install::protected_folders().iter().any(|k| inside(k, root).is_some()) {
-        return Err("it is, or holds, one of the user's own folders".into());
+        return Err(opencode_i18n::t!("rune.uninstall.userFolder").into());
     }
     if is_link(root) {
-        return Err("it is a junction or link".into());
+        return Err(opencode_i18n::t!("rune.uninstall.link").into());
     }
     if !root.join(win_install::EXE).is_file() {
-        return Err(format!("it has no {}", win_install::EXE));
+        return Err(opencode_i18n::t!("rune.uninstall.noExe", file = win_install::EXE));
     }
     Ok(())
 }
@@ -484,15 +488,15 @@ mod dialog {
     /// Asks before uninstalling: Some(whether to delete the user's data), or None to keep it all.
     /// `own_data`: no other build of the app shares the settings, so they may go too.
     pub fn confirm(p: &Product, own_data: bool) -> Option<bool> {
-        let title = wide(&format!("Uninstall {}", p.name()));
-        let instruction = wide(&format!("Uninstall {}?", p.name()));
+        let title = wide(&opencode_i18n::t!("rune.uninstall.title", name = p.name()));
+        let instruction = wide(&opencode_i18n::t!("rune.uninstall.confirm", name = p.name()));
         let content = wide(&if own_data {
-            "This removes the app and its Start menu and desktop shortcuts. Your Valimart Harness sessions stay on the server.".to_owned()
+            opencode_i18n::t!("rune.uninstall.own").to_owned()
         } else {
-            format!("This removes the app and its Start menu and desktop shortcuts. Its settings stay for the other {} installed, and your Valimart Harness sessions stay on the server.", p.name())
+            opencode_i18n::t!("rune.uninstall.other", name = p.name())
         });
-        let verification = wide("Also delete my settings, tabs, drafts and caches");
-        let label = wide("Uninstall");
+        let verification = wide(opencode_i18n::t!("rune.uninstall.delete"));
+        let label = wide(opencode_i18n::t!("rune.uninstall.uninstall"));
         let buttons = [TASKDIALOG_BUTTON { nButtonID: UNINSTALL, pszButtonText: label.as_ptr() }];
         // SAFETY: the module handle of this executable, whose icon resource 1 the dialog shows.
         let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
@@ -518,8 +522,8 @@ mod dialog {
     }
 
     pub fn error(p: &Product, message: &str) {
-        let title = wide(&format!("Uninstall {}", p.name()));
-        let instruction = wide(&format!("Couldn't uninstall {}", p.name()));
+        let title = wide(&opencode_i18n::t!("rune.uninstall.title", name = p.name()));
+        let instruction = wide(&opencode_i18n::t!("rune.uninstall.failed", name = p.name()));
         let content = wide(message);
         // SAFETY: as in `confirm`.
         let mut config: TASKDIALOGCONFIG = unsafe { std::mem::zeroed() };

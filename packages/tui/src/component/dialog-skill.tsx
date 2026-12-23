@@ -1,3 +1,6 @@
+import { tuiText } from "../util/i18n"
+import { Locale } from "../util/locale"
+import { stringWidth } from "../util/string-width"
 import { TextAttributes } from "@opentui/core"
 import { DialogSelect, type DialogSelectOption } from "../ui/dialog-select"
 import { createResource, createMemo, createSignal, Match, Switch } from "solid-js"
@@ -41,9 +44,9 @@ export function DialogSkill(props: DialogSkillProps) {
   const options = createMemo<DialogSelectOption<string>[]>(() => {
     if (showError()) return []
     const list = skills() ?? []
-    const maxWidth = Math.max(0, ...list.map((s) => s.name.length))
+    const maxWidth = Math.max(0, ...list.map((skill) => stringWidth(skill.name)))
     return list.map((skill) => ({
-      title: skill.name.padEnd(maxWidth),
+      title: Locale.padEnd(skill.name, maxWidth),
       description: skill.description?.replace(/\s+/g, " ").trim() || undefined,
       value: skill.id,
       onSelect: () => {
@@ -55,7 +58,7 @@ export function DialogSkill(props: DialogSkillProps) {
 
   return (
     <DialogSelect
-      title="Skills"
+      title={tuiText("Skills")}
       options={options()}
       clippedDescriptionDetail
       renderFilter={!showError() && !skills.loading}
@@ -64,29 +67,29 @@ export function DialogSkill(props: DialogSkillProps) {
         <Switch
           fallback={
             <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-              <text fg={theme.text.muted}>No skills available</text>
+              <text fg={theme.text.muted}>{tuiText("No skills available")}</text>
             </box>
           }
         >
           <Match when={showError()}>
             <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
               <text fg={theme.text.feedback.error.base} attributes={TextAttributes.BOLD}>
-                Could not load skills
+                {tuiText("Could not load skills")}
               </text>
               <text fg={theme.text.muted}>{errorMessage(loadError())}</text>
-              <text fg={theme.text.muted}>Close and reopen Skills to try again.</text>
+              <text fg={theme.text.muted}>{tuiText("Close and reopen Skills to try again.")}</text>
             </box>
           </Match>
           <Match when={skills.loading}>
             <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-              <text fg={theme.text.muted}>Loading skills…</text>
+              <text fg={theme.text.muted}>{tuiText("Loading skills…")}</text>
             </box>
           </Match>
         </Switch>
       }
       noMatchView={
         <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-          <text fg={theme.text.muted}>No skills found</text>
+          <text fg={theme.text.muted}>{tuiText("No skills found")}</text>
         </box>
       }
     />

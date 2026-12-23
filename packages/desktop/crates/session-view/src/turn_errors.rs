@@ -8,7 +8,7 @@
 //! (`timeline::tail`, from [`retry_copy_for`]).
 
 use opencode_kit::model::{
-    Assistant, Message, Notice, NoticeKind, Retry, StepError, capitalize, effort_label,
+    Assistant, Message, Notice, NoticeKind, Retry, StepError,
     is_default_effort, parse_iso_ms,
 };
 use rune::{El, Span, Tx, col, icon, row, text};
@@ -23,6 +23,7 @@ pub fn parse_iso(t: &str) -> Option<i64> {
 }
 
 pub use opencode_ui::style::moment;
+use opencode_ui::model_labels::{agent_label, effort_label, speed_label};
 
 /// Desktop's `unwrapErrorMessage`: a provider's JSON error envelope as `type: message`.
 pub fn unwrap_error(message: &str) -> String {
@@ -304,7 +305,7 @@ fn switched_divider_inner(
         NoticeKind::Model { model, previous } => Some((model.as_ref(), previous.as_deref())),
         _ => None,
     });
-    let lead = agent.map(|a| opencode_i18n::t!("ui.timeline.notice.agentSwitched", agent = capitalize(a)));
+    let lead = agent.map(|a| opencode_i18n::t!("ui.timeline.notice.agentSwitched", agent = agent_label(a)));
     let dot = |key: &'static str| rune::el().key(key).size(2.25, 2.25).radius(2.0).fill(p.faint);
     let faint = |key: &'static str, words: String| text(words).key(key).font(UI).color(p.faint).truncate_fade().shrink().min_w(0.0);
     let Some((model, own_previous)) = model else {
@@ -339,7 +340,7 @@ fn switched_divider_inner(
             (label, None)
         } else if let Some(speed) = speed_switch {
             let label = match speed {
-                Some(id) => opencode_i18n::t!("ui.sessionTimeline.notice.speedSwitched", speed = id),
+                Some(id) => opencode_i18n::t!("ui.sessionTimeline.notice.speedSwitched", speed = speed_label(&id).unwrap_or(&id)),
                 None => opencode_i18n::t!("ui.sessionTimeline.notice.speedStandard").to_owned(),
             };
             (label, None)

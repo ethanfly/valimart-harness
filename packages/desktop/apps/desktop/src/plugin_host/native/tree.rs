@@ -477,7 +477,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
         };
         crate::files::split::request_load_from_render(app, false);
         let key = if is_workspace { format!("files-tree-split-{sid}") } else { format!("review-tree-split-{sid}") };
-        Ok(crate::files::split::render_lazy(app, &pal, &key, "Files", true, |m| (m.tree_view)(app, &pal, args)))
+        Ok(crate::files::split::render_lazy(app, &pal, &key, opencode_i18n::t!("desktop.dialog.files"), true, |m| (m.tree_view)(app, &pal, args)))
     })
     .ok_or_else(|| "ui.fileTree draws only in a render".to_owned())?
 }

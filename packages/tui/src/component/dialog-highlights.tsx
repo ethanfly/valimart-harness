@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { createMemo, For } from "solid-js"
@@ -22,30 +23,55 @@ export function DialogHighlights(props: { version: string; items: ReadonlyArray<
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
-      { bind: "return", title: "Close highlights", group: "Dialog", run: () => dialog.clear() },
-      ...["up", "k"].map((bind) => ({ bind, title: "Scroll up", group: "Dialog", run: () => scroll?.scrollBy(-1) })),
-      ...["down", "j"].map((bind) => ({ bind, title: "Scroll down", group: "Dialog", run: () => scroll?.scrollBy(1) })),
-      { bind: "pageup", title: "Previous page", group: "Dialog", run: () => scroll?.scrollBy(-maxHeight()) },
-      { bind: "pagedown", title: "Next page", group: "Dialog", run: () => scroll?.scrollBy(maxHeight()) },
-      { bind: "home", title: "Scroll to top", group: "Dialog", run: () => scroll?.scrollTo(0) },
-      { bind: "end", title: "Scroll to bottom", group: "Dialog", run: () => scroll?.scrollTo(Infinity) },
+      { bind: "return", title: tuiText("Close highlights"), group: tuiText("Dialog"), run: () => dialog.clear() },
+      ...["up", "k"].map((bind) => ({
+        bind,
+        title: tuiText("Scroll up"),
+        group: tuiText("Dialog"),
+        run: () => scroll?.scrollBy(-1),
+      })),
+      ...["down", "j"].map((bind) => ({
+        bind,
+        title: tuiText("Scroll down"),
+        group: tuiText("Dialog"),
+        run: () => scroll?.scrollBy(1),
+      })),
+      {
+        bind: "pageup",
+        title: tuiText("Previous page"),
+        group: tuiText("Dialog"),
+        run: () => scroll?.scrollBy(-maxHeight()),
+      },
+      {
+        bind: "pagedown",
+        title: tuiText("Next page"),
+        group: tuiText("Dialog"),
+        run: () => scroll?.scrollBy(maxHeight()),
+      },
+      { bind: "home", title: tuiText("Scroll to top"), group: tuiText("Dialog"), run: () => scroll?.scrollTo(0) },
+      {
+        bind: "end",
+        title: tuiText("Scroll to bottom"),
+        group: tuiText("Dialog"),
+        run: () => scroll?.scrollTo(Infinity),
+      },
     ],
   }))
 
   return (
     <DialogLayout
-      header={<DialogHeader title={`What's new in ${props.version}`} />}
-      footer={{ actions: { primary: [{ title: "ok", key: "enter", onTrigger: () => dialog.clear() }] } }}
+      header={<DialogHeader title={tuiText("What's new in {0}", props.version)} />}
+      footer={{ actions: { primary: [{ title: tuiText("ok"), key: "enter", onTrigger: () => dialog.clear() }] } }}
       legacyFooter={
         <box flexDirection="row" justifyContent="space-between" alignItems="center">
-          <DialogFooter actions={{ secondary: [{ title: "scroll", key: "↑/↓" }] }} />
+          <DialogFooter actions={{ secondary: [{ title: tuiText("scroll"), key: "↑/↓" }] }} />
           <box
             paddingLeft={3}
             paddingRight={3}
             backgroundColor={theme.background.action.primary.focused}
             onMouseUp={() => dialog.clear()}
           >
-            <text fg={theme.text.action.primary.focused}>ok</text>
+            <text fg={theme.text.action.primary.focused}>{tuiText("ok")}</text>
           </box>
         </box>
       }

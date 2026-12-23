@@ -235,7 +235,7 @@ pub fn now_serial() -> Option<f64> {
 /// id when inserted into the registry, or `None` if rejected up front.
 pub fn open(kind: Kind, bytes: Vec<u8>, size: usize, waker: Option<rune::Waker>, done: impl FnOnce(OpenAnswer) + 'static) -> Option<u64> {
     if bytes.len() > office_protocol::MAX_BIN_BYTES {
-        done(OpenAnswer { size, document: None, error: Some("This Office file is too large to preview.".to_owned()) });
+        done(OpenAnswer { size, document: None, error: Some(opencode_i18n::t!("rune.office.tooLarge").to_owned()) });
         return None;
     }
     if let Some(w) = waker {

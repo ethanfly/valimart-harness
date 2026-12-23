@@ -25,10 +25,12 @@ struct ScriptSummary {
 }
 
 pub(crate) fn outcome_label(outcome: Outcome) -> String {
+    // 服务端占位符仍按原文识别，界面按当前语言显示脚本状态。
+    let actor = opencode_i18n::t!("ui.timeline.script.title");
     match outcome {
-        Outcome::Error => opencode_i18n::t!("ui.sessionTimeline.notice.failed", actor = "Script"),
-        Outcome::Cancelled => opencode_i18n::t!("ui.sessionTimeline.notice.cancelled", actor = "Script"),
-        Outcome::Completed => opencode_i18n::t!("ui.sessionTimeline.notice.finished", actor = "Script"),
+        Outcome::Error => opencode_i18n::t!("ui.sessionTimeline.notice.failed", actor = actor),
+        Outcome::Cancelled => opencode_i18n::t!("ui.sessionTimeline.notice.cancelled", actor = actor),
+        Outcome::Completed => opencode_i18n::t!("ui.sessionTimeline.notice.finished", actor = actor),
     }
 }
 

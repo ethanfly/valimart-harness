@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import { createMemo, createSignal } from "solid-js"
 import { Keymap } from "../context/keymap"
@@ -30,29 +31,29 @@ export function DialogImagePreview(props: { images: readonly ImagePreviewItem[];
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
-      { bind: "left", title: "Previous image", group: "Dialog", run: () => move(-1) },
-      { bind: "right", title: "Next image", group: "Dialog", run: () => move(1) },
+      { bind: "left", title: tuiText("Previous image"), group: tuiText("Dialog"), run: () => move(-1) },
+      { bind: "right", title: tuiText("Next image"), group: tuiText("Dialog"), run: () => move(1) },
     ],
   }))
 
   return (
     <DialogLayout
       id="prompt-image-viewer"
-      header={<DialogHeader title={`Image ${index() + 1} of ${props.images.length}`} />}
+      header={<DialogHeader title={tuiText("Image {0} of {1}", index() + 1, props.images.length)} />}
       footer={{
         actions: {
           primary:
             props.images.length > 1
               ? [
-                  { title: "previous", key: "←", onTrigger: () => move(-1) },
-                  { title: "next", key: "→", onTrigger: () => move(1) },
+                  { title: tuiText("previous"), key: "←", onTrigger: () => move(-1) },
+                  { title: tuiText("next"), key: "→", onTrigger: () => move(1) },
                 ]
               : [],
         },
         get children() {
           return (
             <text fg={media.failed() ? theme.text.feedback.error.base : theme.text.muted} wrapMode="none" truncate>
-              {media.failed() ? "No preview" : (current().mention?.text ?? `Image ${index() + 1}`)}
+              {media.failed() ? tuiText("No preview") : (current().mention?.text ?? tuiText("Image {0}", index() + 1))}
             </text>
           )
         },
@@ -63,7 +64,7 @@ export function DialogImagePreview(props: { images: readonly ImagePreviewItem[];
             {props.images.length > 1 ? "← previous" : ""}
           </text>
           <text fg={media.failed() ? theme.text.feedback.error.base : theme.text.muted} wrapMode="none" truncate>
-            {media.failed() ? "No preview" : (current().mention?.text ?? `Image ${index() + 1}`)}
+            {media.failed() ? tuiText("No preview") : (current().mention?.text ?? tuiText("Image {0}", index() + 1))}
           </text>
           <text fg={theme.text.muted} onMouseUp={() => move(1)}>
             {props.images.length > 1 ? "next →" : ""}

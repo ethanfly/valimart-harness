@@ -13,6 +13,7 @@
 // projected-prefix dedup the parent transport uses.
 //
 // Per-child interruption uses `v2.session.interrupt(childID)`.
+import { tuiText } from "../util/i18n"
 import type {
   EventSubscribeOutput,
   OpenCodeClient,
@@ -43,7 +44,7 @@ const FAMILY_LIST_LIMIT = 100
 const FAMILY_DISCOVERY_CONCURRENCY = 8
 const BLOCKER_RETRY_INITIAL_MS = 50
 const BLOCKER_RETRY_MAX_MS = 2_000
-const FALLBACK_LABEL = "Subagent"
+const FALLBACK_LABEL = tuiText("Subagent")
 
 type V2Event = EventSubscribeOutput
 
@@ -61,7 +62,7 @@ export function toolCommit(
   const partial = status === "error" && phase === "progress" && value !== undefined
   const text =
     status === "running" || partial
-      ? (value ?? (part.name === "subagent" ? "running subagent" : `running ${part.name}`))
+      ? (value ?? (part.name === "subagent" ? tuiText("running subagent") : tuiText("running {0}", part.name)))
       : status === "completed"
         ? (value ?? output)
         : status === "error"
@@ -371,7 +372,7 @@ export function createSubagentTracker(input: SubagentTrackerInput): SubagentTrac
             setFrame(child, update.key, {
               kind: "reasoning",
               source: "reasoning",
-              text: `Thinking: ${item.text}`,
+              text: tuiText("Thinking: {0}", item.text),
               phase: "progress",
               messageID: message.id,
               partID: fragment.partID,
@@ -472,7 +473,7 @@ export function createSubagentTracker(input: SubagentTrackerInput): SubagentTrac
             result.status !== "fulfilled" || result.value.type !== "assistant" || result.value.id !== batch[index],
         )
       )
-        throw new Error("Permission source message is unavailable")
+        throw new Error(tuiText("Permission source message is unavailable"))
       for (const [index, result] of messages.entries()) {
         if (result.status !== "fulfilled" || result.value.type !== "assistant" || result.value.id !== batch[index])
           continue
@@ -489,7 +490,7 @@ export function createSubagentTracker(input: SubagentTrackerInput): SubagentTrac
           !child.toolSources.has(sourceKey(request.source.messageID, request.source.id)),
       )
     )
-      throw new Error("Permission source tool is unavailable")
+      throw new Error(tuiText("Permission source tool is unavailable"))
     return permissions.map((request) => permissionTool(request, child.toolSources))
   }
 
@@ -726,7 +727,7 @@ export function createSubagentTracker(input: SubagentTrackerInput): SubagentTrac
       setFrame(child, update.key, {
         kind: "reasoning",
         source: "reasoning",
-        text: `Thinking: ${update.text}`,
+        text: tuiText("Thinking: {0}", update.text),
         phase: "progress",
         messageID: event.data.assistantMessageID,
         partID: update.partID,
@@ -743,7 +744,7 @@ export function createSubagentTracker(input: SubagentTrackerInput): SubagentTrac
       setFrame(child, update.key, {
         kind: "reasoning",
         source: "reasoning",
-        text: `Thinking: ${event.data.text}`,
+        text: tuiText("Thinking: {0}", event.data.text),
         phase: "progress",
         messageID: event.data.assistantMessageID,
         partID: update.partID,

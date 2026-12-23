@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import { useTerminalDimensions } from "../util/terminal-dimensions"
 import {
@@ -115,7 +116,7 @@ export function credentialConnections(integration: IntegrationInfo) {
 // A count keeps several long labels from squeezing the integration name off the row.
 export function connectionSummary(integration: Pick<IntegrationInfo, "connections">) {
   const connections = integration.connections
-  if (connections.length > 1) return `${connections.length} connections`
+  if (connections.length > 1) return tuiText("{0} connections", connections.length)
   const connection = connections[0]
   if (!connection) return ""
   return connection.type === "credential" ? connection.label : `$${connection.name}`
@@ -158,8 +159,8 @@ export function DialogIntegration(
       const choices = connectChoices(members)
       const credentials = members.flatMap(credentialConnections)
       const connections = members.flatMap((member) => member.connections)
-      let category = "Services"
-      if (integration.id in INTEGRATION_PRIORITY) category = "Popular"
+      let category = tuiText("Services")
+      if (integration.id in INTEGRATION_PRIORITY) category = tuiText("Popular")
       // The integration's own status covers a sign-in nobody has made yet, which has no connection to carry one.
       const status = members
         .map((member) => member.connections[0]?.status ?? member.experimental?.status)
@@ -170,8 +171,8 @@ export function DialogIntegration(
         // Matches the ID too, so "google" finds the Google integration that shows as "Gemini API key", and what is
         // listed under the row, so "claude" finds Anthropic.
         searchText: [integration.id, ...members.slice(1).flatMap((member) => [member.id, member.name])].join(" "),
-        description: choices.length === 0 ? "Environment only" : undefined,
-        footer: status ? "Sign in required →" : connectionSummary({ connections }) || undefined,
+        description: choices.length === 0 ? tuiText("Environment only") : undefined,
+        footer: status ? tuiText("Sign in required →") : connectionSummary({ connections }) || undefined,
         footerColor: status ? theme.text.feedback.warning.base : undefined,
         category,
         disabled: choices.length === 0 && credentials.length === 0,
@@ -187,16 +188,16 @@ export function DialogIntegration(
 
   return (
     <DialogSelect
-      title="Connect an integration"
+      title={tuiText("Connect an integration")}
       options={options()}
       emptyView={
         <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-          <text fg={theme.text.muted}>No integrations available</text>
+          <text fg={theme.text.muted}>{tuiText("No integrations available")}</text>
         </box>
       }
       noMatchView={
         <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-          <text fg={theme.text.muted}>No integrations found</text>
+          <text fg={theme.text.muted}>{tuiText("No integrations found")}</text>
         </box>
       }
     />
@@ -256,7 +257,7 @@ function manageConnections(
           ...(adding()
             ? [
                 {
-                  title: "Add account",
+                  title: tuiText("Add account"),
                   value: "add",
                   onSelect: () => selectMethod(integration, choices, location, dialog, onConnected),
                 },
@@ -273,13 +274,17 @@ function manageConnections(
                 // A shared identity's sign-in belongs to every provider and MCP server that uses it.
                 title: confirming
                   ? connection.experimental?.identity
-                    ? `Press ${shortcuts.get("dialog.integration.delete")} again to sign out of ${connection.experimental.identity}`
-                    : `Press ${shortcuts.get("dialog.integration.delete")} again to confirm`
+                    ? tuiText(
+                        "Press {0} again to sign out of {1}",
+                        shortcuts.get("dialog.integration.delete"),
+                        connection.experimental.identity,
+                      )
+                    : tuiText("Press {0} again to confirm", shortcuts.get("dialog.integration.delete"))
                   : connection.label,
                 value: connection.id,
-                footer: connection.status ? "Sign in required →" : undefined,
+                footer: connection.status ? tuiText("Sign in required →") : undefined,
                 footerColor: connection.status ? theme.text.feedback.warning.base : undefined,
-                category: "Connected accounts",
+                category: tuiText("Connected accounts"),
                 current: active().includes(connection.id),
                 bg: confirming ? theme.background.action.destructive.focused : undefined,
                 fg: confirming ? theme.text.action.destructive.focused : undefined,
@@ -302,14 +307,14 @@ function manageConnections(
         actions={[
           {
             command: "dialog.integration.rename",
-            title: "rename",
+            title: tuiText("rename"),
             hidden: selected() === "add" || identity(selected()) !== undefined,
             disabled: (option) => !option || option.value === "add" || identity(option.value) !== undefined,
             onTrigger: (option) => {
               dialog.replace(() => (
                 <DialogPrompt
-                  title="Rename account"
-                  placeholder="Account name"
+                  title={tuiText("Rename account")}
+                  placeholder={tuiText("Account name")}
                   value={credentials().find((item) => item.connection.id === option.value)?.connection.label}
                   onConfirm={(value) => {
                     const label = value.trim()
@@ -325,7 +330,7 @@ function manageConnections(
           },
           {
             command: "dialog.integration.delete",
-            title: newDesigns() ? "remove account" : "delete",
+            title: newDesigns() ? tuiText("remove account") : tuiText("delete"),
             hidden: selected() === "add",
             disabled: (option) => !option || option.value === "add",
             onTrigger: (option) => {
@@ -339,7 +344,9 @@ function manageConnections(
                   if (!final) return
                   toast.show({
                     variant: "success",
-                    message: signedOut ? `Signed out of ${signedOut} everywhere` : `Disconnected ${integration.name}`,
+                    message: signedOut
+                      ? tuiText("Signed out of {0} everywhere", signedOut)
+                      : tuiText("Disconnected {0}", integration.name),
                   })
                   dialog.clear()
                 })
@@ -367,10 +374,10 @@ function selectMethod(
     const newDesigns = useNewDesigns()
     return (
       <DialogSelect
-        title={`Connect ${integration.name}`}
+        title={tuiText("Connect {0}", integration.name)}
         renderFilter={!newDesigns()}
         options={choices.map((choice) => ({
-          title: choice.method.type === "key" ? (choice.method.label ?? "API key") : choice.method.label,
+          title: choice.method.type === "key" ? (choice.method.label ?? tuiText("API key")) : choice.method.label,
           value: choice.method.type === "key" ? "key" : choice.method.id,
           onSelect: () => openMethod(choice.integration, choice.method, location, dialog, onConnected),
         }))}
@@ -449,7 +456,7 @@ function ExternalStarting(props: {
         dialog.clear()
       })
   })
-  return <OAuthView title={props.method.label} message="Connecting…" />
+  return <OAuthView title={props.method.label} message={tuiText("Connecting…")} />
 }
 
 async function beginKey(
@@ -460,7 +467,7 @@ async function beginKey(
   onConnected?: OnIntegrationConnected,
 ) {
   const answer = method.form
-    ? await formAnswer(dialog, method.label ?? `Connect ${integration.name}`, method.form)
+    ? await formAnswer(dialog, method.label ?? tuiText("Connect {0}", integration.name), method.form)
     : undefined
   if (answer === null) return
   dialog.replace(() => (
@@ -523,7 +530,7 @@ function CommandStarting(props: {
     if (!handedOff) closed = true
   })
 
-  return <CommandView title={props.method.label} output="" message="Starting command…" />
+  return <CommandView title={props.method.label} output="" message={tuiText("Starting command…")} />
 }
 
 function CommandPending(props: {
@@ -564,7 +571,7 @@ function CommandPending(props: {
         }
         toast.show({
           variant: "error",
-          message: status.status === "failed" ? status.message : "Authentication expired",
+          message: status.status === "failed" ? status.message : tuiText("Authentication expired"),
         })
         dialog.clear()
       })
@@ -591,7 +598,7 @@ function CommandPending(props: {
     })
   })
 
-  return <CommandView title={props.title} output={output()} message="Waiting for command to finish…" />
+  return <CommandView title={props.title} output={output()} message={tuiText("Waiting for command to finish…")} />
 }
 
 function CommandView(props: { title: string; output: string; message: string }) {
@@ -600,7 +607,7 @@ function CommandView(props: { title: string; output: string; message: string }) 
   const overlayTheme = useTheme()
   onMount(() => dialog.setSize("large"))
   return (
-    <DialogLayout header={<DialogHeader title={props.title} closeLabel="esc close" />}>
+    <DialogLayout header={<DialogHeader title={props.title} closeLabel={tuiText("esc close")} />}>
       <box gap={1}>
         <DialogBleed>
           <box
@@ -635,8 +642,8 @@ function KeyMethod(props: {
 
   return (
     <DialogPrompt
-      title={props.method.label ?? `Connect ${props.integration.name}`}
-      placeholder="API key"
+      title={props.method.label ?? tuiText("Connect {0}", props.integration.name)}
+      placeholder={tuiText("API key")}
       onConfirm={(key) => {
         if (!key) return
         void client.api.integration.connect
@@ -739,7 +746,7 @@ function OAuthStarting(props: {
     if (!handedOff) closed = true
   })
 
-  return <OAuthView title={props.method.label} message="Starting authorization…" />
+  return <OAuthView title={props.method.label} message={tuiText("Starting authorization…")} />
 }
 
 // The authorize link gets at most two rows, broken where a URL would wrap, with the second truncated when the URL is
@@ -789,7 +796,7 @@ function OAuthAuto(props: {
   const open = () => {
     openUrl(props.attempt.url).catch(() =>
       toast.show({
-        message: "Could not open the browser. Copy the URL and continue manually.",
+        message: tuiText("Could not open the browser. Copy the URL and continue manually."),
         variant: "error",
       }),
     )
@@ -799,7 +806,7 @@ function OAuthAuto(props: {
     const value = props.attempt.instructions.match(OAUTH_CODE)?.[0] ?? props.attempt.url
     clipboard
       .write(value)
-      .then(() => toast.show({ message: "Copied to clipboard", variant: "info" }))
+      .then(() => toast.show({ message: tuiText("Copied to clipboard"), variant: "info" }))
       .catch(toast.error)
   }
 
@@ -822,8 +829,13 @@ function OAuthAuto(props: {
     // The paste prompt owns typing and Enter.
     enabled: !props.attempt.paste,
     commands: [
-      { bind: newDesigns() ? "return" : "o", title: "Open authorization URL", group: "Dialog", run: open },
-      { bind: "c", title: "Copy authorization details", group: "Dialog", run: copy },
+      {
+        bind: newDesigns() ? "return" : "o",
+        title: tuiText("Open authorization URL"),
+        group: tuiText("Dialog"),
+        run: open,
+      },
+      { bind: "c", title: tuiText("Copy authorization details"), group: tuiText("Dialog"), run: copy },
     ],
   }))
 
@@ -846,7 +858,10 @@ function OAuthAuto(props: {
           void connected(props.integration, props.location, data, dialog, toast, props.onConnected)
           return
         }
-        toast.show({ variant: "error", message: status.status === "failed" ? status.message : "Authorization expired" })
+        toast.show({
+          variant: "error",
+          message: status.status === "failed" ? status.message : tuiText("Authorization expired"),
+        })
         dialog.clear()
       })
       .catch((cause) => {
@@ -886,7 +901,7 @@ function OAuthAuto(props: {
           url={props.attempt.url}
           instructions={props.attempt.instructions}
           notice={props.attempt.notice}
-          message="Waiting for authorization…"
+          message={tuiText("Waiting for authorization…")}
           onCopy={copy}
           onOpen={open}
         />
@@ -894,13 +909,13 @@ function OAuthAuto(props: {
     >
       <DialogPrompt
         title={props.title}
-        placeholder="Redirect URL"
+        placeholder={tuiText("Redirect URL")}
         onConfirm={paste}
         actions={[
           {
-            title: "copy link",
+            title: tuiText("copy link"),
             command: "dialog.integration.copy",
-            commandTitle: "Copy authorization link",
+            commandTitle: tuiText("Copy authorization link"),
             onTrigger: copy,
           },
         ]}
@@ -910,8 +925,9 @@ function OAuthAuto(props: {
             <Show when={props.attempt.notice}>{(notice) => <text fg={theme.text.muted}>{notice()}</text>}</Show>
             <LinkRows url={props.attempt.url} />
             <text fg={theme.text.muted}>
-              Waiting for authorization… Press enter to open the link. If the browser can't reach this machine, paste
-              the URL it was redirected to.
+              {tuiText(
+                "Waiting for authorization… Press enter to open the link. If the browser can't reach this machine, paste\n              the URL it was redirected to.",
+              )}
             </text>
             <Show when={error()}>{(value) => <text fg={theme.text.feedback.error.base}>{value()}</text>}</Show>
           </box>
@@ -950,7 +966,7 @@ function OAuthCode(props: {
   return (
     <DialogPrompt
       title={props.title}
-      placeholder="Authorization code"
+      placeholder={tuiText("Authorization code")}
       onConfirm={(code) => {
         if (!code) return
         void client.api.integration.oauth
@@ -997,13 +1013,13 @@ function OAuthView(props: {
             ...(props.onCopy
               ? [
                   {
-                    title: props.instructions?.match(OAUTH_CODE) ? "copy code" : "copy link",
+                    title: props.instructions?.match(OAUTH_CODE) ? tuiText("copy code") : tuiText("copy link"),
                     key: "c",
                     onTrigger: props.onCopy,
                   },
                 ]
               : []),
-            ...(props.onOpen ? [{ title: "open link", key: "enter", onTrigger: props.onOpen }] : []),
+            ...(props.onOpen ? [{ title: tuiText("open link"), key: "enter", onTrigger: props.onOpen }] : []),
           ],
         },
       }}
@@ -1011,8 +1027,8 @@ function OAuthView(props: {
         <DialogFooter
           actions={{
             secondary: [
-              ...(props.onOpen ? [{ title: "open", key: "o" }] : []),
-              ...(props.onCopy ? [{ title: "copy", key: "c" }] : []),
+              ...(props.onOpen ? [{ title: tuiText("open"), key: "o" }] : []),
+              ...(props.onCopy ? [{ title: tuiText("copy"), key: "c" }] : []),
             ],
           }}
         />
@@ -1086,12 +1102,12 @@ async function selectAnswer(
     field.type === "boolean"
       ? field.default === false
         ? [
-            { title: "No", value: false as FormValue },
-            { title: "Yes", value: true as FormValue },
+            { title: tuiText("No"), value: false as FormValue },
+            { title: tuiText("Yes"), value: true as FormValue },
           ]
         : [
-            { title: "Yes", value: true as FormValue },
-            { title: "No", value: false as FormValue },
+            { title: tuiText("Yes"), value: true as FormValue },
+            { title: tuiText("No"), value: false as FormValue },
           ]
       : (field.options ?? []).map((option) => ({
           title: option.label,
@@ -1103,7 +1119,7 @@ async function selectAnswer(
       () => (
         <DialogSelect<FormValue | undefined>
           title={formLabel(field) || title}
-          options={[...options, ...(!field.required ? [{ title: "Skip", value: undefined }] : [])]}
+          options={[...options, ...(!field.required ? [{ title: tuiText("Skip"), value: undefined }] : [])]}
           current={field.type === "string" ? field.default : undefined}
           onSelect={(option) => resolve(option.value)}
         />
@@ -1152,17 +1168,22 @@ function StringChoiceField(props: {
     commands: [
       {
         id: "dialog.select.prev",
-        title: "Previous answer",
-        group: "Form",
+        title: tuiText("Previous answer"),
+        group: tuiText("Form"),
         run: () => setStore("selected", (store.selected + count - 1) % count),
       },
       {
         id: "dialog.select.next",
-        title: "Next answer",
-        group: "Form",
+        title: tuiText("Next answer"),
+        group: tuiText("Form"),
         run: () => setStore("selected", (store.selected + 1) % count),
       },
-      { id: "dialog.select.submit", title: "Select answer", group: "Form", run: () => select(store.selected) },
+      {
+        id: "dialog.select.submit",
+        title: tuiText("Select answer"),
+        group: tuiText("Form"),
+        run: () => select(store.selected),
+      },
     ],
   }))
   Keymap.createLayer(() => ({
@@ -1173,11 +1194,11 @@ function StringChoiceField(props: {
     commands: [
       {
         id: "dialog.prompt.submit",
-        title: "Submit answer",
-        group: "Form",
+        title: tuiText("Submit answer"),
+        group: tuiText("Form"),
         run: () => submit(textarea()?.plainText.trim() || undefined),
       },
-      { bind: "escape", title: "Back to answers", group: "Form", run: back },
+      { bind: "escape", title: tuiText("Back to answers"), group: tuiText("Form"), run: back },
     ],
   }))
   return (
@@ -1187,13 +1208,17 @@ function StringChoiceField(props: {
         actions: {
           secondary: store.editing
             ? [
-                { title: "submit", key: "enter", onTrigger: () => submit(textarea()?.plainText.trim() || undefined) },
-                { title: "back", key: "esc", onTrigger: back },
+                {
+                  title: tuiText("submit"),
+                  key: "enter",
+                  onTrigger: () => submit(textarea()?.plainText.trim() || undefined),
+                },
+                { title: tuiText("back"), key: "esc", onTrigger: back },
               ]
             : [
-                { title: "select", key: "↑/↓" },
-                { title: "confirm", key: "enter", onTrigger: () => select(store.selected) },
-                { title: "cancel", key: "esc", onTrigger: () => dialog.clear() },
+                { title: tuiText("select"), key: "↑/↓" },
+                { title: tuiText("confirm"), key: "enter", onTrigger: () => select(store.selected) },
+                { title: tuiText("cancel"), key: "esc", onTrigger: () => dialog.clear() },
               ],
         },
       }}
@@ -1233,14 +1258,14 @@ function StringChoiceField(props: {
             <text fg={fg(rows.length)}>{rows.length + 1}.</text>
             <Show
               when={store.editing}
-              fallback={<text fg={fg(rows.length)}>{store.text || "Type your own answer"}</text>}
+              fallback={<text fg={fg(rows.length)}>{store.text || tuiText("Type your own answer")}</text>}
             >
               <textarea
                 height={1}
                 flexGrow={1}
                 wrapMode="none"
                 initialValue={store.text}
-                placeholder={props.field.placeholder ?? "Type your own answer"}
+                placeholder={props.field.placeholder ?? tuiText("Type your own answer")}
                 placeholderColor={theme.text.muted}
                 textColor={theme.text.formfield.focused}
                 focusedTextColor={theme.text.formfield.focused}
@@ -1264,7 +1289,8 @@ function StringChoiceField(props: {
           </box>
           <Show when={!props.field.required}>
             <text fg={fg(rows.length + 1)} onMouseUp={() => select(rows.length + 1)}>
-              {rows.length + 2}. Skip
+              {rows.length + 2}
+              {tuiText(". Skip")}
             </text>
           </Show>
         </scrollbox>
@@ -1340,9 +1366,9 @@ async function multiselectAnswer(
                 disabled:
                   !selected.includes(option.value) && field.maxItems !== undefined && selected.length >= field.maxItems,
               })),
-              ...(field.custom ? [{ title: "Type your own answer", value: CUSTOM as typeof CUSTOM }] : []),
+              ...(field.custom ? [{ title: tuiText("Type your own answer"), value: CUSTOM as typeof CUSTOM }] : []),
               {
-                title: "Continue",
+                title: tuiText("Continue"),
                 value: SUBMIT as typeof SUBMIT,
                 description: invalid,
                 disabled: invalid !== undefined,
@@ -1376,7 +1402,7 @@ function customAnswer(
       () => (
         <DialogPrompt
           title={formLabel(field) || title}
-          placeholder="Type your own answer"
+          placeholder={tuiText("Type your own answer")}
           onConfirm={(value) => {
             if (value) resolve(value)
           }}
@@ -1400,8 +1426,12 @@ async function externalAnswer(
           <DialogSelect<true | typeof OPEN>
             title={formLabel(field) || title}
             options={[
-              { title: opened ? "Open link again" : "Open link", value: OPEN as typeof OPEN, description: field.url },
-              { title: "I finished", value: true as const, description: field.description, disabled: !opened },
+              {
+                title: opened ? tuiText("Open link again") : tuiText("Open link"),
+                value: OPEN as typeof OPEN,
+                description: field.url,
+              },
+              { title: tuiText("I finished"), value: true as const, description: field.description, disabled: !opened },
             ]}
             onSelect={(option) => resolve(option.value)}
           />
@@ -1413,7 +1443,7 @@ async function externalAnswer(
     if (choice === true) return true
     const result = await new Promise<boolean | typeof CANCELLED>((resolve) => {
       dialog.replace(
-        () => <OAuthView title={formLabel(field) || title} message="Opening link…" />,
+        () => <OAuthView title={formLabel(field) || title} message={tuiText("Opening link…")} />,
         () => resolve(CANCELLED),
       )
       void openUrl(field.url).then(
@@ -1446,8 +1476,8 @@ async function connected(
   const before = new Set(credentialConnections(integration).map((connection) => connection.id))
   const updated = data.location.integration.list(location)?.find((item) => item.id === integration.id)
   const added = updated && credentialConnections(updated).find((connection) => !before.has(connection.id))
-  const who = added && !added.label.startsWith(integration.name) ? ` as ${added.label}` : ""
-  toast.show({ variant: "success", message: `Connected ${integration.name}${who}` })
+  const who = added && !added.label.startsWith(integration.name) ? tuiText(" as {0}", added.label) : ""
+  toast.show({ variant: "success", message: tuiText("Connected {0}{1}", integration.name, who) })
   if (onConnected) {
     // One integration can serve several providers, such as OpenCode's workspace models and OpenCode Go, so the
     // model picker that follows lists all of them rather than the first. A gateway such as LiteLLM has no provider

@@ -164,7 +164,7 @@ impl ToastHost for App {
             #[cfg(all(not(target_arch = "wasm32"), feature = "perf-monitor"))]
             DesktopToastAction::CopyFile(_) => ActionMeta {
                 key: "toast-copy-file",
-                label: "Copy file".to_owned(),
+                label: opencode_i18n::t!("rune.toast.copyFile").to_owned(),
                 dedup: "copy-file".to_owned(),
             },
         }

@@ -1448,7 +1448,7 @@ window.addEventListener('runepanic', event => {
   if (statusEl) statusEl.hidden = true;
   const message = typeof event.detail?.message === 'string' && event.detail.message.trim()
     ? event.detail.message.trim().slice(0, 300)
-    : 'An unexpected error interrupted this tab.';
+    : say('rune.web.panicFallback');
   const overlay = document.createElement('div');
   overlay.id = 'panic-recovery';
   overlay.setAttribute('role', 'alertdialog');
@@ -1457,10 +1457,10 @@ window.addEventListener('runepanic', event => {
   const card = document.createElement('div');
   card.className = 'panic-card';
   const heading = document.createElement('h2');
-  heading.textContent = 'Valimart Harness ran into a problem';
+  heading.textContent = say('rune.web.panicTitle');
   heading.style.cssText = 'margin:0 0 8px;font-size:14px;font-weight:600;color:var(--fg);';
   const body = document.createElement('p');
-  body.textContent = 'Reload this tab to continue. Unsaved changes from the last few seconds may need to be re-entered.';
+  body.textContent = say('rune.web.panicDetails');
   body.style.cssText = 'margin:0 0 10px;font-size:13px;line-height:19px;color:var(--fg-muted);';
   const pre = document.createElement('pre');
   pre.textContent = message;
@@ -1470,7 +1470,7 @@ window.addEventListener('runepanic', event => {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'panic-btn';
-  btn.textContent = 'Reload';
+  btn.textContent = say('rune.web.panicReload');
   btn.onclick = () => location.reload();
   actions.append(btn);
   card.append(heading, body, pre, actions);

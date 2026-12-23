@@ -1,3 +1,4 @@
+import { tuiText } from "../../../util/i18n"
 import { createMemo, For, Show, createEffect, onMount, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { TextAttributes, ScrollBoxRenderable } from "@opentui/core"
@@ -58,7 +59,7 @@ export function SubagentsTab(props: { sessionID: string }) {
             ? Locale.titlecase(session.agent)
             : agentMatch
               ? Locale.titlecase(agentMatch[1])
-              : "Subagent",
+              : tuiText("Subagent"),
           title: agentMatch ? title.replace(agentMatch[0], "").trim() || title : title,
           status: data.session.status(session.id),
           jobs: ownedJobs(jobs, session.id, (id) => data.session.get(id)?.parentID).map((job) => job.id),
@@ -125,15 +126,15 @@ export function SubagentsTab(props: { sessionID: string }) {
   onMount(() => {
     const cleanup = composer.register({
       id: "subagents",
-      label: "Subagents",
+      label: tuiText("Subagents"),
       hints: () => {
         const entry = selectedEntry()
         return [
           ...(entry && (entry.status === "running" || entry.jobs.length > 0)
-            ? [{ label: "interrupt", shortcut: shortcuts.get("composer.subagent.interrupt") ?? "" }]
+            ? [{ label: tuiText("interrupt"), shortcut: shortcuts.get("composer.subagent.interrupt") ?? "" }]
             : []),
           {
-            label: `show ${filter.active ? "inactive" : "active"}`,
+            label: tuiText("show {0}", filter.active ? tuiText("inactive") : tuiText("active")),
             shortcut: shortcuts.get("composer.subagent.toggle-activity") ?? "",
           },
         ]
@@ -149,8 +150,8 @@ export function SubagentsTab(props: { sessionID: string }) {
     commands: [
       {
         id: "composer.subagent.up",
-        title: "Previous subagent",
-        group: "Composer",
+        title: tuiText("Previous subagent"),
+        group: tuiText("Composer"),
         run() {
           if (store.selected === 0) {
             composer.close()
@@ -161,8 +162,8 @@ export function SubagentsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.subagent.down",
-        title: "Next subagent",
-        group: "Composer",
+        title: tuiText("Next subagent"),
+        group: tuiText("Composer"),
         run() {
           const list = entries()
           if (list.length === 0) return
@@ -171,8 +172,8 @@ export function SubagentsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.subagent.select",
-        title: "Navigate to subagent",
-        group: "Composer",
+        title: tuiText("Navigate to subagent"),
+        group: tuiText("Composer"),
         run() {
           const entry = entries()[store.selected]
           if (entry) navigate({ type: "session", sessionID: entry.sessionID })
@@ -180,8 +181,8 @@ export function SubagentsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.subagent.toggle-activity",
-        title: "Toggle active subagents",
-        group: "Composer",
+        title: tuiText("Toggle active subagents"),
+        group: tuiText("Composer"),
         bind: "ctrl+a",
         run() {
           updateFilter((draft) => (draft.active = !draft.active))
@@ -191,8 +192,8 @@ export function SubagentsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.subagent.interrupt",
-        title: "Interrupt subagent",
-        group: "Composer",
+        title: tuiText("Interrupt subagent"),
+        group: tuiText("Composer"),
         run() {
           const entry = selectedEntry()
           if (!entry) return
@@ -208,7 +209,12 @@ export function SubagentsTab(props: { sessionID: string }) {
       <scrollbox scrollbarOptions={{ visible: false }} maxHeight={5} ref={(r: ScrollBoxRenderable) => (scroll = r)}>
         <Show
           when={entries().length > 0}
-          fallback={<text fg={theme.text.muted}> No {filter.active ? "active" : "inactive"} subagents</text>}
+          fallback={
+            <text fg={theme.text.muted}>
+              {" "}
+              {filter.active ? tuiText("No active subagents") : tuiText("No inactive subagents")}
+            </text>
+          }
         >
           <For each={entries()}>
             {(entry, index) => {
@@ -217,7 +223,7 @@ export function SubagentsTab(props: { sessionID: string }) {
               const status = createMemo(() => {
                 const parts: string[] = []
                 if (cost() > 0) parts.push(subagentTabMoney.format(cost()))
-                if (entry.status === "running") parts.push("Running")
+                if (entry.status === "running") parts.push(tuiText("Running"))
                 return parts.join(" · ")
               })
               return (

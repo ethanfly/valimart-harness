@@ -5,7 +5,7 @@
 //! and the way back (`Main session` / `Esc`).
 
 use opencode_kit::client::{Prompt, Write};
-use opencode_kit::model::{self, SessionInfo};
+use opencode_kit::model::SessionInfo;
 use rune::{El, Key, KeyEvent, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use session_view::focus::FocusExt;
@@ -121,7 +121,7 @@ fn model_view(p: &Pal, m: SubagentModel) -> (El, f32) {
     span = span.child(text(m.name).key("model").font(BAR).color(p.faint).truncate().shrink().min_w(model_min));
     // Like message metadata: variant follows the name, dimmer, with no separator (`subagent-bar.tsx:96-101`).
     if let Some(var) = m.variant.filter(|v| !v.trim().is_empty() && v != "default") {
-        let label = model::effort_label(&var);
+        let label = session_view::model_labels::effort_label(&var);
         min_w += 4.0 + bar_w(&label);
         span = span.child(text(label).key("variant").font(BAR).color(p.faint).opacity(0.66).ml(4.0).single_line());
     }

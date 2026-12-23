@@ -1,3 +1,5 @@
+import { tuiText } from "./i18n"
+import { Locale } from "./locale"
 import { logo } from "../logo"
 
 const reset = "\x1b[0m"
@@ -27,16 +29,18 @@ export type SessionEpilogue = { readonly title: string; readonly sessionID?: str
 
 // Printed after the TUI closes.
 export function epilogue(input: { readonly session?: SessionEpilogue; readonly updatedVersion?: string }) {
-  if (!input.session && !input.updatedVersion) return
-  const row = (label: string, value: string) => `  ${dim}${label.padEnd(10, " ")}${reset}${bold}${value}${reset}`
-  return [
-    ...wordmark("  "),
-    "",
-    ...(input.updatedVersion
-      ? [`  ${dim}Run ${reset}${bold}valimart${reset}${dim} to use ${reset}${bold}${input.updatedVersion}${reset}`, ""]
-      : []),
-    ...(input.session
-      ? [row("Session", input.session.title), row("Continue", `valimart -s ${input.session.sessionID}`), ""]
-      : []),
-  ].join("\n")
+  // 会话尚在加载时退出可能没有 ID。只为已取得的会话生成可运行的继续命令。
+  const session = input.session
+  if (!session?.title && !session?.sessionID && !input.updatedVersion) return
+  const row = (label: string, value: string) => `  ${dim}${Locale.padEnd(label, 10)}${reset}${bold}${value}${reset}`
+  const lines = [...wordmark("  "), ""]
+  if (input.updatedVersion) {
+    const run = reset + bold + "valimart" + reset + dim
+    const version = reset + bold + input.updatedVersion + reset
+    lines.push("  " + dim + tuiText("Run {0} to use {1}", run, version), "")
+  }
+  if (session?.title) lines.push(row(tuiText("Session"), session.title))
+  if (session?.sessionID) lines.push(row(tuiText("Continue"), `valimart -s ${session.sessionID}`))
+  if (session?.title || session?.sessionID) lines.push("")
+  return lines.join("\n")
 }

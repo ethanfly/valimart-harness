@@ -175,7 +175,9 @@ module.exports = plugin.defineWindow((ctx) => {
             return data
         } catch (error) {
             if (disposed || remoteSeq[key] !== sequence) return undefined
-            setRemote(key, machine.failed(previous, machine.errorMessage(error, I18n.T("error.request"))))
+            const message = machine.errorMessage(error, I18n.T("error.request"))
+            const timedOut = key === "memory" && /(?:^|: )(?:timeout|timed out(?: after \d+ms)?|the operation (?:timed out|was aborted due to timeout))\.?$/i.test(message)
+            setRemote(key, machine.failed(previous, timedOut ? I18n.T("error.memoryTimeout") : message))
             return undefined
         }
     }
@@ -519,12 +521,11 @@ module.exports = plugin.defineWindow((ctx) => {
         return gatewayData(value, "error.models") || { models: [], default: null, health: "unknown" }
     }
 
-    async function fetchMemory(query) {
-        const queryText = String(query || "").trim()
-        state.memoryQuery = queryText
+    async function fetchMemory() {
         const input = { scope: state.memoryScope }
-        if (queryText) input.query = queryText
-        const value = await rpc("memory", input, 20)
+        if (state.memoryQuery) input.query = state.memoryQuery
+        // 本机服务允许网关读取 48 秒，原先 20 秒会丢弃仍能成功的结果。仅为手动读取预留回传时间。
+        const value = await rpc("memory", input, 50)
         return gatewayData(value, "error.memory") || {}
     }
 
@@ -564,7 +565,10 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     actions.loadModels = () => loadRemote("models", fetchModels)
-    actions.loadMemory = (query) => loadRemote("memory", () => fetchMemory(query === undefined ? state.memoryQuery : query))
+    actions.loadMemory = (query = state.memoryQuery) => {
+        state.memoryQuery = String(query || "").trim()
+        return loadRemote("memory", fetchMemory)
+    }
     actions.loadMemoryStatus = () => loadRemote("memoryStatus", fetchMemoryStatus)
     actions.loadTasks = (page) => loadRemote("tasks", () => fetchTasks(page === undefined ? state.taskPage : page))
     actions.loadTask = (id) =>
@@ -583,14 +587,11 @@ module.exports = plugin.defineWindow((ctx) => {
     actions.setMemoryScope = (scope) => {
         if (!["personal", "role", "company"].includes(scope)) return
         state.memoryScope = scope
-        fire()
-        void actions.loadMemory("")
+        actions.clearMemorySearch()
     }
 
     actions.clearMemorySearch = () => {
         editors.memoryQuery.SetText("")
-        state.memoryQuery = ""
-        fire()
         void actions.loadMemory("")
     }
 

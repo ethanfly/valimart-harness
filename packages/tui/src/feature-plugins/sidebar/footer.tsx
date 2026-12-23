@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, Show } from "solid-js"
 import { useTerminalDimensions } from "../../util/terminal-dimensions"
@@ -36,7 +37,7 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
         <box flexGrow={1} gap={1}>
           <box flexDirection="row" justifyContent="space-between">
             <text fg={props.context.theme.text.base}>
-              <b>Getting started</b>
+              <b>{tuiText("Getting started")}</b>
             </text>
             <text
               id="sidebar.footer.getting-started.dismiss"
@@ -50,7 +51,7 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
               ✕
             </text>
           </box>
-          <text fg={props.context.theme.text.muted}>Sign in to load your company models.</text>
+          <text fg={props.context.theme.text.muted}>{tuiText("Sign in to load your company models.")}</text>
           <box
             id="sidebar.footer.getting-started.connect"
             flexDirection="row"
@@ -58,7 +59,7 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
             justifyContent="space-between"
             onMouseUp={() => props.context.keymap.dispatch("valimart.open")}
           >
-            <text fg={props.context.theme.text.base}>Company gateway</text>
+            <text fg={props.context.theme.text.base}>{tuiText("Company gateway")}</text>
             <text fg={props.context.theme.text.muted}>/valimart</text>
           </box>
         </box>

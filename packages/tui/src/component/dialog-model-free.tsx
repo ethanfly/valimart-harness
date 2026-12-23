@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import * as fuzzysort from "fuzzysort"
 import { createMemo, createSignal } from "solid-js"
 import { useData } from "../context/data"
@@ -52,19 +53,19 @@ export function DialogFreeModels(props: {
 
   return (
     <DialogSelect
-      title="Free models"
-      description="Connect a provider for access to more models"
+      title={tuiText("Free models")}
+      description={tuiText("Connect a provider for access to more models")}
       options={options()}
       actions={[
         {
           command: "model.dialog.provider",
-          title: "connect provider",
+          title: tuiText("connect provider"),
           selection: "none",
           onTrigger: props.onConnect,
         },
         {
           command: "model.dialog.favorite",
-          title: (option) => (isFavorite(option?.value) ? "unfavorite" : "favorite"),
+          title: (option) => (isFavorite(option?.value) ? tuiText("unfavorite") : tuiText("favorite")),
           onTrigger: (option) => local.model.toggleFavorite(option.value),
         },
       ]}

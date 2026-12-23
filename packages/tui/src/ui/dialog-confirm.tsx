@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { Keymap } from "../context/keymap"
 import { useTheme } from "../context/theme"
 import { useNewDesigns } from "../config"
@@ -37,12 +38,19 @@ export function DialogConfirm(props: DialogConfirmProps) {
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
-      { bind: "return", title: "Confirm dialog selection", group: "Dialog", run: () => choose(store.active) },
-      { bind: "left", title: "Previous dialog option", group: "Dialog", run: toggle },
-      { bind: "right", title: "Next dialog option", group: "Dialog", run: toggle },
-      { bind: "tab", title: "Next dialog option", group: "Dialog", run: toggle },
-      { bind: "shift+tab", title: "Previous dialog option", group: "Dialog", run: toggle },
-      ...(newDesigns() ? [{ bind: "escape", title: "Cancel", group: "Dialog", run: () => choose("cancel") }] : []),
+      {
+        bind: "return",
+        title: tuiText("Confirm dialog selection"),
+        group: tuiText("Dialog"),
+        run: () => choose(store.active),
+      },
+      { bind: "left", title: tuiText("Previous dialog option"), group: tuiText("Dialog"), run: toggle },
+      { bind: "right", title: tuiText("Next dialog option"), group: tuiText("Dialog"), run: toggle },
+      { bind: "tab", title: tuiText("Next dialog option"), group: tuiText("Dialog"), run: toggle },
+      { bind: "shift+tab", title: tuiText("Previous dialog option"), group: tuiText("Dialog"), run: toggle },
+      ...(newDesigns()
+        ? [{ bind: "escape", title: tuiText("Cancel"), group: tuiText("Dialog"), run: () => choose("cancel") }]
+        : []),
     ],
   }))
   return (
@@ -50,7 +58,14 @@ export function DialogConfirm(props: DialogConfirmProps) {
       header={<DialogHeader title={props.title} />}
       buttons={
         <DialogButtons
-          buttons={keys.map((key) => ({ label: Locale.titlecase(props.label?.[key] ?? key), run: () => choose(key) }))}
+          buttons={keys.map((key) => ({
+            label: props.label?.[key]
+              ? Locale.titlecase(props.label[key])
+              : key === "cancel"
+                ? tuiText("Cancel")
+                : tuiText("Confirm"),
+            run: () => choose(key),
+          }))}
           active={keys.indexOf(store.active)}
           onActive={(index) => setStore("active", keys[index]!)}
         />

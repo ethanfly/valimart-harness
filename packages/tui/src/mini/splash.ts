@@ -2,6 +2,7 @@
 //
 // The entry header is a single flex row; the exit banner retains its cell-based
 // logo and resume information. Both become immutable terminal history.
+import { tuiText } from "../util/i18n"
 import {
   BoxRenderable,
   type ColorInput,
@@ -20,7 +21,7 @@ import { monoTruncate } from "./mono"
 import type { RunSplashTheme } from "./theme"
 
 const SPLASH_TITLE_LIMIT = 50
-const SPLASH_TITLE_FALLBACK = "Untitled session"
+const SPLASH_TITLE_FALLBACK = tuiText("Untitled session")
 
 type SplashInput = {
   title: string | undefined
@@ -92,7 +93,7 @@ function title(text: string | undefined, mono = false): string {
     return SPLASH_TITLE_FALLBACK
   }
 
-  return mono ? monoTruncate(value, SPLASH_TITLE_LIMIT, true) : Locale.truncate(value, SPLASH_TITLE_LIMIT)
+  return mono ? monoTruncate(value, SPLASH_TITLE_LIMIT, true) : Locale.truncateWidth(value, SPLASH_TITLE_LIMIT)
 }
 
 function write(
@@ -179,9 +180,9 @@ function buildExit(input: SplashWriterInput, ctx: ScrollbackRenderContext): Scro
   const mark = input.mono ? ["[O]"] : go.right.slice(1)
   const top = 1
   const body_left = (mark[0]?.length ?? 0) + 2
-  const session = "Session  "
-  const label = "Continue "
-  const command = `opencode mini -s ${meta.session_id}`
+  const session = tuiText("Session") + "  "
+  const label = tuiText("Continue") + " "
+  const command = `valimart mini -s ${meta.session_id}`
   const wide = body_left + stringWidth(label + command) <= width
   const commandHeight = wide ? 1 : Math.ceil(stringWidth(command) / width)
 
@@ -197,7 +198,7 @@ function buildExit(input: SplashWriterInput, ctx: ScrollbackRenderContext): Scro
 
     if (input.showSession !== false) {
       push(lines, body_left, top, session, left)
-      push(lines, body_left + session.length, top, meta.title, right, undefined, TextAttributes.BOLD)
+      push(lines, body_left + stringWidth(session), top, meta.title, right, undefined, TextAttributes.BOLD)
     }
     push(lines, body_left, top + 1, label, left)
   }
@@ -217,9 +218,9 @@ function buildExit(input: SplashWriterInput, ctx: ScrollbackRenderContext): Scro
   root.add(
     new TextRenderable(ctx.renderContext, {
       position: "absolute",
-      left: wide ? body_left + label.length : 0,
+      left: wide ? body_left + stringWidth(label) : 0,
       top: wide ? top + 1 : top,
-      width: wide ? width - body_left - label.length : width,
+      width: wide ? width - body_left - stringWidth(label) : width,
       height: commandHeight,
       wrapMode: "char",
       content: command,
@@ -285,9 +286,9 @@ export function entrySplashLayout(input: { width: number; version: string; detai
     .map((_, index) => ellipsis + slash + segments.slice(index + 1).join(slash))
     .reverse()
     .filter((path) => stringWidth(path) < stringWidth(detail))
-  let layout = { label: Locale.takeWidth("oc mini", input.width), version: "", path: "", metadata: "" }
+  let layout = { label: Locale.takeWidth(tuiText("oc mini"), input.width), version: "", path: "", metadata: "" }
   const stages = [
-    { label: `${input.mono ? "[O]" : "▪"} oc mini` },
+    { label: tuiText("{0} oc mini", input.mono ? "[O]" : "▪") },
     ...(leaf ? [{ path: leaf }] : []),
     ...(input.version ? [{ version: input.version }] : []),
     ...paths.concat(detail ? [detail] : []).map((path) => ({ path })),

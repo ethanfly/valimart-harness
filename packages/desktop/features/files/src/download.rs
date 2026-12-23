@@ -112,7 +112,7 @@ impl Drop for DownloadGuard {
             self.tx
                 .send((
                     key,
-                    Err(DownloadError::Local("Download was interrupted".to_owned())),
+                    Err(DownloadError::Local(opencode_i18n::t!("rune.download.interrupted").to_owned())),
                 ))
                 .ok();
             if let Some(w) = self.waker.take() {
@@ -247,7 +247,7 @@ pub(crate) fn start(
         report(
             host,
             Err(DownloadError::Local(
-                "Refusing unsafe download path".to_owned(),
+                opencode_i18n::t!("rune.download.unsafePath").to_owned(),
             )),
             tx,
         );
@@ -257,7 +257,7 @@ pub(crate) fn start(
         report(
             host,
             Err(DownloadError::Local(
-                "Refusing unsafe download path".to_owned(),
+                opencode_i18n::t!("rune.download.unsafePath").to_owned(),
             )),
             tx,
         );
@@ -270,7 +270,7 @@ pub(crate) fn start(
             report(
                 host,
                 Err(DownloadError::Local(
-                    "File is outside the workspace".to_owned(),
+                    opencode_i18n::t!("rune.download.outside").to_owned(),
                 )),
                 tx,
             );
@@ -336,7 +336,7 @@ fn copy_verified_local(
 ) -> DownloadOutcome {
     if !is_safe_path(path) || root.contains('\0') {
         return Err(DownloadError::Local(
-            "Refusing unsafe download path".to_owned(),
+            opencode_i18n::t!("rune.download.unsafePath").to_owned(),
         ));
     }
     let candidate = if let Some(rel) = opencode_kit::path::strip_dir(path, directory) {
@@ -349,32 +349,32 @@ fn copy_verified_local(
     let candidate_lex = candidate.to_string_lossy();
     let verified =
         browser_policy::verify_within_root(&candidate_lex, root, true).ok_or_else(|| {
-            DownloadError::Local("File is outside the workspace or unavailable".to_owned())
+            DownloadError::Local(opencode_i18n::t!("rune.download.unavailableOutside").to_owned())
         })?;
     let canon_root = std::fs::canonicalize(root)
-        .map_err(|_| DownloadError::Local("File is unavailable".to_owned()))?;
+        .map_err(|_| DownloadError::Local(opencode_i18n::t!("rune.download.unavailable").to_owned()))?;
     let canon_path = std::fs::canonicalize(&verified)
-        .map_err(|_| DownloadError::Local("File is unavailable".to_owned()))?;
+        .map_err(|_| DownloadError::Local(opencode_i18n::t!("rune.download.unavailable").to_owned()))?;
     if !canon_path.starts_with(&canon_root) {
         return Err(DownloadError::Local(
-            "File is outside the workspace".to_owned(),
+            opencode_i18n::t!("rune.download.outside").to_owned(),
         ));
     }
     let path_meta =
         std::fs::symlink_metadata(&canon_path).map_err(|e| DownloadError::Local(e.to_string()))?;
     if !path_meta.file_type().is_file() {
-        return Err(DownloadError::Local("Not a regular file".to_owned()));
+        return Err(DownloadError::Local(opencode_i18n::t!("rune.download.notRegular").to_owned()));
     }
     let file = std::fs::File::open(&canon_path).map_err(|e| DownloadError::Local(e.to_string()))?;
     let file_meta = file
         .metadata()
         .map_err(|e| DownloadError::Local(e.to_string()))?;
     if !file_meta.is_file() {
-        return Err(DownloadError::Local("Not a regular file".to_owned()));
+        return Err(DownloadError::Local(opencode_i18n::t!("rune.download.notRegular").to_owned()));
     }
     if !same_regular_file(&canon_path, &canon_root, &path_meta, &file_meta) {
         return Err(DownloadError::Local(
-            "File changed while opening".to_owned(),
+            opencode_i18n::t!("rune.download.changed").to_owned(),
         ));
     }
     save_download_file(file, save_name, save_name, MAX_DOWNLOAD_BYTES)
@@ -416,9 +416,7 @@ fn reserve_slot(
             tx.instant();
             host.toast_say(
                 opencode_i18n::t!("plugin.file.view.download").to_owned(),
-                format!(
-                    "At most {MAX_CONCURRENT_DOWNLOADS} downloads can run at once. Wait for one to finish."
-                ),
+                opencode_i18n::t!("rune.download.limit", count = MAX_CONCURRENT_DOWNLOADS),
             );
             None
         }

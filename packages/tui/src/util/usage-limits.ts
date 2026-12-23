@@ -1,5 +1,9 @@
+import { terminalLanguage } from "@opencode/util/valimart-locale"
+import { tuiText } from "./i18n"
 import type { UsageLimitsBudget, UsageLimitsInfo } from "@opencode/client"
 import type { GoRefusal } from "@opencode/schema/go-refusal"
+
+const locale = terminalLanguage === "zh" ? "zh-CN" : "en-US"
 
 /** A model as the usage limits read it: its OpenCode IDs, its price and context window, and its provider. */
 export type LimitedModel = {
@@ -86,15 +90,15 @@ export function formatDollars(value: number) {
 export function formatReset(at: number) {
   const date = new Date(at)
   // ICU puts a narrow no-break space before AM/PM, which terminals may draw at the wrong width.
-  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\u202f/g, " ")
-  if (date.toDateString() === new Date().toDateString()) return `${time} today`
-  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  const time = date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }).replace(/\u202f/g, " ")
+  if (date.toDateString() === new Date().toDateString()) return tuiText("{0} today", time)
+  const day = date.toLocaleDateString(locale, { month: "short", day: "numeric" })
   return date.getHours() === 0 && date.getMinutes() === 0 ? day : `${day}, ${time}`
 }
 
 /** A day as limits read it, such as "Dec 20". */
 export function formatDay(at: number) {
-  return new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  return new Date(at).toLocaleDateString(locale, { month: "short", day: "numeric" })
 }
 
 /** A Go usage window as people say it: 5-hour, weekly or monthly. */
@@ -105,13 +109,13 @@ export function goWindowName(limitName: string | undefined) {
 /** The label for a next step OpenCode Console offers on a Go refusal, naming `plan` where it renews or resumes. */
 export function goActionLabel(kind: GoRefusal.ActionKind, plan = "Go") {
   return {
-    renew: `Renew ${plan}`,
-    pay: "Pay for next month",
-    update_payment: "Update payment method",
-    resume: `Resume ${plan}`,
-    extra_usage: "Turn on Use balance",
-    upgrade: "Upgrade to Go Plus",
-    add_balance: "Add balance",
+    renew: tuiText("Renew {0}", plan),
+    pay: tuiText("Pay for next month"),
+    update_payment: tuiText("Update payment method"),
+    resume: tuiText("Resume {0}", plan),
+    extra_usage: tuiText("Turn on Use balance"),
+    upgrade: tuiText("Upgrade to Go Plus"),
+    add_balance: tuiText("Add balance"),
   }[kind]
 }
 
@@ -147,28 +151,29 @@ export function goLimitLink(error: { readonly response?: { readonly body: string
 export function limitScope(budget: UsageLimitsBudget, workspace: string | undefined) {
   const who =
     budget.scope === "each"
-      ? "Only you"
+      ? tuiText("Only you")
       : budget.shared
-        ? `Everyone in ${workspace ?? "the workspace"}`
-        : "You and others"
+        ? tuiText("Everyone in {0}", workspace ?? tuiText("the workspace"))
+        : tuiText("You and others")
   if (budget.per === "model") return who
   return `${who} · ${limitModels(budget)}`
 }
 
 function limitModels(budget: UsageLimitsBudget) {
-  if (budget.coverage === "all") return "All models"
+  if (budget.coverage === "all") return tuiText("All models")
   const vendors = budget.vendors.length > 0 ? list(budget.vendors) : undefined
-  const price = budget.inputPriceAtLeast === undefined ? undefined : `${formatDollars(budget.inputPriceAtLeast)} per 1M`
-  if (vendors && price) return `${vendors} models over ${price}`
-  if (vendors) return `All ${vendors} models`
-  if (price) return `Models over ${price}`
+  const price =
+    budget.inputPriceAtLeast === undefined ? undefined : tuiText("{0} per 1M", formatDollars(budget.inputPriceAtLeast))
+  if (vendors && price) return tuiText("{0} models over {1}", vendors, price)
+  if (vendors) return tuiText("All {0} models", vendors)
+  if (price) return tuiText("Models over {0}", price)
   const names = budget.models.map((model) => model.name)
-  if (names.length > 3) return `${names.slice(0, 3).join(", ")} +${names.length - 3} more`
+  if (names.length > 3) return tuiText("{0} +{1} more", names.slice(0, 3).join(", "), names.length - 3)
   return names.join(", ")
 }
 
 function list(items: readonly string[]) {
-  return new Intl.ListFormat("en-US", { style: "long", type: "conjunction" }).format(items)
+  return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(items)
 }
 
 function limit(budget: UsageLimitsBudget, spent: number): ModelLimit {

@@ -5,7 +5,8 @@
 //! once, 160 pt wide, 6 pt past the dialog's edge (`LIST.inset + 6 pt` from the row's end) with its first option level with the row
 //! (`placeFlyout`, `select-dialog-machine.ts:348-359`).
 
-use opencode_kit::model::{effort_label, is_default_effort};
+use opencode_kit::model::is_default_effort;
+use opencode_ui::model_labels::effort_label;
 use opencode_ui::palette::Pal;
 use opencode_ui::popover::{self as pop, MENU};
 use opencode_ui::style::UI;

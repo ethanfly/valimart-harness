@@ -279,7 +279,7 @@ impl Drop for PendingReadGuard {
         let had_work = !self.pending_attempts.is_empty() || !self.remaining_ids.is_empty();
         for attempt in self.pending_attempts.drain(..) {
             let done = Err(Some(Failed {
-                error: "Attachment upload interrupted".to_owned(),
+                error: opencode_i18n::t!("rune.attachment.interrupted").to_owned(),
                 kind: FailKind::Other,
             }));
             self.out.send(Copied::Done(attempt, done)).ok();

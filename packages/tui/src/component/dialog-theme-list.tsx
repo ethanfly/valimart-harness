@@ -1,3 +1,4 @@
+import { themeLabel, tuiText } from "../util/i18n"
 import { DialogSelect, type DialogSelectRef } from "../ui/dialog-select"
 import { useThemes } from "../context/theme"
 import { useDialog } from "../ui/dialog"
@@ -9,8 +10,9 @@ export function DialogThemeList(props: { onClose?: () => void }) {
   const options = Object.keys(themes.all())
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
     .map((value) => ({
-      title: value,
-      value: value,
+      title: themeLabel(value),
+      searchText: value,
+      value,
     }))
   const dialog = useDialog()
   let confirmed = false
@@ -23,9 +25,9 @@ export function DialogThemeList(props: { onClose?: () => void }) {
 
   return (
     <DialogSelect
-      title="Themes"
+      title={tuiText("Themes")}
       searchInTitle
-      titlePlaceholder="Search themes"
+      titlePlaceholder={tuiText("Search themes")}
       options={options}
       current={initial}
       onCancel={props.onClose}

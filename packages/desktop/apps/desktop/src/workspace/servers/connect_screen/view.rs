@@ -1,6 +1,6 @@
 //! View rendering for [`super`] (`packages/app/src/servers/connect/screen.tsx`, `screen.css`, and
 //! `scanner.tsx`): 160 pt OpenCode wordmark, pairing link / password form, camera scan button and
-//! availability hints, live QR scanner view, and selectable `opencode pair` footer pill.
+//! availability hints, live QR scanner view, and selectable `valimart pair` footer pill.
 
 use opencode_i18n::t;
 use rune::{Align, Color, Cx, Direction, El, TextEdit, TextStyle, Tx, col, el, row, text};
@@ -26,7 +26,7 @@ fn scan_error_words(e: ScanError) -> &'static str {
     match e {
         ScanError::Camera => t!("server.connect.camera.error"),
         ScanError::Invalid => t!("server.connect.scan.invalid"),
-        ScanError::Decode { stale: true } => "A new version is available. Reload the page to scan a QR code.",
+        ScanError::Decode { stale: true } => t!("rune.connect.scan.reload"),
         ScanError::Decode { stale: false } => t!("server.connect.scan.failed"),
     }
 }
@@ -324,7 +324,7 @@ pub fn view(s: &App, p: &Pal, _cx: &Cx<App>) -> El {
                 .border(1.0, p.border)
                 .border_layout()
                 .fill(p.layer1)
-                .child(text("opencode pair").font(TextStyle::new(13.0, 440.0).mono().lh(20.0)).color(p.text).selectable(true));
+                .child(text("valimart pair").font(TextStyle::new(13.0, 440.0).mono().lh(20.0)).color(p.text).selectable(true));
             let footer = col()
                 .key("server-connect-footer")
                 .w_full()

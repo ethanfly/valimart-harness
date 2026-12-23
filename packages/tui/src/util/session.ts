@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import type { JobInfo, ModelInfo, SessionMessageInfo } from "@opencode/client"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { SessionTurn } from "@opencode/util/session-turn"
@@ -62,7 +63,8 @@ export function contextUsage(
     last.tokens.cache.write > 0 ||
     messages.some(
       (message) =>
-        message.type === "assistant" && ((message.tokens?.cache.read ?? 0) > 0 || (message.tokens?.cache.write ?? 0) > 0),
+        message.type === "assistant" &&
+        ((message.tokens?.cache.read ?? 0) > 0 || (message.tokens?.cache.write ?? 0) > 0),
     ) ||
     Boolean(model?.cost?.some((tier) => tier.cache.read > 0 || tier.cache.write > 0))
   const cacheHitPercent = hasCacheSupport ? SessionTurn.cacheHitPercent(last.tokens) : undefined
@@ -115,7 +117,7 @@ export function scriptLabel(messages: readonly SessionMessageInfo[], job: JobInf
     ?.split("\n")
     .map((item) => item.trim())
     .find((item) => item.length > 0)
-  return line ?? job.title ?? "Script"
+  return line ?? job.title ?? tuiText("Script")
 }
 
 type ListedJob = Extract<JobInfo, { kind: "codemode" | "image" | "video" }>
@@ -130,11 +132,11 @@ export function listedJobs(jobs: readonly JobInfo[], sessionID: string) {
 
 // What a listed job's row says: what it is, what it runs or the file it makes, and the model when the job names one.
 export function jobLabel(messages: readonly SessionMessageInfo[], job: ListedJob) {
-  if (job.kind === "codemode") return { kind: "Script", title: scriptLabel(messages, job) }
+  if (job.kind === "codemode") return { kind: tuiText("Script"), title: scriptLabel(messages, job) }
   // The path may come from another machine, so either separator ends the directory.
   const title = job.path.split(/[\\/]/).at(-1) || job.path
-  if (job.kind === "image") return { kind: "Image", title, detail: job.model }
-  return { kind: "Video", title }
+  if (job.kind === "image") return { kind: tuiText("Image"), title, detail: job.model }
+  return { kind: tuiText("Video"), title }
 }
 
 // A job's progress as its row shows it: the share done when the job reports one, else the step it names.

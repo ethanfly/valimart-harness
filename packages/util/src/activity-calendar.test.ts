@@ -12,6 +12,12 @@ const input = {
 }
 
 describe("activity calendar", () => {
+  test("按指定语言显示月份，不改变每周统计", () => {
+    const calendar = activityCalendar({ ...input, locale: "zh-CN" })
+    expect(calendar.months).toEqual([{ week: 0, label: "1月", span: 2 }])
+    expect(calendar.weeks).toEqual(activityCalendar(input).weeks)
+  })
+
   test("aligns Monday-first weeks and excludes cells outside the end-exclusive range", () => {
     const calendar = activityCalendar(input)
     expect(calendar.clipped).toBe(false)

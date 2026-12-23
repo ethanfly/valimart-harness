@@ -1,3 +1,4 @@
+import { cliText } from "../../ui/messages.zh"
 import { confirm, intro, log, outro, spinner } from "@clack/prompts"
 import { Service } from "@opencode/client/effect/service"
 import { Global } from "@opencode/util/global"
@@ -14,7 +15,7 @@ import { errorMessage } from "../../util/error"
 export default Runtime.handler(
   Commands.commands.uninstall,
   Effect.fn("cli.uninstall")(function* (input) {
-    intro("Uninstall Valimart Harness")
+    intro(cliText("Uninstall Valimart Harness"))
     const fs = yield* FileSystem.FileSystem
     const global = yield* Global.Service
     const updater = yield* Updater.Service
@@ -28,36 +29,41 @@ export default Runtime.handler(
       : []
     const shell = method === "curl" ? yield* shellConfigs(global.home) : []
 
-    log.info(`Installation method: ${method ?? "unknown"}`)
-    log.message("The following global files will be removed (shared by Valimart Harness versions and channels):")
-    if (yield* fs.exists(global.cache)) log.info(`  Cache: ${global.cache}`)
+    log.info(cliText("Installation method: {0}", method ?? cliText("unknown")))
+    log.message(
+      cliText("The following global files will be removed (shared by Valimart Harness versions and channels):"),
+    )
+    if (yield* fs.exists(global.cache)) log.info(cliText("  Cache: {0}", global.cache))
     services.forEach((name) =>
-      log.info(`  Stop background service and persistent terminals: ${path.join(global.state, name)}`),
+      log.info(cliText("  Stop background service and persistent terminals: {0}", path.join(global.state, name))),
     )
     shell.forEach((file) => log.info(`  Shell PATH: ${file}`))
-    if (removal) log.info(`  Package: ${removal.command.join(" ")}`)
-    if (method === "curl") log.info(`  Binary (manual removal): ${process.execPath}`)
-    if (!method) log.warn("Could not detect the installation method. Remove the installation manually after cleanup.")
+    if (removal) log.info(cliText("  Package: {0}", removal.command.join(" ")))
+    if (method === "curl") log.info(cliText("  Binary (manual removal): {0}", process.execPath))
+    if (!method)
+      log.warn(cliText("Could not detect the installation method. Remove the installation manually after cleanup."))
 
     if (input.dryRun) {
-      log.warn("Dry run - no changes made")
-      outro("Done")
+      log.warn(cliText("Dry run - no changes made"))
+      outro(cliText("Done"))
       return
     }
     if (!input.force) {
-      yield* requireInteractive("Use --force to uninstall without an interactive terminal, or --dry-run to preview.")
+      yield* requireInteractive(
+        cliText("Use --force to uninstall without an interactive terminal, or --dry-run to preview."),
+      )
       const accepted = yield* prompt(() =>
-        confirm({ message: "Are you sure you want to uninstall?", initialValue: false }),
+        confirm({ message: cliText("Are you sure you want to uninstall?"), initialValue: false }),
       )
       if (!accepted) {
-        outro("Cancelled")
+        outro(cliText("Cancelled"))
         return
       }
     }
 
     const progress = spinner()
     if (services.length) {
-      progress.start("Stopping background services...")
+      progress.start(cliText("Stopping background services..."))
       yield* Effect.forEach(services, (name) =>
         Effect.gen(function* () {
           const options = { file: path.join(global.state, name) }
@@ -65,15 +71,15 @@ export default Runtime.handler(
           yield* Service.stop(options)
         }),
       ).pipe(
-        Effect.tap(() => Effect.sync(() => progress.stop("Background services stopped"))),
-        Effect.tapCause(() => Effect.sync(() => progress.stop("Failed to stop background services", 1))),
+        Effect.tap(() => Effect.sync(() => progress.stop(cliText("Background services stopped")))),
+        Effect.tapCause(() => Effect.sync(() => progress.stop(cliText("Failed to stop background services"), 1))),
       )
     }
 
     // Links that keep an older OpenCode replaceable may still run; move them so the cache can go.
     if (process.platform === "win32") yield* RetainedImage.relocate(global.cache, global.tmp)
     const errors: string[] = []
-    progress.start("Removing Cache...")
+    progress.start(cliText("Removing Cache..."))
     yield* fs.remove(global.cache, { recursive: true, force: true }).pipe(
       // Windows reports a terminated service as gone before it releases its file handles,
       // so the first removal can race that teardown.
@@ -81,39 +87,41 @@ export default Runtime.handler(
         while: (error) => process.platform === "win32" && error.reason._tag === "Busy",
         schedule: Schedule.max([Schedule.spaced("250 millis"), Schedule.recurs(40)]),
       }),
-      Effect.tap(() => Effect.sync(() => progress.stop("Removed Cache"))),
+      Effect.tap(() => Effect.sync(() => progress.stop(cliText("Removed Cache")))),
       Effect.catch((error) =>
         Effect.sync(() => {
-          progress.stop("Failed to remove Cache", 1)
-          errors.push(`Cache: ${errorMessage(error)}`)
+          progress.stop(cliText("Failed to remove Cache"), 1)
+          errors.push(cliText("Cache: {0}", errorMessage(error)))
         }),
       ),
     )
     yield* Effect.forEach(shell, (file) =>
       fs.readFileString(file).pipe(
         Effect.flatMap((content) => fs.writeFileString(file, cleanShellConfig(content))),
-        Effect.catch((error) => Effect.sync(() => errors.push(`Shell config ${file}: ${errorMessage(error)}`))),
+        Effect.catch((error) =>
+          Effect.sync(() => errors.push(cliText("Shell config {0}: {1}", file, errorMessage(error)))),
+        ),
       ),
     )
     if (removal) {
-      progress.start(`Running ${removal.command.join(" ")}...`)
+      progress.start(cliText("Running {0}...", removal.command.join(" ")))
       yield* removal.run.pipe(
-        Effect.tap(() => Effect.sync(() => progress.stop("Package removed"))),
+        Effect.tap(() => Effect.sync(() => progress.stop(cliText("Package removed")))),
         Effect.catch((error) =>
           Effect.sync(() => {
-            progress.stop("Package manager uninstall failed", 1)
+            progress.stop(cliText("Package manager uninstall failed"), 1)
             errors.push(errorMessage(error))
-            log.warn(`Run manually: ${removal.command.join(" ")}`)
+            log.warn(cliText("Run manually: {0}", removal.command.join(" ")))
           }),
         ),
       )
     }
     if (method === "curl") {
-      log.message("To finish removing the binary, run:")
+      log.message(cliText("To finish removing the binary, run:"))
       log.info(`  rm '${process.execPath.replaceAll("'", "'\\''")}'`)
     }
     if (errors.length) yield* Effect.fail(new Error(errors.join("\n")))
-    outro("Done")
+    outro(cliText("Done"))
   }, handlePromptErrors),
 )
 

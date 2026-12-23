@@ -1,3 +1,4 @@
+import { pluralSuffix, tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, Match, Show, Switch } from "solid-js"
 import { useTerminalDimensions } from "../../util/terminal-dimensions"
@@ -26,13 +27,12 @@ function Mcp(props: { context: Plugin.Context }) {
           <Switch>
             <Match when={failed()}>
               <span style={{ fg: props.context.theme.text.feedback.error.base }}>⊙ </span>
-              {failed()} MCP failed
+              {failed()} {tuiText("MCP failed")}
             </Match>
             <Match when={true}>
               <span
                 style={{
-                  fg:
-                    count() > 0 ? props.context.theme.text.feedback.success.base : props.context.theme.text.muted,
+                  fg: count() > 0 ? props.context.theme.text.feedback.success.base : props.context.theme.text.muted,
                 }}
               >
                 ⊙{" "}
@@ -64,7 +64,8 @@ function Plugins(props: { context: Plugin.Context }) {
       <box gap={1} flexDirection="row" flexShrink={0} onMouseUp={() => props.context.keymap.dispatch("plugins.list")}>
         <text fg={props.context.theme.text.base}>
           <span style={{ fg: props.context.theme.text.feedback.error.base }}>⊙ </span>
-          {failed()} plugin{failed() === 1 ? "" : "s"} failed
+          {failed()} {tuiText("plugin")}
+          {pluralSuffix(failed())} {tuiText("failed")}
         </text>
         <Show when={visibility().pluginCommand}>
           <text fg={props.context.theme.text.muted}>/plugins</text>

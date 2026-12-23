@@ -66,7 +66,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
     let settings_page = surface.starts_with("page:");
     let is_window = surface.starts_with("window:");
     if half.failed.borrow().contains(surface) {
-        return settings_page.then(|| page_error_card(p, &plugin.manifest.id, &plugin.manifest.name, None));
+        return settings_page.then(|| page_error_card(p, &plugin.manifest.id, super::labels::name(plugin), None));
     }
     plugins.dark.set(p.dark);
     let reduced_motion = *app.appearance_state.reduced_motion;
@@ -136,7 +136,7 @@ pub(in crate::plugin_host) fn render_opt_lazy_impl(app: &App, p: &Pal, i: usize,
         embed_guard.finish(app, id, surface, ran);
         let logged_error = FAILED.get();
         drop(restore);
-        let err_or_empty = || if settings_page { page_error_card(p, &plugin.manifest.id, &plugin.manifest.name, None) } else { el() };
+        let err_or_empty = || if settings_page { page_error_card(p, &plugin.manifest.id, super::labels::name(plugin), None) } else { el() };
         let built = match res {
             Ok(Some(node)) if !logged_error => { outcome = Miss::Present; node }
             Ok(None) if !logged_error => { outcome = Miss::Absent; el() }
@@ -642,7 +642,7 @@ pub fn settings_page(app: &App, p: &Pal, key: &str) -> Option<(String, String, E
         None => {
             let plugin = &rune::Tracked::untracked(&app.plugins).list[i];
             if matches!(plugin.life, Life::Errored { .. }) {
-                page_error_card(p, &plugin.manifest.id, &plugin.manifest.name, plugin.life.why())
+                page_error_card(p, &plugin.manifest.id, super::labels::name(plugin), plugin.life.why())
             } else {
                 want_asleep(app, &[(i, ())], true);
                 el()

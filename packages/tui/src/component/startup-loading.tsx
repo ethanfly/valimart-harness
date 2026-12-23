@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { useTheme } from "../context/theme"
 import { Spinner } from "./spinner"
@@ -5,7 +6,9 @@ import { Spinner } from "./spinner"
 export function StartupLoading(props: { ready: () => boolean; label?: () => string }) {
   const theme = useTheme()
   const [show, setShow] = createSignal(false)
-  const text = createMemo(() => (props.ready() ? "Finishing startup…" : (props.label?.() ?? "Loading plugins…")))
+  const text = createMemo(() =>
+    props.ready() ? tuiText("Finishing startup…") : (props.label?.() ?? tuiText("Loading plugins…")),
+  )
   let wait: NodeJS.Timeout | undefined
   let hold: NodeJS.Timeout | undefined
   let stamp = 0

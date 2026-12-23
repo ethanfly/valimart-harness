@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { connectClientMcp, type ClientMcpConnection } from "@opencode/client/mcp"
 import { createEffect, onCleanup, untrack } from "solid-js"
 import { useClientMcpExperiment } from "../config"
@@ -35,11 +36,11 @@ export function ClientMcp() {
 
   // Resolves the terminal open_terminal shows (selected, else newest, else a new one), or a tool failure.
   const terminalFor = async (calledBy: string | undefined) => {
-    if (!calledBy) return failure("Unknown session")
+    if (!calledBy) return failure(tuiText("Unknown session"))
     if (!data.session.get(calledBy)) await data.session.sync(calledBy).catch(() => undefined)
-    if (!data.session.get(calledBy)) return failure("Unknown session")
+    if (!data.session.get(calledBy)) return failure(tuiText("Unknown session"))
     await terminals.checked()
-    if (!terminals.available()) return failure("This server does not support terminals")
+    if (!terminals.available()) return failure(tuiText("This server does not support terminals"))
     const root = data.session.root(calledBy)
     const routed = route.data.type === "session" ? route.data.sessionID : undefined
     // Terminal panes render for the routed session; tabs hold root sessions, which become routed when selected.
@@ -92,7 +93,7 @@ export function ClientMcp() {
                   inputSchema: {
                     type: "object",
                     properties: {
-                      text: { type: "string", description: "Text to send to the terminal, e.g. \"ls\\n\" to run ls." },
+                      text: { type: "string", description: 'Text to send to the terminal, e.g. "ls\\n" to run ls.' },
                     },
                     required: ["text"],
                   },

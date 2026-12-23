@@ -126,7 +126,7 @@ export function webSearchProviderName(provider: unknown) {
 
 export function webSearchProviderLabel(provider: unknown) {
   const name = webSearchProviderName(provider)
-  return name ? `Web Search via ${name}` : "Web Search"
+  return name ? tuiText("Web Search via {0}", name) : tuiText("Web Search")
 }
 
 export function toolDisplayMetadata(state: unknown): Record<string, unknown> {
@@ -147,6 +147,7 @@ export function nonEmptyToolContent<T>(content: ReadonlyArray<T> | undefined): [
   const [first, ...rest] = content
   return first === undefined ? undefined : [first, ...rest]
 }
+import { tuiText } from "./i18n"
 import type { SessionMessageAssistantTool } from "@opencode/client/promise"
 import { Locale } from "./locale"
 import { isRecord } from "./record"

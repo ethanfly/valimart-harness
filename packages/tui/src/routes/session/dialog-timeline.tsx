@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js"
 import { useData } from "../../context/data"
 import { useTheme } from "../../context/theme"
@@ -70,16 +71,20 @@ export function DialogTimeline(props: {
   return (
     <DialogSelect
       onMove={(option) => props.onMove(option.value)}
-      title="Timeline"
+      title={tuiText("Timeline")}
       searchInTitle
-      titlePlaceholder="Search timeline"
+      titlePlaceholder={tuiText("Search timeline")}
       preserveSelection
       footer={
-        loading() && options().length > 0 ? <text fg={theme.text.muted}>Loading session history…</text> : undefined
+        loading() && options().length > 0 ? (
+          <text fg={theme.text.muted}>{tuiText("Loading session history…")}</text>
+        ) : undefined
       }
-      emptyView={loading() ? status("Loading session history…") : undefined}
+      emptyView={loading() ? status(tuiText("Loading session history…")) : undefined}
       noMatchView={
-        loading() ? status(options().length > 0 ? "No matches yet…" : "Loading session history…") : undefined
+        loading()
+          ? status(options().length > 0 ? tuiText("No matches yet…") : tuiText("Loading session history…"))
+          : undefined
       }
       options={options()}
     />

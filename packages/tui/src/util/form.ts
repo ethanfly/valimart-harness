@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import type { FormField, FormValue } from "@opencode/client"
 
 export type FormAnswerField = Exclude<FormField, { type: "external" }>
@@ -48,8 +49,8 @@ export function formRows(field: FormField | undefined): FormRow[] {
   if (!field) return []
   if (field.type === "boolean")
     return [
-      { value: true, label: "Yes" },
-      { value: false, label: "No" },
+      { value: true, label: tuiText("Yes") },
+      { value: false, label: tuiText("No") },
     ]
   const options = field.type === "multiselect" ? field.options : field.type === "string" ? field.options : undefined
   if (!options) return []
@@ -70,43 +71,48 @@ export function formSelected(field: FormField | undefined, value: FormValue | un
 }
 
 export function formValidateValue(field: FormAnswerField, value: FormValue | undefined): string | undefined {
-  if (value === undefined) return field.required ? "Answer required" : undefined
+  if (value === undefined) return field.required ? tuiText("Answer required") : undefined
   if (field.required && (value === "" || (Array.isArray(value) && value.length === 0)))
-    return field.type === "multiselect" ? "Select at least one option" : "Answer required"
+    return field.type === "multiselect" ? tuiText("Select at least one option") : tuiText("Answer required")
   if (field.type === "string") {
-    if (typeof value !== "string") return "Expected text"
+    if (typeof value !== "string") return tuiText("Expected text")
     if (field.minLength !== undefined && value.length < field.minLength)
-      return `Must be at least ${field.minLength} characters`
+      return tuiText("Must be at least {0} characters", field.minLength)
     if (field.maxLength !== undefined && value.length > field.maxLength)
-      return `Must be at most ${field.maxLength} characters`
+      return tuiText("Must be at most {0} characters", field.maxLength)
     if (field.pattern !== undefined) {
       try {
-        if (!new RegExp(field.pattern).test(value)) return `Must match pattern: ${field.pattern}`
+        if (!new RegExp(field.pattern).test(value)) return tuiText("Must match pattern: {0}", field.pattern)
       } catch {
-        return `Invalid pattern: ${field.pattern}`
+        return tuiText("Invalid pattern: {0}", field.pattern)
       }
     }
-    if (field.format === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Expected an email address"
-    if (field.format === "uri" && !validURL(value)) return "Expected a URL"
-    if (field.format === "date" && !validDate(value)) return "Expected a date (YYYY-MM-DD)"
-    if (field.format === "date-time" && Number.isNaN(new Date(value).getTime())) return "Expected a date and time"
+    if (field.format === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+      return tuiText("Expected an email address")
+    if (field.format === "uri" && !validURL(value)) return tuiText("Expected a URL")
+    if (field.format === "date" && !validDate(value)) return tuiText("Expected a date (YYYY-MM-DD)")
+    if (field.format === "date-time" && Number.isNaN(new Date(value).getTime()))
+      return tuiText("Expected a date and time")
     if (field.options && !field.custom && !field.options.some((option) => option.value === value))
-      return "Select an available option"
+      return tuiText("Select an available option")
     return
   }
   if (field.type === "number" || field.type === "integer") {
-    if (typeof value !== "number" || !Number.isFinite(value)) return "Expected a number"
-    if (field.type === "integer" && !Number.isInteger(value)) return "Expected an integer"
-    if (typeof field.minimum === "number" && value < field.minimum) return `Must be at least ${field.minimum}`
-    if (typeof field.maximum === "number" && value > field.maximum) return `Must be at most ${field.maximum}`
+    if (typeof value !== "number" || !Number.isFinite(value)) return tuiText("Expected a number")
+    if (field.type === "integer" && !Number.isInteger(value)) return tuiText("Expected an integer")
+    if (typeof field.minimum === "number" && value < field.minimum)
+      return tuiText("Must be at least {0}", field.minimum)
+    if (typeof field.maximum === "number" && value > field.maximum) return tuiText("Must be at most {0}", field.maximum)
     return
   }
-  if (field.type === "boolean") return typeof value === "boolean" ? undefined : "Expected yes or no"
-  if (!Array.isArray(value)) return "Expected selections"
-  if (field.minItems !== undefined && value.length < field.minItems) return `Select at least ${field.minItems}`
-  if (field.maxItems !== undefined && value.length > field.maxItems) return `Select at most ${field.maxItems}`
+  if (field.type === "boolean") return typeof value === "boolean" ? undefined : tuiText("Expected yes or no")
+  if (!Array.isArray(value)) return tuiText("Expected selections")
+  if (field.minItems !== undefined && value.length < field.minItems)
+    return tuiText("Select at least {0}", field.minItems)
+  if (field.maxItems !== undefined && value.length > field.maxItems)
+    return tuiText("Select at most {0}", field.maxItems)
   if (!field.custom && value.some((item) => !field.options.some((option) => option.value === item)))
-    return "Select only available options"
+    return tuiText("Select only available options")
 }
 
 export function formDisplayValue(field: FormAnswerField, value: FormValue | undefined, emptyMultiselect: string) {

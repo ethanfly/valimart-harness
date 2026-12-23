@@ -1,7 +1,7 @@
 //! Effort & speed tuning bar and speed submenu for the preset menu
 //! (`packages/app/src/providers/models/preset-menu.tsx`, `opencode#69456`).
 
-use opencode_kit::model::effort_label;
+use opencode_ui::model_labels::effort_label;
 use opencode_ui::palette::{Elevate as _, Pal};
 use rune::{
     Align, Color, El, Side, Spring, TextStyle, Transition, Tx, col, icon, row, spacer, text,

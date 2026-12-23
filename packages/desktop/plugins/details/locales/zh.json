@@ -69,5 +69,11 @@
   "mcp.error.copyFailed": "无法复制错误详情",
   "mcp.error.disable": "禁用",
   "mcp.timedOut": "{{name}} 响应超时",
-  "mcp.error.details": "MCP 服务器：{{name}}\n状态：失败\n配置：mcp.servers.{{name}}\n错误：{{error}}"
+  "mcp.error.details": "MCP 服务器：{{name}}\n状态：失败\n配置：mcp.servers.{{name}}\n错误：{{error}}",
+  "automations": "自动化任务",
+  "automations.all": "全部自动化任务",
+  "automations.next.now": "现在",
+  "automations.next.minutes": "{{count}} 分钟后",
+  "automations.next.hours": "{{count}} 小时后",
+  "automations.next.days": "{{count}} 天后"
 }

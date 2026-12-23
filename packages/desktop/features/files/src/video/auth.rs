@@ -219,7 +219,7 @@ impl AuthVideoGuard {
 impl Drop for AuthVideoGuard {
     fn drop(&mut self) {
         if !self.done {
-            self.deliver(Err("Video download interrupted".into()));
+            self.deliver(Err(opencode_i18n::t!("rune.video.interrupted").into()));
         }
     }
 }

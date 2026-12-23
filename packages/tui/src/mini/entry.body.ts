@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { toolEntryBody } from "./tool"
 import { monoPrefix, monoToolText } from "./mono"
 import type { RunEntryBody, ScrollbackOptions, StreamCommit } from "./types"
@@ -68,11 +69,11 @@ function reasoningBody(raw: string, mono: boolean, rendered: boolean): RunEntryB
 
   const lead = clean.match(/^\n+/)?.[0] ?? ""
   const body = lead ? clean.slice(lead.length) : clean
-  const mark = "Thinking:"
+  const mark = tuiText("Thinking:")
   const styled = (content: string) => (rendered ? markdownBody(content) : codeBody(content, "markdown"))
   if (body.startsWith(mark)) {
     if (mono) return textBody(`${lead}${mark} ${body.slice(mark.length).trimStart()}`)
-    return styled(`${lead}_Thinking:_ ${body.slice(mark.length).trimStart()}`)
+    return styled(`${lead}_${mark}_ ${body.slice(mark.length).trimStart()}`)
   }
 
   return mono ? textBody(clean) : styled(clean)
@@ -92,7 +93,7 @@ function monoBody(body: RunEntryBody): RunEntryBody {
   if (snapshot.kind === "diff") {
     return textBody(
       snapshot.items
-        .map((item) => `${item.title}\n${item.diff.trim() || `-${item.deletions ?? 0} lines`}`)
+        .map((item) => `${item.title}\n${item.diff.trim() || tuiText("-{0} lines", item.deletions ?? 0)}`)
         .join("\n\n"),
     )
   }
@@ -100,7 +101,7 @@ function monoBody(body: RunEntryBody): RunEntryBody {
     return textBody([snapshot.title, ...snapshot.rows, snapshot.tail].filter(Boolean).join("\n"))
   }
   return textBody(
-    ["# Questions", ...snapshot.items.flatMap((item) => [item.question, item.answer]), snapshot.tail]
+    [tuiText("# Questions"), ...snapshot.items.flatMap((item) => [item.question, item.answer]), snapshot.tail]
       .filter(Boolean)
       .join("\n"),
   )
@@ -199,7 +200,7 @@ export function entryBody(commit: StreamCommit, options?: ScrollbackOptions): Ru
   const mono = options?.mono === true
 
   if (commit.image) {
-    const caption = raw.trim() || "Image"
+    const caption = raw.trim() || tuiText("Image")
     return commit.kind === "user" ? userBody(caption, mono) : textBody(monoToolText(caption, mono))
   }
 
@@ -220,7 +221,7 @@ export function entryBody(commit: StreamCommit, options?: ScrollbackOptions): Ru
     }
 
     if (commit.phase === "final") {
-      return commit.interrupted ? textBody("assistant interrupted") : RUN_ENTRY_NONE
+      return commit.interrupted ? textBody(tuiText("assistant interrupted")) : RUN_ENTRY_NONE
     }
 
     return markdownBody(raw)
@@ -232,7 +233,7 @@ export function entryBody(commit: StreamCommit, options?: ScrollbackOptions): Ru
     }
 
     if (commit.phase === "final") {
-      return commit.interrupted ? textBody("reasoning interrupted") : RUN_ENTRY_NONE
+      return commit.interrupted ? textBody(tuiText("reasoning interrupted")) : RUN_ENTRY_NONE
     }
 
     return reasoningBody(raw, mono, options?.markdown !== "source")

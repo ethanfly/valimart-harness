@@ -1,3 +1,4 @@
+import { tuiText } from "../../../util/i18n"
 import { createMemo, createSignal, For, Show, createEffect, on, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { TextAttributes, ScrollBoxRenderable } from "@opentui/core"
@@ -71,11 +72,11 @@ export function JobsTab(props: { sessionID: string }) {
             id: "jobs",
             // A getter, so the tab renames in place when a media job joins or leaves the scripts.
             get label() {
-              return mixed() ? "Jobs" : "Scripts"
+              return mixed() ? tuiText("Jobs") : tuiText("Scripts")
             },
             hints: () =>
               runningJobs()[store.selected]
-                ? [{ label: "cancel", shortcut: shortcuts.get("composer.script.cancel") ?? "" }]
+                ? [{ label: tuiText("cancel"), shortcut: shortcuts.get("composer.script.cancel") ?? "" }]
                 : [],
           }),
         )
@@ -90,8 +91,8 @@ export function JobsTab(props: { sessionID: string }) {
     commands: [
       {
         id: "composer.script.up",
-        title: "Previous script",
-        group: "Composer",
+        title: tuiText("Previous script"),
+        group: tuiText("Composer"),
         run() {
           if (store.selected === 0) {
             composer.close()
@@ -102,8 +103,8 @@ export function JobsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.script.down",
-        title: "Next script",
-        group: "Composer",
+        title: tuiText("Next script"),
+        group: tuiText("Composer"),
         run() {
           const count = runningJobs().length
           if (count === 0) return
@@ -112,8 +113,8 @@ export function JobsTab(props: { sessionID: string }) {
       },
       {
         id: "composer.script.cancel",
-        title: "Cancel script",
-        group: "Composer",
+        title: tuiText("Cancel script"),
+        group: tuiText("Composer"),
         run() {
           const job = runningJobs()[store.selected]
           if (job) void client.api.experimental.job.cancel({ id: job.id })
@@ -146,7 +147,7 @@ export function JobsTab(props: { sessionID: string }) {
               >
                 <Show when={mixed()}>
                   <text fg={secondary()} wrapMode="none" flexShrink={0}>
-                    {entry.kind.padEnd(6)}
+                    {Locale.padEnd(entry.kind, 6)}
                   </text>
                 </Show>
                 <box flexGrow={1} minWidth={0} flexDirection="row">

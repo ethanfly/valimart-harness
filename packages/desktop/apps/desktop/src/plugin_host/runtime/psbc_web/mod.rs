@@ -98,7 +98,7 @@ pub(super) fn begin_load(app: &mut App, id: &str) -> u64 {
         .map(|entries| pending::loading_commands_from_record(entries))
         .unwrap_or_default();
     let (activation_gen, abandoned) = app.plugins.pending_wakes.begin(id, prefixes, commands);
-    pending::cancel_actions(app, abandoned, "plugin load superseded");
+    pending::cancel_actions(app, abandoned, opencode_i18n::t!("rune.pluginRuntime.superseded"));
     activation_gen
 }
 
@@ -157,7 +157,7 @@ pub(super) fn on_engine_failed(app: &mut App, err: &str, stale: bool, show_toast
         .filter(|p| matches!(p.life, Life::Loading))
         .map(|p| p.manifest.id.clone())
         .collect();
-    let reason = format!("plugin failed to load: {err}");
+    let reason = opencode_i18n::t!("rune.pluginRuntime.loadFailure", err = err);
     for id in &loading {
         cancel_loading(app, id, &reason);
         let Some(i) = app.plugins.find(id).filter(|&i| matches!(app.plugins.list[i].life, Life::Loading)) else {
@@ -180,9 +180,9 @@ pub(super) fn on_engine_failed(app: &mut App, err: &str, stale: bool, show_toast
     }
     if show_toast {
         if stale {
-            crate::status_toast::say(app, "Update available", err);
+            crate::status_toast::say(app, opencode_i18n::t!("rune.pluginRuntime.update"), err);
         } else {
-            crate::status_toast::fail(app, "Couldn't load plugin runtime", err);
+            crate::status_toast::fail(app, opencode_i18n::t!("rune.pluginRuntime.errorTitle"), err);
         }
     }
     if !loading.is_empty() || show_toast {
@@ -204,23 +204,23 @@ pub(super) fn on_async_ready(
         return;
     }
     let Some(i) = app.plugins.find(id).filter(|&i| matches!(app.plugins.list[i].life, Life::Loading)) else {
-        cancel_loading(app, id, "plugin stopped loading");
+        cancel_loading(app, id, opencode_i18n::t!("rune.pluginRuntime.stopLoading"));
         return;
     };
     if app.plugins.is_disabled(id) || super::lifecycle::sync::has_pending_teardown(id) {
-        cancel_loading(app, id, "plugin disabled");
+        cancel_loading(app, id, opencode_i18n::t!("rune.pluginRuntime.disabled"));
         app.plugins.list[i].life = Life::Disabled;
         crate::plugin_host::contrib::bump();
         bump();
         super::poll_state::mark_dirty(app);
     } else if !app.plugins.list[i].trust.allows() {
-        cancel_loading(app, id, "plugin requires trust");
+        cancel_loading(app, id, opencode_i18n::t!("rune.pluginRuntime.trust"));
         app.plugins.list[i].life = Life::AwaitingTrust;
         crate::plugin_host::contrib::bump();
         bump();
         super::poll_state::mark_dirty(app);
     } else if let Some(err) = pack_err {
-        cancel_loading(app, id, &format!("plugin failed to load: {err}"));
+        cancel_loading(app, id, &opencode_i18n::t!("rune.pluginRuntime.loadFailure", err = err));
         fail_pack_load(app, i, err);
     } else {
         let waiting_store =
@@ -233,7 +233,7 @@ pub(super) fn on_async_ready(
         };
         (engine.start_loaded)(app, i);
         let Some(cur) = app.plugins.find(id) else {
-            cancel_loading(app, id, "plugin removed while loading");
+            cancel_loading(app, id, opencode_i18n::t!("rune.pluginRuntime.removed"));
             rune::Tracked::touch(&app.plugins);
             tx.instant();
             return;
@@ -249,7 +249,7 @@ pub(super) fn on_async_ready(
             }
             super::poll_state::mark_dirty(app);
         } else {
-            cancel_loading(app, id, "plugin failed to start");
+            cancel_loading(app, id, opencode_i18n::t!("rune.pluginRuntime.startFailed"));
         }
     }
     rune::Tracked::touch(&app.plugins);

@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 export type SessionTab = {
   sessionID: string
   title?: string
@@ -5,7 +6,7 @@ export type SessionTab = {
 
 export type SessionTabUnread = "activity" | "error"
 
-export const NEW_SESSION_TAB_TITLE = "New session"
+export const NEW_SESSION_TAB_TITLE = tuiText("New session")
 
 export function sessionTabNumberLabel(index: number) {
   return String(index + 1)

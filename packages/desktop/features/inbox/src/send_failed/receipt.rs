@@ -15,12 +15,12 @@ pub enum Receipt {
 
 pub async fn read(server: &Server, session: &str, id: &str) -> Result<Receipt, WireError> {
     let inbox = server.read_media_refs(&format!("/api/session/{session}/inbox")).await?;
-    let items = inbox["data"].as_array().or_else(|| inbox.as_array()).ok_or("Invalid inbox response")?;
+    let items = inbox["data"].as_array().or_else(|| inbox.as_array()).ok_or(opencode_i18n::t!("rune.inbox.invalidResponse"))?;
     if items.iter().any(|item| item["id"] == id) {
         return Ok(Receipt::Admitted(items.clone()));
     }
     match server.read_media_refs(&format!("/api/session/{session}/message/{id}")).await {
-        Ok(value) => parse_message(&value["data"]).filter(|m| m.id() == id).map(|m| Receipt::Delivered(Box::new(m))).ok_or_else(|| "Invalid message receipt".into()),
+        Ok(value) => parse_message(&value["data"]).filter(|m| m.id() == id).map(|m| Receipt::Delivered(Box::new(m))).ok_or_else(|| opencode_i18n::t!("rune.inbox.invalidReceipt").into()),
         Err(error) if error.status() == Some(404) => Ok(Receipt::Missing),
         Err(error) => Err(error),
     }

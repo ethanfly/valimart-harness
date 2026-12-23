@@ -1,3 +1,4 @@
+import { tuiText, variantLabel } from "../util/i18n"
 import { createMemo } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
@@ -12,7 +13,7 @@ export function DialogVariant() {
   const options = createMemo(() => [
     {
       value: "default",
-      title: "Default",
+      title: tuiText("Default"),
       onSelect: () => {
         dialog.clear()
         local.model.variant.set(undefined)
@@ -23,7 +24,8 @@ export function DialogVariant() {
       .filter((variant) => variant !== "default")
       .map((variant) => ({
         value: variant,
-        title: variant,
+        title: variantLabel(variant),
+        searchText: variant,
         onSelect: () => {
           dialog.clear()
           local.model.variant.set(variant)
@@ -34,7 +36,7 @@ export function DialogVariant() {
   return (
     <DialogSelect<string>
       options={options()}
-      title={"Select variant"}
+      title={tuiText("Select variant")}
       renderFilter={!newDesigns()}
       current={local.model.variant.current() ?? "default"}
       flat={true}

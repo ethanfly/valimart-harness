@@ -4,7 +4,8 @@
 mod rows;
 mod sections;
 
-use opencode_kit::model::{Model, effort_label};
+use opencode_kit::model::Model;
+use opencode_ui::model_labels::effort_label;
 use opencode_ui::palette::{Elevate as _, Pal};
 use opencode_ui::popover as pop;
 use opencode_ui::style::UI;

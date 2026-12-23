@@ -298,7 +298,7 @@ impl App {
                 if error.transient() {
                     eprintln!("opencode-rune: session read failed: {error}");
                 } else {
-                    crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
+                    crate::status_toast::failed_wire(self, opencode_i18n::t!("rune.session.loadFailed"), &error);
                 }
             }
             return true;
@@ -309,7 +309,7 @@ impl App {
                 eprintln!("opencode-rune: session read failed: {error}");
                 return changed;
             }
-            crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
+            crate::status_toast::failed_wire(self, opencode_i18n::t!("rune.session.loadFailed"), &error);
             changed = true;
         }
         changed

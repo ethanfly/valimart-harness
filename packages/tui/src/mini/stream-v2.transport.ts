@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import * as SessionTurn from "@opencode/util/session-turn"
 import type {
   EventSubscribeOutput,
@@ -178,7 +179,7 @@ export function formatUnknownError(error: unknown): string {
     const tag = "_tag" in error ? error._tag : undefined
     if (typeof tag === "string" && tag.trim()) return tag
   }
-  return "unknown error"
+  return tuiText("unknown error")
 }
 
 function sessionID(event: RunV2Event) {
@@ -195,7 +196,7 @@ function globalForm(form: FormInfo, location: LocationRef): MiniFormRequest {
 }
 
 function errorMessage(error: { message?: string; _tag?: string }) {
-  return error.message || error._tag || "Session execution failed"
+  return error.message || error._tag || tuiText("Session execution failed")
 }
 
 function pendingPrompt(item: SessionInboxInfo): PendingPrompt | undefined {
@@ -224,11 +225,11 @@ function wait(delay: number, signal: AbortSignal) {
 }
 
 function nextEvent(stream: AsyncIterator<RunV2Event>, signal: AbortSignal) {
-  if (signal.aborted) return Promise.reject(signal.reason ?? new Error("Event stream aborted"))
+  if (signal.aborted) return Promise.reject(signal.reason ?? new Error(tuiText("Event stream aborted")))
   return new Promise<IteratorResult<RunV2Event>>((resolve, reject) => {
     const abort = () => {
       signal.removeEventListener("abort", abort)
-      reject(signal.reason ?? new Error("Event stream aborted"))
+      reject(signal.reason ?? new Error(tuiText("Event stream aborted")))
     }
     signal.addEventListener("abort", abort, { once: true })
     void stream.next().then(
@@ -248,7 +249,8 @@ async function prepareInitialFile(file: RunFilePart, readTextFile?: StreamInput[
   if (file.mime !== "text/plain") return { type: "file" as const, file: { uri: file.url, name: file.filename } }
   const content = file.url.startsWith("data:")
     ? Buffer.from(file.url.slice(file.url.indexOf(",") + 1), "base64").toString("utf8")
-    : await (readTextFile?.(file.url) ?? Promise.reject(new Error("Local text file acquisition is unavailable")))
+    : await (readTextFile?.(file.url) ??
+        Promise.reject(new Error(tuiText("Local text file acquisition is unavailable"))))
   return { type: "text" as const, text: `<file name="${file.filename}">\n${content}\n</file>` }
 }
 
@@ -363,13 +365,13 @@ function shellTerminal(
   output: { output: string; cursor: number; size: number; truncated: boolean },
 ) {
   const incomplete = output.truncated || output.cursor < output.size
-  const text = `${output.output}${incomplete ? `${output.output.endsWith("\n") || !output.output ? "" : "\n"}[output truncated]` : ""}`
+  const text = `${output.output}${incomplete ? `${output.output.endsWith("\n") || !output.output ? "" : "\n"}${tuiText("[output truncated]")}` : ""}`
   const error =
     shell.status === "exited" && shell.exit === 0
       ? undefined
       : shell.status === "exited"
-        ? `Shell exited with code ${shell.exit ?? "unknown"}`
-        : `Shell ${shell.status}`
+        ? tuiText("Shell exited with code {0}", shell.exit ?? tuiText("unknown"))
+        : tuiText("Shell {0}", shell.status)
   if (!error) return [shellCommit(id, command, { text, phase: "progress", toolState: "completed" })]
   return [
     ...(text ? [shellCommit(id, command, { text, phase: "progress", toolState: "running" })] : []),
@@ -410,7 +412,7 @@ function skillCommit(messageID: string, name: string, skillID = messageID): Stre
     source: "system",
     messageID,
     partID: `skill:${skillID}`,
-    text: `→ Skill "${name}"`,
+    text: tuiText('→ Skill "{0}"', name),
     phase: "start",
   }
 }
@@ -427,7 +429,7 @@ function compactionCommit(messageID: string): StreamCommit {
     source: "system",
     messageID,
     partID: "compaction:header",
-    text: "Compaction",
+    text: tuiText("Compaction"),
     phase: "start",
     compaction: true,
   }
@@ -525,14 +527,14 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     readyResolve = resolve
     readyReject = reject
   })
-  const abortReady = () => readyReject(new Error("Mini closed before the event stream connected"))
+  const abortReady = () => readyReject(new Error(tuiText("Mini closed before the event stream connected")))
   controller.signal.addEventListener("abort", abortReady, { once: true })
   const offFooterClose = input.footer.onClose(() => controller.abort())
   const waitUntilConnected = async (signal?: AbortSignal) => {
     const abort = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
     while (!state.connected) {
       if (state.closed || controller.signal.aborted || input.footer.isClosed || signal?.aborted)
-        throw new Error("Event stream aborted")
+        throw new Error(tuiText("Event stream aborted"))
       await wait(25, abort)
     }
   }
@@ -578,7 +580,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         const text = state.fragments.value({ messageID: commit.messageID, partID: commit.partID })
         input.onCommit?.({
           ...commit,
-          text: commit.kind === "reasoning" && text ? `Thinking: ${text}` : (text ?? commit.text),
+          text: commit.kind === "reasoning" && text ? tuiText("Thinking: {0}", text) : (text ?? commit.text),
         })
       })
     writeSessionOutput(
@@ -752,7 +754,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
       if (render && !started && ready)
         write([toolCommit(part, messageID, "start", undefined, input.location?.directory, version)], {
           phase: "running",
-          status: `running ${part.name}`,
+          status: tuiText("running {0}", part.name),
         })
       if (render && delta) write([toolCommit(part, messageID, "progress", delta, input.location?.directory, version)])
       state.tools.set(key, { part, output, version, started: started || (render && ready) })
@@ -813,7 +815,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         state.shellStarted.add(message.shellID)
         write([
           shellCommit(message.shellID, message.command, {
-            text: "running shell",
+            text: tuiText("running shell"),
             phase: "start",
             toolState: "running",
           }),
@@ -880,7 +882,10 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
             {
               kind: "reasoning",
               source: "reasoning",
-              text: update.previous.length === 0 ? `Thinking: ${item.text}` : item.text.slice(update.previous.length),
+              text:
+                update.previous.length === 0
+                  ? tuiText("Thinking: {0}", item.text)
+                  : item.text.slice(update.previous.length),
               phase: "progress",
               messageID: message.id,
               partID: fragment.partID,
@@ -1033,7 +1038,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     if (!current(attempt)) return
     write([], {
       phase: state.rootActive ? "running" : "idle",
-      status: state.rootActive ? "assistant responding" : blockerStatus(state.view),
+      status: state.rootActive ? tuiText("assistant responding") : blockerStatus(state.view),
     })
     if (!state.rootActive && !next.reconnect) await input.footer.idle()
     if (!current(attempt)) return
@@ -1043,8 +1048,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     if (!current(attempt)) return
     const client = attempt.client
     if (catalogEvents.has(event.type)) {
-      if (input.location && event.location && event.location.directory !== input.location.directory)
-        return
+      if (input.location && event.location && event.location.directory !== input.location.directory) return
       void refreshCatalog(attempt)
       return
     }
@@ -1091,7 +1095,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
       state.pending.delete(event.data.inboxID)
       syncPending()
       if (pending) renderUser(pending.messageID, pending.prompt.text, pending.files, pending.skills)
-      write([], { phase: "running", status: "waiting for assistant" })
+      write([], { phase: "running", status: tuiText("waiting for assistant") })
       return
     }
     if (event.type === "session.inbox.delivery.changed") {
@@ -1108,7 +1112,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     }
     if (event.type === "session.step.started") {
       state.stepModel = { providerID: event.data.model.providerID, modelID: event.data.model.id }
-      write([], { phase: "running", status: "assistant responding" })
+      write([], { phase: "running", status: tuiText("assistant responding") })
       return
     }
     if (event.type === "session.skill.activated") {
@@ -1124,7 +1128,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
       state.activeCompaction = messageID
       if (state.messageIDs.has(messageID)) return
       state.messageIDs.add(messageID)
-      write([compactionCommit(messageID)], { phase: "running", status: "compacting session" })
+      write([compactionCommit(messageID)], { phase: "running", status: tuiText("compacting session") })
       return
     }
     if (event.type === "session.compaction.delta") {
@@ -1167,14 +1171,14 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
       write(
         [
           shellCommit(event.data.shell.id, event.data.shell.command, {
-            text: "running shell",
+            text: tuiText("running shell"),
             phase: "start",
             toolState: "running",
           }),
         ],
         {
           phase: "running",
-          status: "running shell",
+          status: tuiText("running shell"),
         },
       )
       return
@@ -1186,7 +1190,11 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         state.shellStarted.add(event.data.shell.id)
         if (command)
           commits.push(
-            shellCommit(event.data.shell.id, command, { text: "running shell", phase: "start", toolState: "running" }),
+            shellCommit(event.data.shell.id, command, {
+              text: tuiText("running shell"),
+              phase: "start",
+              toolState: "running",
+            }),
           )
       }
       if (!state.shellEnded.has(event.data.shell.id)) {
@@ -1257,7 +1265,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
           {
             kind: "reasoning",
             source: "reasoning",
-            text: update.previous ? event.data.delta : `Thinking: ${event.data.delta}`,
+            text: update.previous ? event.data.delta : tuiText("Thinking: {0}", event.data.delta),
             phase: "progress",
             messageID: event.data.assistantMessageID,
             partID: update.partID,
@@ -1275,7 +1283,9 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
           {
             kind: "reasoning",
             source: "reasoning",
-            text: update.previous ? event.data.text.slice(update.previous.length) : `Thinking: ${event.data.text}`,
+            text: update.previous
+              ? event.data.text.slice(update.previous.length)
+              : tuiText("Thinking: {0}", event.data.text),
             phase: "progress",
             messageID: event.data.assistantMessageID,
             partID: update.partID,
@@ -1491,7 +1501,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         return
       }
       if (event.type === "session.execution.interrupted") {
-        current.terminalError = new Error(`Session interrupted: ${event.data.reason}`)
+        current.terminalError = new Error(tuiText("Session interrupted: {0}", event.data.reason))
       }
     }
   }
@@ -1556,13 +1566,14 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         activeAttempt = attempt
         try {
           const first = await nextEvent(stream, connection.signal)
-          if (first.done || first.value.type !== "server.connected") throw new Error("Event stream disconnected")
+          if (first.done || first.value.type !== "server.connected")
+            throw new Error(tuiText("Event stream disconnected"))
           const buffered: RunV2Event[] = []
           let booting = true
           const consume = (async () => {
             while (true) {
               const next = await nextEvent(stream, connection.signal)
-              if (next.done) throw new Error("Event stream disconnected")
+              if (next.done) throw new Error(tuiText("Event stream disconnected"))
               if (booting) buffered.push(next.value)
               else receive(attempt, next.value)
             }
@@ -1576,10 +1587,10 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
             ),
             consume,
           ])
-          if (!current(attempt)) throw new Error("Event stream disconnected")
+          if (!current(attempt)) throw new Error(tuiText("Event stream disconnected"))
           state.initial = false
           for (const event of buffered.splice(0)) apply(attempt, event)
-          if (!current(attempt)) throw new Error("Event stream disconnected")
+          if (!current(attempt)) throw new Error(tuiText("Event stream disconnected"))
           booting = false
           state.connected = true
           readyResolve()
@@ -1628,7 +1639,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
   }
 
   const runShellTurn = async (next: SessionTurnInput) => {
-    if (state.wait || state.shellWait) throw new Error("prompt already running")
+    if (state.wait || state.shellWait) throw new Error(tuiText("prompt already running"))
     await waitUntilConnected(next.signal)
     const client = sdk
     const abort = new AbortController()
@@ -1648,7 +1659,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
     }
     state.shellWait = active
     input.trace?.write("send.shell", { sessionID: input.sessionID, id: messageID, command: next.prompt.text })
-    write([], { phase: "running", status: "running shell" })
+    write([], { phase: "running", status: tuiText("running shell") })
     try {
       await client.session.shell(
         { sessionID: input.sessionID, id: messageID, command: next.prompt.text },
@@ -1761,7 +1772,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
             row.commit.partID &&
             (row.commit.kind === "assistant" || row.commit.kind === "reasoning")
           ) {
-            const prefix = row.commit.kind === "reasoning" ? "Thinking: " : ""
+            const prefix = row.commit.kind === "reasoning" ? tuiText("Thinking:") + " " : ""
             const text = row.commit.text.startsWith(prefix) ? row.commit.text.slice(prefix.length) : row.commit.text
             const restored = state.fragments.restore(
               { messageID: row.commit.messageID, partID: row.commit.partID },
@@ -1798,7 +1809,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
 
   const admitPrompt = async (next: SessionTurnInput, client: OpenCodeClient, delivery: RunDelivery) => {
     const messageID = next.prompt.messageID
-    if (!messageID) throw new Error("Prompt message ID is required")
+    if (!messageID) throw new Error(tuiText("Prompt message ID is required"))
     const command = next.prompt.command
     const attachments = await prepareAttachments(next, command ? "command" : "prompt", input.readTextFile)
     const agents = promptAgents(next)
@@ -1861,14 +1872,14 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
 
   return {
     async admitPromptTurn(next, delivery) {
-      if (next.prompt.mode === "shell") throw new Error("This prompt cannot be queued")
+      if (next.prompt.mode === "shell") throw new Error(tuiText("This prompt cannot be queued"))
       await waitUntilConnected(next.signal)
       const client = sdk
       if (!next.prompt.command && next.agent)
         await client.session.switchAgent({ sessionID: input.sessionID, agent: next.agent }, { signal: next.signal })
       if (!next.prompt.command) {
         const selected = await resolveSelectedModel(input, client, next)
-        if (next.variant && !selected) throw new Error("Cannot select a variant before selecting a model")
+        if (next.variant && !selected) throw new Error(tuiText("Cannot select a variant before selecting a model"))
         if (selected)
           await client.session.switchModel({ sessionID: input.sessionID, model: selected }, { signal: next.signal })
       }
@@ -1886,11 +1897,11 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         await runShellTurn(next)
         return
       }
-      if (state.wait || state.shellWait) throw new Error("prompt already running")
+      if (state.wait || state.shellWait) throw new Error(tuiText("prompt already running"))
       await waitUntilConnected(next.signal)
       const client = sdk
       const messageID = next.prompt.messageID
-      if (!messageID) throw new Error("Prompt message ID is required")
+      if (!messageID) throw new Error(tuiText("Prompt message ID is required"))
 
       const command = next.prompt.command
       if (command) {
@@ -1903,7 +1914,7 @@ export async function createSessionTransport(input: StreamInput): Promise<Sessio
         await client.session.switchAgent({ sessionID: input.sessionID, agent: next.agent }, { signal: next.signal })
       }
       const selected = await resolveSelectedModel(input, client, next)
-      if (next.variant && !selected) throw new Error("Cannot select a variant before selecting a model")
+      if (next.variant && !selected) throw new Error(tuiText("Cannot select a variant before selecting a model"))
       if (selected)
         await client.session.switchModel({ sessionID: input.sessionID, model: selected }, { signal: next.signal })
 

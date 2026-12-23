@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { Prompt, type PromptRef } from "../component/prompt"
 import { createEffect, createMemo, createSignal, onMount, Show, untrack } from "solid-js"
 import { Logo } from "../component/logo"
@@ -17,7 +18,11 @@ import { useExit } from "../context/exit"
 import { FadeInText } from "../component/fade-in-text"
 
 const placeholder = {
-  normal: ["Fix a TODO in the codebase", "What is the tech stack of this project?", "Fix broken tests"],
+  normal: [
+    tuiText("Fix a TODO in the codebase"),
+    tuiText("What is the tech stack of this project?"),
+    tuiText("Fix broken tests"),
+  ],
   shell: ["ls -la", "git status", "pwd"],
 }
 
@@ -165,10 +170,10 @@ function UpdateNotification(props: { width: number }) {
                   </span>
                 </Show>
                 {remote
-                  ? "remote server update available"
+                  ? tuiText("remote server update available")
                   : state.type === "installed"
-                    ? ` restart to use v${state.version}`
-                    : ` to install v${state.version}`}
+                    ? tuiText(" restart to use v{0}", state.version)
+                    : tuiText(" to install v{0}", state.version)}
               </FadeInText>
             </box>
           </Show>

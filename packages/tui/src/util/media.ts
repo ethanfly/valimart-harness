@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import { mediaHashFromUri, type OpenCodeClient } from "@opencode/client"
 
 export type MediaCache = ReturnType<typeof createMediaCache>
@@ -19,7 +20,7 @@ export function createMediaCache(
     },
     read: (uri: string) => {
       const hash = mediaHashFromUri(uri)
-      if (!hash) return Promise.reject(new Error(`Not a media ref: ${uri}`))
+      if (!hash) return Promise.reject(new Error(tuiText("Not a media ref: {0}", uri)))
       const cached = bytes.get(hash)
       if (cached) return Promise.resolve(cached)
       const pending =

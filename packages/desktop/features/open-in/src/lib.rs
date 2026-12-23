@@ -187,7 +187,7 @@ impl Launcher for Mac {
                 return self.reveal(&verified.path);
             };
             if !APPS.iter().any(|a| a.open_with == b) {
-                return Err("Unknown external application".into());
+                return Err(opencode_i18n::t!("rune.external.unknown").into());
             }
             if record_open(&verified.path, root.as_deref(), b) {
                 return Ok(());
@@ -207,7 +207,7 @@ impl Launcher for Mac {
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (path, root, bundle);
-            Err("Opening local applications is not supported in the browser".into())
+            Err(opencode_i18n::t!("rune.external.browserOpen").into())
         }
     }
 
@@ -226,7 +226,7 @@ impl Launcher for Mac {
         #[cfg(target_arch = "wasm32")]
         {
             let _ = path;
-            Err("Revealing local files is not supported in the browser".into())
+            Err(opencode_i18n::t!("rune.external.browserReveal").into())
         }
     }
 }

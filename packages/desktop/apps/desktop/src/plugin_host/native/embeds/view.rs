@@ -29,8 +29,8 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
         let host: &dyn super::host::EmbedsHost = app;
         let embeds = host.embeds();
         let Some(entry) = embeds.get_owned(&plugin, &embed_id) else {
-            let heading = label.as_deref().unwrap_or("Web Embed");
-            return Ok(fallback_frame(&pal, &embed_id, heading, "Embed closed or unavailable.", radius, pal.bg_base));
+            let heading = label.as_deref().unwrap_or(opencode_i18n::t!("rune.embed.title"));
+            return Ok(fallback_frame(&pal, &embed_id, heading, opencode_i18n::t!("rune.embed.closedOrUnavailable"), radius, pal.bg_base));
         };
         let bg = entry.background_color.map(|c| super::bridge::resolve_bg_color(c, dark)).unwrap_or(pal.bg_base);
         let heading = label
@@ -38,7 +38,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
             .filter(|s| !s.is_empty())
             .or_else(|| (!entry.phase.title().is_empty()).then_some(entry.phase.title()))
             .or_else(|| (!entry.phase.url().is_empty()).then_some(entry.phase.url()))
-            .unwrap_or("Web Embed");
+            .unwrap_or(opencode_i18n::t!("rune.embed.title"));
         #[cfg(not(target_arch = "wasm32"))]
         {
             let engine_status = host.engine_status();
@@ -98,11 +98,11 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
             }
             if !engine_live {
                 let detail = match &engine_status {
-                    Es::Downloading { .. } => "Downloading browser engine…",
-                    Es::Verifying => "Verifying browser engine…",
-                    Es::NotInstalled => "Browser engine is not installed yet.",
-                    Es::Paused(_) => "Browser engine download paused.",
-                    Es::Failed(_) => "Browser engine failed to start.",
+                    Es::Downloading { .. } => opencode_i18n::t!("rune.embed.downloading"),
+                    Es::Verifying => opencode_i18n::t!("rune.embed.verifying"),
+                    Es::NotInstalled => opencode_i18n::t!("rune.embed.notInstalled"),
+                    Es::Paused(_) => opencode_i18n::t!("rune.embed.paused"),
+                    Es::Failed(_) => opencode_i18n::t!("rune.embed.failed"),
                     _ => UNAVAILABLE_MSG,
                 };
                 return Ok(fallback_frame(&pal, &embed_id, heading, detail, radius, bg));
@@ -110,9 +110,9 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
         }
         let detail = entry.phase.error().unwrap_or(match entry.phase {
             EmbedPhase::Unavailable { .. } => UNAVAILABLE_MSG,
-            EmbedPhase::Closed => "Embed closed.",
-            EmbedPhase::Loading { .. } => "Loading embedded surface…",
-            _ => "Embedded web surface unavailable.",
+            EmbedPhase::Closed => opencode_i18n::t!("rune.embed.closed"),
+            EmbedPhase::Loading { .. } => opencode_i18n::t!("rune.embed.loading"),
+            _ => opencode_i18n::t!("rune.embed.unavailable"),
         });
         Ok(fallback_frame(&pal, &embed_id, heading, detail, radius, bg))
     })

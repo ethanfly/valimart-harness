@@ -54,6 +54,15 @@ export function takeWidth(str: string, width: number) {
   return result.join("")
 }
 
+// 中文和组合字符的字符串长度不等于显示列宽，补空格时按终端实际占位计算。
+export function padStart(value: string, width: number) {
+  return " ".repeat(Math.max(0, width - stringWidth(value))) + value
+}
+
+export function padEnd(value: string, width: number) {
+  return value + " ".repeat(Math.max(0, width - stringWidth(value)))
+}
+
 export function truncateWidth(str: string, width: number): string {
   if (width <= 0) return ""
   if (stringWidth(str) <= width) return str

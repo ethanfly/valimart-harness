@@ -3,6 +3,7 @@
 // Static text entries are rendered through `scrollback.writer.tsx`. Retained
 // surfaces keep streaming markdown/code layout stable and wait for image loads
 // before their snapshots enter scrollback.
+import { tuiText } from "../util/i18n"
 import {
   CodeRenderable,
   ImageRenderable,
@@ -409,7 +410,8 @@ export class RunScrollbackStream {
       if (body.type !== "text") return
       const style = entryLook(commit, this.theme.entry)
       const caption = new TextRenderable(surface.renderContext, {
-        content: body.content + (image.image ? "" : "\nNo preview"),
+        // 解码失败时提示单独成行，避免与用户的图片说明粘连。
+        content: body.content + (image.image ? "" : "\n" + tuiText("No preview")),
         width: "100%",
         wrapMode: "word",
         fg: style.fg,

@@ -1,3 +1,5 @@
+import { tuiText } from "../../util/i18n"
+import { stringWidth } from "../../util/string-width"
 import { createMemo, For, Show } from "solid-js"
 import { useTheme } from "../../context/theme"
 import type { MediaItem } from "./model"
@@ -28,7 +30,7 @@ export function stripTiles(items: readonly MediaItem[], width: number, height: n
   let used = -1
   const ends = widths.map((tile) => (used += tile + 1))
   if (used <= width) return widths
-  const reserve = `+${items.length} more`.length + 3
+  const reserve = stringWidth(tuiText("+{0} more", items.length)) + 3
   const hidden = ends.findIndex((end) => end + reserve > width)
   // At least one shows; a lone tile that does not fit shrinks to the space beside the "+N more" tile.
   const count = Math.max(1, hidden)
@@ -47,7 +49,7 @@ export function MediaStrip(props: {
   const tiles = createMemo(() => stripTiles(props.items, props.width, props.height))
   const count = () => tiles().length
   const moreClick = createMediaClick(() => props.onOpen(count()))
-  const more = () => `+${props.items.length - count()} more`
+  const more = () => tuiText("+{0} more", props.items.length - count())
 
   return (
     <box flexDirection="row" flexShrink={0} gap={1}>

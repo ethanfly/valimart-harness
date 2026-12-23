@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { Keymap } from "../context/keymap"
 import { useNewDesigns } from "../config"
 import { useTheme } from "../context/theme"
@@ -62,75 +63,85 @@ function DialogExportOptionsList(props: DialogExportOptionsProps) {
     setStore(row, !store[row])
   }
 
-  const include = (value: boolean) => (value ? "include" : "exclude")
+  const include = (value: boolean) => (value ? tuiText("include") : tuiText("exclude"))
   const options = createMemo(() => [
     {
-      title: "Format",
+      title: tuiText("Format"),
       value: "format" as Row,
       onSelect: () => change("format"),
       footerOverhang: 2,
       footer: <DialogSelectChoice value={store.format} active={selected() === "format"} />,
     },
     {
-      title: "Location",
+      title: tuiText("Location"),
       value: "location" as Row,
       onSelect: () => change("location"),
       footerOverhang: 2,
-      footer: <DialogSelectChoice value={store.location} active={selected() === "location"} />,
+      footer: <DialogSelectChoice value={tuiText(store.location)} active={selected() === "location"} />,
     },
     ...(store.format === "markdown"
       ? [
           {
-            title: "Thinking",
+            title: tuiText("Thinking"),
             value: "thinking" as Row,
             onSelect: () => change("thinking"),
-            category: "Options",
+            category: tuiText("Options"),
             footerOverhang: 2,
             footer: <DialogSelectChoice value={include(store.thinking)} active={selected() === "thinking"} />,
           },
           {
-            title: "Tools",
+            title: tuiText("Tools"),
             value: "tools" as Row,
             onSelect: () => change("tools"),
-            category: "Options",
+            category: tuiText("Options"),
             footerOverhang: 2,
             footer: <DialogSelectChoice value={include(store.tools)} active={selected() === "tools"} />,
           },
         ]
       : [
           {
-            title: "Sanitize",
+            title: tuiText("Sanitize"),
             value: "sanitize" as Row,
             onSelect: () => change("sanitize"),
-            category: "Options",
+            category: tuiText("Options"),
             footerOverhang: 2,
-            footer: <DialogSelectChoice value={store.sanitize ? "on" : "off"} active={selected() === "sanitize"} />,
+            footer: (
+              <DialogSelectChoice
+                value={store.sanitize ? tuiText("on") : tuiText("off")}
+                active={selected() === "sanitize"}
+              />
+            ),
           },
         ]),
   ])
 
   return (
     <DialogSelect
-      title="Export session"
+      title={tuiText("Export session")}
       renderFilter={false}
       options={options()}
       onMove={(option) => setSelected(option.value)}
       actions={[
         {
           command: "dialog.export.copy",
-          title: "copy",
+          title: tuiText("copy"),
           bind: "c",
           selection: "none",
           group: "primary",
           onTrigger: () => confirm("copy"),
         },
       ]}
-      footerHints={[{ title: "save to file", label: "enter", group: "primary" }]}
+      footerHints={[{ title: tuiText("save to file"), label: "enter", group: "primary" }]}
       bindings={[
-        { bind: "left", title: "Previous value", group: "Dialog", run: () => change(selected()) },
-        { bind: "right", title: "Next value", group: "Dialog", run: () => change(selected()) },
-        { bind: "space", title: "Change export option", group: "Dialog", run: () => change(selected()) },
-        { bind: "return", title: "Save to file", group: "Dialog", run: () => confirm("export") },
+        { bind: "left", title: tuiText("Previous value"), group: tuiText("Dialog"), run: () => change(selected()) },
+        { bind: "right", title: tuiText("Next value"), group: tuiText("Dialog"), run: () => change(selected()) },
+        {
+          bind: "space",
+          title: tuiText("Change export option"),
+          group: tuiText("Dialog"),
+          run: () => change(selected()),
+        },
+        { bind: "return", title: tuiText("Save to file"), group: tuiText("Dialog"), run: () => confirm("export") },
       ]}
     />
   )
@@ -181,12 +192,12 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
   Keymap.createLayer(() => ({
     mode: "modal",
     commands: [
-      { bind: "tab", title: "Next export option", group: "Dialog", run: () => move(1) },
-      { bind: "shift+tab", title: "Previous export option", group: "Dialog", run: () => move(-1) },
+      { bind: "tab", title: tuiText("Next export option"), group: tuiText("Dialog"), run: () => move(1) },
+      { bind: "shift+tab", title: tuiText("Previous export option"), group: tuiText("Dialog"), run: () => move(-1) },
       {
         bind: "return",
-        title: "Select export option",
-        group: "Dialog",
+        title: tuiText("Select export option"),
+        group: tuiText("Dialog"),
         run: activate,
       },
     ],
@@ -199,7 +210,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
 
   return (
     <DialogLayout
-      header={<DialogHeader title="Export session" />}
+      header={<DialogHeader title={tuiText("Export session")} />}
       legacyFooter={
         <box flexDirection="row" justifyContent="flex-end" gap={1}>
           <box
@@ -211,7 +222,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
             onMouseUp={() => confirm("copy")}
           >
             <text fg={store.active === "copy" ? theme.text.action.primary.focused : theme.text.action.primary.base}>
-              Copy
+              {tuiText("Copy")}
             </text>
           </box>
           <box
@@ -223,7 +234,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
             onMouseUp={() => confirm("export")}
           >
             <text fg={store.active === "export" ? theme.text.action.primary.focused : theme.text.action.primary.base}>
-              Export
+              {tuiText("Export")}
             </text>
           </box>
         </box>
@@ -231,7 +242,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
     >
       <box gap={1}>
         <box flexDirection="row" gap={1}>
-          <text fg={theme.text.base}>Export as:</text>
+          <text fg={theme.text.base}>{tuiText("Export as:")}</text>
           <box flexDirection="row" gap={1}>
             <For each={["markdown", "json"] as const}>
               {(format) => (
@@ -261,7 +272,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
             }}
           >
             <text fg={markColor(store.active === "thinking", store.thinking)}>{store.thinking ? "[x]" : "[ ]"}</text>
-            <text fg={labelColor(store.active === "thinking")}>Include thinking</text>
+            <text fg={labelColor(store.active === "thinking")}>{tuiText("Include thinking")}</text>
           </box>
           <box
             flexDirection="row"
@@ -272,7 +283,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
             }}
           >
             <text fg={markColor(store.active === "tools", store.tools)}>{store.tools ? "[x]" : "[ ]"}</text>
-            <text fg={labelColor(store.active === "tools")}>Include tools</text>
+            <text fg={labelColor(store.active === "tools")}>{tuiText("Include tools")}</text>
           </box>
         </Show>
         <Show when={store.format === "json"}>
@@ -285,7 +296,7 @@ function LegacyDialogExportOptions(props: DialogExportOptionsProps) {
             }}
           >
             <text fg={markColor(store.active === "sanitize", store.sanitize)}>{store.sanitize ? "[x]" : "[ ]"}</text>
-            <text fg={labelColor(store.active === "sanitize")}>Sanitize sensitive data</text>
+            <text fg={labelColor(store.active === "sanitize")}>{tuiText("Sanitize sensitive data")}</text>
           </box>
         </Show>
       </box>

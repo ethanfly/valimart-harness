@@ -1,3 +1,4 @@
+import { cliText } from "../../ui/messages.zh"
 import { EOL } from "node:os"
 import { Effect } from "effect"
 import { OpenCode } from "@opencode/client"
@@ -15,6 +16,6 @@ export default Runtime.handler(
       try: (signal) => client.location.reload({ signal }),
       catch: (cause) => cause,
     })
-    process.stdout.write("Configuration reloaded" + EOL)
+    process.stdout.write(cliText("Configuration reloaded") + EOL)
   }),
 )

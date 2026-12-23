@@ -1,3 +1,5 @@
+import { terminalLanguage } from "@opencode/util/valimart-locale"
+import { cliText } from "../../ui/messages.zh"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
 import { Commands } from "../commands"
@@ -33,7 +35,14 @@ export default Runtime.handler(Commands, (input) =>
       if (!isDirectory)
         return yield* new CliError.ShowHelp({
           commandPath: [Commands.name],
-          errors: [new CliError.ValidationError({ message: `No directory or command named "${requestedDirectory}"` })],
+          errors: [
+            new CliError.ValidationError({
+              message:
+                terminalLanguage === "zh"
+                  ? `找不到名为“${requestedDirectory}”的目录或命令`
+                  : `No directory or command named "${requestedDirectory}"`,
+            }),
+          ],
         })
       process.chdir(requestedDirectory)
     }
@@ -57,13 +66,13 @@ export default Runtime.handler(Commands, (input) =>
         if (reason === "version-mismatch" && preflight.begin(previousVersion)) return
         process.stderr.write(
           reason === "version-mismatch"
-            ? "Restarting background server (version mismatch)...\n"
-            : "Starting background server...\n",
+            ? cliText("Restarting background server (version mismatch)...") + "\n"
+            : cliText("Starting background server...") + "\n",
         )
       },
     }).pipe(
       Effect.tapError(() =>
-        Effect.promise(() => preflight.fail("Valimart update could not start the new background service")),
+        Effect.promise(() => preflight.fail(cliText("Valimart update could not start the new background service"))),
       ),
     )
     const session = Option.getOrUndefined(input.session)

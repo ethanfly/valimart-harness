@@ -651,13 +651,14 @@ fn loading_skeleton(p: &Pal, (width, _): (f32, f32)) -> El {
 
 fn failed_view(p: &Pal, err: &LazyError<SplitError>) -> El {
     let stale = matches!(err, LazyError::Load(SplitError::Stale { .. }));
-    let title = if stale { "A new version is available" } else { "Couldn't load Settings" };
+    let surface = opencode_i18n::t!("desktop.menu.settings");
+    let title = if stale { opencode_i18n::t!("rune.lazy.available").to_owned() } else { opencode_i18n::t!("rune.lazy.failed", surface = surface) };
     let detail = if stale {
-        "Reload the page to open Settings with the latest build."
+        opencode_i18n::t!("rune.lazy.reload", surface = surface)
     } else if matches!(err, LazyError::TimedOut) {
-        "Loading Settings timed out. Check your connection and try again."
+        opencode_i18n::t!("rune.lazy.timeout", surface = surface)
     } else {
-        "Check your connection and try again."
+        opencode_i18n::t!("rune.lazy.offline").to_owned()
     };
     let k = &kit(p);
     let primary = if stale {

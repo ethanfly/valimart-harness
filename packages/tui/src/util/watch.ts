@@ -1,3 +1,4 @@
+import { tuiText } from "./i18n"
 import { watch, type WatchListener } from "node:fs"
 
 /**
@@ -14,11 +15,11 @@ export function safeWatch(target: string, listener: WatchListener<string>) {
     const watcher = watch(target, listener)
     watcher.on("error", (error) => {
       watcher.close()
-      console.error("Watch failed, live-reload disabled", { target, error })
+      console.error(tuiText("Watch failed, live-reload disabled"), { target, error })
     })
     return watcher
   } catch (error) {
-    console.error("Failed to watch path, live-reload disabled", { target, error })
+    console.error(tuiText("Failed to watch path, live-reload disabled"), { target, error })
     return
   }
 }

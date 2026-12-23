@@ -9,7 +9,6 @@ use rune::time::Instant;
 use opencode_kit::{client::Server, model::{Message, WireMessagePage}};
 use rune::Waker;
 
-const STILL_TRYING: &str = "Valimart Harness isn't answering. Still trying.";
 #[cfg(not(target_arch = "wasm32"))]
 const ENTRIES: usize = 6;
 #[cfg(target_arch = "wasm32")]

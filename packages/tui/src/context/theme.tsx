@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { CliRenderEvents, SyntaxStyle, type TerminalColors } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import {
@@ -36,7 +37,7 @@ import { useStorageOptional } from "./storage"
 import { DevTools } from "../devtools"
 import { configDirectories } from "../util/config-directories"
 
-const themePerformance = DevTools.register({ id: "theme-performance", title: "Theme performance" })
+const themePerformance = DevTools.register({ id: "theme-performance", title: tuiText("Theme performance") })
 export type ThemeError = { name: string; error: Error }
 type ThemeErrorHandler = (event: ThemeError) => void
 
@@ -329,7 +330,7 @@ const themeContext = createSimpleContext({
     const mode = () => selected().mode
     const tokens = () => selected().theme
     tokens()
-    themePerformance.set("Init", `${(performance.now() - initStarted).toFixed(2)} ms`)
+    themePerformance.set(tuiText("Init"), `${(performance.now() - initStarted).toFixed(2)} ms`)
     const current = createComponentTheme(tokens)
 
     createEffect(() => renderer.setBackgroundColor(tokens().background.base))

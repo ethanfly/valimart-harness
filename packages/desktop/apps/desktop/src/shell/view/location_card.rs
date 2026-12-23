@@ -697,7 +697,7 @@ pub(crate) fn reveal(dir: &str) -> Result<(), String> {
         other => other.to_string(),
     })?;
     if !verified.is_dir || browser_policy::is_macos_bundle(&verified.path) {
-        return Err("Path is not a local folder".into());
+        return Err(opencode_i18n::t!("rune.location.notFolder").into());
     }
     harness_log::reveal(&verified.path).map(|_| ()).map_err(|e| e.to_string())
 }

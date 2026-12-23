@@ -1,5 +1,5 @@
 //! Resolves, stages, and cleans up the opencode CLI executable used to run
-//! opencode serve --service (packages/desktop/src/main/service/desktop-cli.ts,
+//! valimart serve --service (packages/desktop/src/main/service/desktop-cli.ts,
 //! desktop-cli-state.ts, cli-version.ts, cli-stages.ts).
 //!
 //! When a bundled opencode-cli is shipped alongside the app, it is resolved, version-checked,
@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 /// Canonical internal error returned when no OpenCode CLI executable can be resolved.
 pub(super) const ERR_CLI_NOT_FOUND: &str =
-    "Valimart Harness CLI executable not found. Install Valimart Harness or run opencode serve --service.";
+    "Valimart Harness CLI executable not found. Install Valimart Harness or run valimart serve --service.";
 
 /// The first --version after an update can take several seconds while antivirus scans it
 /// (desktop-cli.ts:17).

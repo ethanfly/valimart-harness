@@ -683,7 +683,7 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
     let ready = match rx.try_recv() {
         Ok(r) => r,
         Err(TryRecvError::Empty) => return slow,
-        Err(TryRecvError::Disconnected) => Ready { first: Some(Err("The first server reads stopped".into())), ..Default::default() },
+        Err(TryRecvError::Disconnected) => Ready { first: Some(Err(opencode_i18n::t!("rune.connect.firstStopped").into())), ..Default::default() },
     };
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(server_id) = window_server(s) {

@@ -24,6 +24,7 @@
 // Ctrl-c clears a live prompt draft first; otherwise interrupt and exit use a
 // two-press pattern where the first press shows a hint and the second press
 // within 5 seconds actually fires the action.
+import { agentLabel, tuiText } from "../util/i18n"
 import { CliRenderEvents, type CliRenderer, type CliRendererExternalOutputEvent } from "@opentui/core"
 import { render } from "@opentui/solid"
 import { batch, createComponent, createRoot, createSignal, type Accessor, type Setter } from "solid-js"
@@ -142,7 +143,7 @@ function eventPatch(next: FooterEvent): FooterPatch | undefined {
   if (next.type === "turn.send") {
     return {
       phase: "running",
-      status: "sending prompt",
+      status: tuiText("sending prompt"),
       interrupt: 0,
       exit: 0,
     }
@@ -278,9 +279,9 @@ export class RunFooter implements FooterApi {
     this.setCurrentAgentID = setCurrentAgentID
     this.currentAgent = () => {
       const agent = currentAgent()
-      if (agent) return agent.name
+      if (agent) return agentLabel(agent.id, agent.name)
       const selected = selectedAgentID()
-      return selected ? Locale.titlecase(selected) : "Default"
+      return selected ? agentLabel(selected, Locale.titlecase(selected)) : tuiText("Default")
     }
     const [currentModel, setCurrentModel] = createSignal<RunInput["model"]>(options.model)
     this.currentModel = currentModel
@@ -326,9 +327,9 @@ export class RunFooter implements FooterApi {
           const session = options.session?.()
           if (!session?.id) return []
           if (view().type === "permission")
-            return [{ ...session, state: "blocked", kind: "permission", message: "Permission needs input" }]
+            return [{ ...session, state: "blocked", kind: "permission", message: tuiText("Permission needs input") }]
           if (view().type === "form")
-            return [{ ...session, state: "blocked", kind: "question", message: "Input needs response" }]
+            return [{ ...session, state: "blocked", kind: "question", message: tuiText("Input needs response") }]
           if (
             state().phase === "running" ||
             this.sending ||
@@ -834,7 +835,7 @@ export class RunFooter implements FooterApi {
     }
 
     if (this.prompts.size === 0) {
-      this.setNotice("input queue unavailable")
+      this.setNotice(tuiText("input queue unavailable"))
       return false
     }
 
@@ -866,12 +867,12 @@ export class RunFooter implements FooterApi {
   private handleCycle = (): void => {
     const result = this.options.onCycleVariant?.()
     if (!result) {
-      this.setNotice("no variants available")
+      this.setNotice(tuiText("no variants available"))
       return
     }
 
     this.applySelectionResult(result)
-    if (result.status === undefined) this.setNotice("variant updated")
+    if (result.status === undefined) this.setNotice(tuiText("variant updated"))
   }
 
   private handleModelSelect = (model: NonNullable<RunInput["model"]>): void => {
@@ -906,7 +907,7 @@ export class RunFooter implements FooterApi {
     if (this.isClosed || this.currentAgentID() === agent) return
     this.setCurrentAgentID(agent)
     this.options.onAgentSelect?.(agent)
-    this.setNotice(`agent ${this.currentAgent()}`)
+    this.setNotice(tuiText("agent {0}", this.currentAgent()))
   }
 
   private handleVariantSelect = (variant: string | undefined): void => {
@@ -940,7 +941,7 @@ export class RunFooter implements FooterApi {
 
   private handleMiniSettingChange = async (change: MiniSettingChange): Promise<void> => {
     if (!this.options.miniSettings.update) {
-      this.setNotice("settings are unavailable")
+      this.setNotice(tuiText("settings are unavailable"))
       return
     }
 
@@ -949,7 +950,7 @@ export class RunFooter implements FooterApi {
       if (this.isClosed) return
       if (settings.mono === this.miniSettings().mono) {
         this.setMiniSettings(settings)
-        this.setNotice("settings updated")
+        this.setNotice(tuiText("settings updated"))
         return
       }
       const theme = await resolveRunTheme(this.renderer, this.options.tuiConfig.theme, settings.mono)
@@ -967,9 +968,9 @@ export class RunFooter implements FooterApi {
         })
       })
       await this.flushing
-      this.setNotice("settings updated")
+      this.setNotice(tuiText("settings updated"))
     } catch (error) {
-      this.setNotice("failed to save settings")
+      this.setNotice(tuiText("failed to save settings"))
       throw error
     }
   }

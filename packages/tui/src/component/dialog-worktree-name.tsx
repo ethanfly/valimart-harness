@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { Slug } from "@opencode/core/util/slug"
 import { useNewDesigns } from "../config"
 import { type DialogContext } from "../ui/dialog"
@@ -7,14 +8,14 @@ export function DialogWorktreeName(props: { onConfirm: (name: string) => void })
   const newDesigns = useNewDesigns()
   return (
     <DialogPrompt
-      title="Name worktree"
-      placeholder="Worktree name"
+      title={tuiText("Name worktree")}
+      placeholder={tuiText("Worktree name")}
       onConfirm={(value) => props.onConfirm(slugify(value) || Slug.create())}
       actions={[
         {
-          title: newDesigns() ? "generate name" : "generate one",
+          title: newDesigns() ? tuiText("generate name") : tuiText("generate one"),
           command: "dialog.worktree.generate",
-          commandTitle: "Generate worktree name",
+          commandTitle: tuiText("Generate worktree name"),
           onTrigger: (prompt) => prompt.setValue(Slug.create()),
         },
       ]}

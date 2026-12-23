@@ -263,7 +263,7 @@ fn try_attach_pasted_image_inner(
     }
     if !accepts {
         let title = opencode_i18n::t!("rune.attach.failed");
-        s.composer_paste_rejected(title, "The selected model does not support image attachments.");
+        s.composer_paste_rejected(title, opencode_i18n::t!("rune.attachment.noImage"));
         return PasteOutcome::Rejected;
     }
     let name = next_pasted_image_name(s.composer_attachments(), ext);

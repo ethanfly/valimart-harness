@@ -362,7 +362,7 @@ pub fn start_terminal(
     #[cfg(not(target_arch = "wasm32"))]
     {
         let Some((srv, false)) = live_terminals(host) else {
-            return Err("This window can't start terminals".into());
+            return Err(opencode_i18n::t!("rune.terminal.noSession").into());
         };
         let wk = terminal_workspace_key_for_session(host, sid);
         let title = title.filter(|t| !t.is_empty()).unwrap_or_else(|| {

@@ -271,7 +271,7 @@ pub fn subagent_status(e: &Event) -> &'static str {
 /// "General Agent" (`ui.timeline.subagent.name`, `timeline-next/event-row.tsx`); Kit's call
 /// is the bare name, and only for specialised agents.
 pub fn agent_name(agent: Option<&str>) -> Option<String> {
-    agent.map(str::trim).filter(|a| !a.is_empty() && !a.eq_ignore_ascii_case("general")).map(opencode_kit::model::capitalize)
+    agent.map(str::trim).filter(|a| !a.is_empty() && !a.eq_ignore_ascii_case("general")).map(opencode_ui::model_labels::agent_label)
 }
 
 /// How a group's label counts background shells beside its other calls: "started 1 shell"

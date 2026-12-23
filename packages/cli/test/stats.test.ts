@@ -1,3 +1,5 @@
+import { terminalLanguage } from "@opencode/util/valimart-locale"
+import { CliOutput } from "effect/cli"
 import { describe, expect, test } from "bun:test"
 import { ClientError, type SessionStatsInfo } from "@opencode/client"
 import { Effect } from "effect"
@@ -33,6 +35,21 @@ const stats: SessionStatsInfo = {
     },
   ],
 }
+
+test("统计详情按终端列宽对齐，保留服务端返回的模型与工具名称", () => {
+  const sample = { ...stats, models: [{ ...stats.models[0], model: { providerID: "gateway", id: "中文模型" } }] }
+  const output = renderStats(sample, options({ models: true, tools: true, cost: true }))
+  const chinese = terminalLanguage === "zh"
+  expect(output).toContain(chinese ? "费用与词元" : "COST & TOKENS")
+  expect(output).toContain(chinese ? "工具可靠性" : "TOOL RELIABILITY")
+  expect(output).toContain("private_tool")
+  const row = output.split(/\r?\n/).find((line) => line.startsWith("gateway/中文模型"))!
+  expect(CliOutput.displayWidth(row)).toBe(68)
+  const compact = renderStats(sample, options({ models: true, tools: true, width: 48 }))
+  expect(compact).toContain(chinese ? "次调用" : "calls")
+  expect(compact).toContain("gateway/中文模型")
+  expect(compact).not.toContain("次调用s")
+})
 
 describe("stats rendering", () => {
   test("keeps the default card shareable", () => {

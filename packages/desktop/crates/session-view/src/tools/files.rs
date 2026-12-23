@@ -599,7 +599,7 @@ fn diagnostics(p: &Pal, diags: &[opencode_kit::model::ToolDiagnosticSummary], fi
     for d in iter {
         box_ = box_.child(
             row().w_full().gap(6.0)
-                .child(text("ERROR").font(label).color(p.danger))
+                .child(text(opencode_i18n::t!("ui.messagePart.diagnostic.error")).font(label).color(p.danger))
                 .child(rune::el::text_fmt(format_args!("[{}:{}]", d.line + 1, d.character + 1)).font(font).color(p.danger))
                 .child(readable(p, text(d.message.to_string()).font(font).color(p.danger).wrap_anywhere().max_lines(3)).shrink().min_w(0.0)),
         );

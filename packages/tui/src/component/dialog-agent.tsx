@@ -1,3 +1,4 @@
+import { agentLabel, tuiText } from "../util/i18n"
 import { createMemo } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
@@ -11,7 +12,8 @@ export function DialogAgent() {
     local.agent.list().map((item) => {
       return {
         value: item.id,
-        title: item.id,
+        title: agentLabel(item.id),
+        searchText: item.id,
         description: item.description,
       }
     }),
@@ -19,9 +21,9 @@ export function DialogAgent() {
 
   return (
     <DialogSelect
-      title="Select agent"
+      title={tuiText("Select agent")}
       searchInTitle
-      titlePlaceholder="Search agents"
+      titlePlaceholder={tuiText("Search agents")}
       current={local.agent.current()?.id}
       options={options()}
       onSelect={(option) => {

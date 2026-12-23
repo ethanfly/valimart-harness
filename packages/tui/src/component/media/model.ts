@@ -1,3 +1,4 @@
+import { tuiText } from "../../util/i18n"
 import { mediaHashFromUri, type LocationRef, type PromptAttachment, type SessionMessageInfo } from "@opencode/client"
 import path from "node:path"
 import { deduplicateVisibleImages } from "../../prompt/attachment"
@@ -256,7 +257,7 @@ export function viewerMedia(items: readonly MediaItem[], item?: MediaItem) {
   return { items: unique, index: item ? (seen.get(mediaSource(item)) ?? 0) : unique.length - 1 }
 }
 
-const KIND_NAMES = { image: "Image", video: "Video", other: "File" }
+const KIND_NAMES = { image: tuiText("Image"), video: tuiText("Video"), other: tuiText("File") }
 
 /**
  * The name to show for `item`: its file name without the path a pasted file carries as its name, or its kind. A

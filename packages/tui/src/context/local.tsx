@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createStore } from "solid-js/store"
 import { dedupeWith } from "effect/Array"
 import { createSimpleContext } from "./helper"
@@ -118,7 +119,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (!agents().some((agent) => agent.id === id))
             return toast.show({
               variant: "warning",
-              message: `Agent not found: ${id}`,
+              message: tuiText("Agent not found: {0}", id),
               duration: 3000,
             })
           batch(() => {
@@ -418,7 +419,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (!value) {
             return {
               provider: "Valimart Harness",
-              model: "Select a company model",
+              model: tuiText("Select a company model"),
               reasoning: false,
             }
           }
@@ -426,7 +427,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           const info = findModel(value)
           return {
             provider: provider?.name ?? value.providerID,
-            model: info?.name ?? `${value.modelID} (unavailable)`,
+            model: info?.name ?? tuiText("{0} (unavailable)", value.modelID),
             reasoning: (info?.variants?.length ?? 0) !== 0,
           }
         }),
@@ -447,7 +448,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (!favorites.length) {
             toast.show({
               variant: "info",
-              message: "Add a favorite model to use this shortcut",
+              message: tuiText("Add a favorite model to use this shortcut"),
               duration: 3000,
             })
             return

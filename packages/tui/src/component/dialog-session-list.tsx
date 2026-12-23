@@ -1,3 +1,4 @@
+import { tuiText } from "../util/i18n"
 import { createMemo, createResource, createSignal, onMount, Show, type JSX } from "solid-js"
 import path from "path"
 import type { SessionInfo } from "@opencode/client"
@@ -60,7 +61,7 @@ export function DialogSessionList() {
       try {
         if (!data.location.info(location)) await data.location.sync(location)
         const current = data.location.info(location)
-        if (!current) throw new Error("Location unavailable")
+        if (!current) throw new Error(tuiText("Location unavailable"))
         const exactID = parseSessionID(query)
         const [listed, exact] = await Promise.all([
           client.api.session.list({
@@ -128,14 +129,16 @@ export function DialogSessionList() {
   const searchState = createMemo(() => {
     const query = filter().trim()
     if (query !== search().trim() || searchResults.loading)
-      return { message: query ? "Searching sessions…" : "Loading sessions…", error: false }
+      return { message: query ? tuiText("Searching sessions…") : tuiText("Loading sessions…"), error: false }
     const result = searchResults()
     if (result?.query === query && result.error)
       return {
-        message: query ? "Could not search sessions. Change the search to try again." : "Could not load sessions.",
+        message: query
+          ? tuiText("Could not search sessions. Change the search to try again.")
+          : tuiText("Could not load sessions."),
         error: true,
       }
-    return { message: query ? "No sessions found" : "No sessions available", error: false }
+    return { message: query ? tuiText("No sessions found") : tuiText("No sessions available"), error: false }
   })
 
   const quickSwitchHint = createMemo(() => {
@@ -147,7 +150,7 @@ export function DialogSessionList() {
   })
   const quickSwitchFooterHints = createMemo(() => {
     const hint = quickSwitchHint()
-    return hint && local.session.slots().length > 0 ? [{ title: "switch", label: hint }] : []
+    return hint && local.session.slots().length > 0 ? [{ title: tuiText("switch"), label: hint }] : []
   })
   const currentProjectName = createMemo(() => {
     const current = data.location.info(pickerLocation())
@@ -198,7 +201,7 @@ export function DialogSessionList() {
       const attention = sessionTabs.status(session.id).attention
       return {
         title: deleting
-          ? `Press ${shortcuts.get("session.delete")} again to confirm`
+          ? tuiText("Press {0} again to confirm", shortcuts.get("session.delete"))
           : withTimestampedFallback(session),
         value: session.id,
         category,
@@ -220,30 +223,35 @@ export function DialogSessionList() {
       .filter((session) => !pinnedSet.has(session.id))
       .map((session) => {
         const date = new Date(session.time.updated).toDateString()
-        return option(session, date === today ? "Today" : date)
+        return option(session, date === today ? tuiText("Today") : date)
       })
 
-    return [...pinned.map((session) => option(session, "Pinned")), ...remaining]
+    return [...pinned.map((session) => option(session, tuiText("Pinned"))), ...remaining]
   })
 
   onMount(() => dialog.setSize("large"))
 
   return (
     <DialogSelect
-      title="Sessions"
+      title={tuiText("Sessions")}
       titleView={
         <box flexDirection="row">
           <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
-            Sessions
+            {tuiText("Sessions")}
           </text>
           <Show when={!allProjects() && currentProjectName()}>
-            <text fg={theme.text.muted}> for {currentProjectName()}</text>
+            <text fg={theme.text.muted}>
+              {" "}
+              {tuiText("for")} {currentProjectName()}
+            </text>
           </Show>
         </box>
       }
       searchInTitle
       titlePlaceholder={
-        !allProjects() && currentProjectName() ? `Search sessions in ${currentProjectName()}` : "Search sessions"
+        !allProjects() && currentProjectName()
+          ? tuiText("Search sessions in {0}", currentProjectName())
+          : tuiText("Search sessions")
       }
       options={options()}
       skipFilter={true}
@@ -257,8 +265,8 @@ export function DialogSessionList() {
       bindings={[
         {
           bind: "ctrl+a",
-          title: allProjects() ? "Show current directory sessions" : "Show all project sessions",
-          group: "Dialog",
+          title: allProjects() ? tuiText("Show current directory sessions") : tuiText("Show all project sessions"),
+          group: tuiText("Dialog"),
           run: () => {
             void updatePrefs((draft) => {
               draft.allProjects = !draft.allProjects
@@ -290,13 +298,13 @@ export function DialogSessionList() {
       actions={[
         {
           command: "session.pin.toggle",
-          title: "pin/unpin",
+          title: tuiText("pin/unpin"),
           hidden: sessionTabs.enabled(),
           onTrigger: (option) => local.session.togglePin(option.value),
         },
         {
           command: "session.delete",
-          title: "delete",
+          title: tuiText("delete"),
           onTrigger: (option: { value: string }) => {
             if (toDelete() !== option.value) {
               setToDelete(option.value)
@@ -314,7 +322,7 @@ export function DialogSessionList() {
               .catch((error) => {
                 setToDelete(undefined)
                 toast.show({
-                  message: `Failed to delete session: ${errorMessage(error)}`,
+                  message: tuiText("Failed to delete session: {0}", errorMessage(error)),
                   variant: "error",
                   duration: 5000,
                 })
@@ -323,7 +331,7 @@ export function DialogSessionList() {
         },
         {
           command: "session.rename",
-          title: "rename",
+          title: tuiText("rename"),
           onTrigger: (option: { value: string }) => {
             // The row title may be the delete confirmation prompt, so prefill from the session itself.
             const session = sessionMap().get(option.value)
@@ -333,7 +341,11 @@ export function DialogSessionList() {
       ]}
       footerHints={[
         ...(newDesigns() ? [] : quickSwitchFooterHints()),
-        { title: allProjects() ? "current directory" : "all projects", label: "ctrl+a", side: "right" },
+        {
+          title: allProjects() ? tuiText("current directory") : tuiText("all projects"),
+          label: "ctrl+a",
+          side: "right",
+        },
       ]}
     />
   )
@@ -346,7 +358,7 @@ function matches(session: SessionInfo, query: string) {
 function quickSwitchRange(first: string, last: string) {
   const prefix = first.slice(0, -1)
   if (first.endsWith("1") && last === `${prefix}9`) return `${prefix}1-9`
-  return `${first} through ${last}`
+  return tuiText("{0} through {1}", first, last)
 }
 
 export function sessionStatusGutter(

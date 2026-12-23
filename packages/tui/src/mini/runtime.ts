@@ -8,6 +8,7 @@
 //   3. starts the stream transport (SDK event subscription), lazily for fresh
 //      local sessions,
 //   4. runs the prompt queue until the footer closes.
+import { tuiText, variantLabel } from "../util/i18n"
 import { SessionMessage } from "@opencode/schema/session-message"
 import type { LocationRef } from "@opencode/client/promise"
 import type { Config } from "../config"
@@ -275,7 +276,10 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
     onFormReply: async (next) => {
       if (state.demo?.formReply(next)) return
       try {
-        await state.sdk.session.form.reply(next, formRequestOptions(next.sessionID === "global" ? next.location : undefined))
+        await state.sdk.session.form.reply(
+          next,
+          formRequestOptions(next.sessionID === "global" ? next.location : undefined),
+        )
       } catch (error) {
         if (!formAlreadySettled(error)) throw error
       }
@@ -284,7 +288,10 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
     onFormCancel: async (next) => {
       if (state.demo?.formCancel(next)) return
       try {
-        await state.sdk.session.form.cancel(next, formRequestOptions(next.sessionID === "global" ? next.location : undefined))
+        await state.sdk.session.form.cancel(
+          next,
+          formRequestOptions(next.sessionID === "global" ? next.location : undefined),
+        )
       } catch (error) {
         if (!formAlreadySettled(error)) throw error
       }
@@ -294,7 +301,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       const model = state.model ?? state.defaultModel
       if (!model || state.variants.length === 0) {
         return {
-          status: "no variants available",
+          status: tuiText("no variants available"),
         }
       }
 
@@ -302,7 +309,9 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       state.activeVariant = cycleVariant(state.activeVariant, state.variants)
       void input.host.preferences.saveVariant(model, state.activeVariant)
       return {
-        status: state.activeVariant ? `variant ${state.activeVariant}` : "variant default",
+        status: state.activeVariant
+          ? tuiText("variant {0}", variantLabel(state.activeVariant))
+          : tuiText("variant default"),
         modelLabel: formatModelLabel(model, state.activeVariant, state.providers),
         variant: state.activeVariant,
       }
@@ -339,7 +348,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
 
       return {
         modelLabel: formatModelLabel(model, state.activeVariant, state.providers),
-        status: `model ${model.modelID}`,
+        status: tuiText("model {0}", model.modelID),
         variant: state.activeVariant,
         variants: state.variants,
       }
@@ -348,13 +357,13 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       const model = state.model ?? state.defaultModel
       if (!model || state.variants.length === 0) {
         return {
-          status: "no variants available",
+          status: tuiText("no variants available"),
         }
       }
 
       if (variant && !state.variants.includes(variant)) {
         return {
-          status: `variant ${variant} unavailable`,
+          status: tuiText("variant {0} unavailable", variantLabel(variant)),
         }
       }
 
@@ -362,7 +371,9 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       state.activeVariant = variant
       void input.host.preferences.saveVariant(model, state.activeVariant)
       return {
-        status: state.activeVariant ? `variant ${state.activeVariant}` : "variant default",
+        status: state.activeVariant
+          ? tuiText("variant {0}", variantLabel(state.activeVariant))
+          : tuiText("variant default"),
         modelLabel: formatModelLabel(model, state.activeVariant, state.providers),
         variant: state.activeVariant,
         variants: state.variants,
@@ -735,7 +746,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       if (footer.isClosed) return
       footer.append({
         kind: "system",
-        text: `startup ${Math.max(0, Math.round(input.host.startup.now() - start))}ms`,
+        text: tuiText("startup {0}ms", Math.max(0, Math.round(input.host.startup.now() - start))),
         phase: "final",
         source: "system",
       })
@@ -775,12 +786,12 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
     const next = (async () => {
       await ensureSession()
       if (footer.isClosed) {
-        throw new Error("runtime closed")
+        throw new Error(tuiText("runtime closed"))
       }
 
       const mod = await loadStreamTransport()
       if (footer.isClosed) {
-        throw new Error("runtime closed")
+        throw new Error(tuiText("runtime closed"))
       }
 
       const handle = await mod.createSessionTransport({
@@ -807,7 +818,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
       })
       if (footer.isClosed) {
         await handle.close()
-        throw new Error("runtime closed")
+        throw new Error(tuiText("runtime closed"))
       }
 
       state.selectSubagent = (sessionID) => handle.selectSubagent(sessionID)
@@ -940,7 +951,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
                 },
                 runtimeController.signal,
               )
-              if (!created.sessionID) throw new Error("Failed to create session")
+              if (!created.sessionID) throw new Error(tuiText("Failed to create session"))
               await footer.idle().catch(() => {})
               await state.stream?.then((item) => item.handle.close()).catch(() => {})
               state.stream = undefined
@@ -983,7 +994,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
               })
               footer.append({
                 kind: "system",
-                text: `new session ${state.sessionID}`,
+                text: tuiText("new session {0}", state.sessionID),
                 phase: "final",
                 source: "system",
               })
@@ -993,7 +1004,7 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
                 type: "stream.patch",
                 patch: {
                   phase: "idle",
-                  status: "failed to start new session",
+                  status: tuiText("failed to start new session"),
                 },
               })
               const commit = {
