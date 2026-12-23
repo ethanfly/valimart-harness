@@ -5,7 +5,7 @@ import { ResourceContext } from "@opentui/core"
 import { generateSyntax, resolveThemeDocument } from "../../../theme/src/tui/index.ts"
 import { allThemes, parseTheme } from "../../../tui/src/theme/index.ts"
 
-const output = new URL("../fixtures/U.4a/syntax.json", import.meta.url).pathname
+const output = Bun.fileURLToPath(new URL("../fixtures/U.4a/syntax.json", import.meta.url))
 const views = [
   ["opencode", "dark"],
   ["opencode", "light"],

@@ -22,6 +22,6 @@ const cases = sequence.map((item) => {
   return { ...item, prefix: ids.at(-1)!.slice(0, 12) }
 })
 
-const file = new URL("../fixtures/F.3/identifier.json", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../fixtures/F.3/identifier.json", import.meta.url))
 await Bun.write(file, JSON.stringify(cases, null, 2) + "\n")
 console.log(`identifier: ${cases.length} cases`)

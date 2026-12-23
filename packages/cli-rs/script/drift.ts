@@ -9,7 +9,7 @@
 // `--all` adds the two generators, `--recordings` adds the P-COMP and P-APP recordings.
 //
 // Run it on a clean tree. Files already dirty before the run count only if the run changes them again.
-const root = new URL("..", import.meta.url).pathname
+const root = Bun.fileURLToPath(new URL("..", import.meta.url))
 const parity = `${root}parity/`
 const all = process.argv.includes("--all")
 const recordings = process.argv.includes("--recordings")
@@ -19,6 +19,7 @@ const before = await snapshot()
 const started = performance.now()
 
 for (const script of Array.from(new Bun.Glob("script/gen/*.ts").scanSync({ cwd: root }))
+  .map((file) => file.replaceAll("\\", "/"))
   .sort()
   .filter((script) => all || !slow.has(script)))
   run(["bun", "run", script], root)
@@ -59,7 +60,12 @@ process.exit(1)
 
 function run(command: string[], cwd: string, env: Record<string, string> = {}) {
   console.log(`drift: ${Object.entries(env).map(([key, value]) => `${key}=${value} `).join("")}${command.join(" ")}`)
-  const proc = Bun.spawnSync(command, { cwd, env: { ...process.env, ...env }, stdout: "inherit", stderr: "inherit" })
+  const proc = Bun.spawnSync(command, {
+    cwd,
+    env: { ...process.env, LC_ALL: "en_US.UTF-8", ...env },
+    stdout: "inherit",
+    stderr: "inherit",
+  })
   if (proc.exitCode !== 0) process.exit(proc.exitCode ?? 1)
 }
 

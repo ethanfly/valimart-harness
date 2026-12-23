@@ -586,7 +586,7 @@ fn cli_config_files_match_typescript() {
         },
         Scenario {
             name: "comments",
-            files: vec![("config/opencode/cli.json", commented)],
+            files: vec![("config/valimart-harness/cli.json", commented)],
             overlay: None,
             ops: json!([
                 {"get": true},
@@ -598,32 +598,32 @@ fn cli_config_files_match_typescript() {
         },
         Scenario {
             name: "legacy names",
-            files: vec![("config/opencode/cli.json", legacy)],
+            files: vec![("config/valimart-harness/cli.json", legacy)],
             overlay: None,
             ops: json!([{"get": true}, {"update": [[["mouse"], true]]}]),
         },
         Scenario {
             name: "v1 migration",
-            files: vec![("config/opencode/tui.json", tui), ("state/opencode/kv.json", kv)],
+            files: vec![("config/valimart-harness/tui.json", tui), ("state/valimart-harness/kv.json", kv)],
             overlay: None,
             ops: json!([{"get": true}, {"update": [[["theme", "name"], "nord"]]}]),
         },
         Scenario {
             name: "broken",
-            files: vec![("config/opencode/cli.json", "{ \"theme\": ")],
+            files: vec![("config/valimart-harness/cli.json", "{ \"theme\": ")],
             overlay: Some("{\"mouse\":true}"),
             ops: json!([{"get": true}, {"update": [[["mouse"], false]]}]),
         },
         Scenario {
             name: "schema failure",
-            files: vec![("config/opencode/cli.json", "{\n  \"mouse\": 1\n}\n")],
+            files: vec![("config/valimart-harness/cli.json", "{\n  \"mouse\": 1\n}\n")],
             overlay: None,
             // Not even an update that would correct the file is written to it.
             ops: json!([{"get": true}, {"update": [[["theme", "name"], "x"]]}, {"update": [[["mouse"], true]]}]),
         },
         Scenario {
             name: "overlay",
-            files: vec![("config/opencode/cli.json", "{\n  \"theme\": { \"name\": \"file\" }\n}\n")],
+            files: vec![("config/valimart-harness/cli.json", "{\n  \"theme\": { \"name\": \"file\" }\n}\n")],
             overlay: Some("{\"theme\":{\"name\":\"over\"},\"session\":{\"tps\":false}}"),
             ops: json!([
                 {"get": true},

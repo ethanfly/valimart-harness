@@ -16,11 +16,11 @@ import { resolveOpenCodeDiagramPalette } from "../../../merman/src/palette.ts"
 import { detectMermaidDiagram } from "../../../merman/src/detect.ts"
 
 const WIDTHS = [120, 60]
-const root = new URL("../../../merman/src/", import.meta.url).pathname
-const output = new URL("../fixtures/P.3/corpus.json", import.meta.url).pathname
+const root = Bun.fileURLToPath(new URL("../../../merman/src/", import.meta.url))
+const output = Bun.fileURLToPath(new URL("../fixtures/P.3/corpus.json", import.meta.url))
 
 const files = [
-  ...Array.from(new Bun.Glob("**/*.test.ts").scanSync({ cwd: root })),
+  ...Array.from(new Bun.Glob("**/*.test.ts").scanSync({ cwd: root }), (file) => file.replaceAll("\\", "/")),
   "test/layout-audit/fixtures.ts",
 ].sort()
 const sources = new Set<string>()

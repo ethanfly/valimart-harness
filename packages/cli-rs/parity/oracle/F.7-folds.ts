@@ -451,7 +451,7 @@ for (const item of cases)
   for (const state of ["empty", "loaded"] as const)
     results.push({ name: item.name, state, event: item.event, expected: await run(item.event, state === "loaded") })
 
-const file = new URL("../fixtures/F.7/folds.json", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../fixtures/F.7/folds.json", import.meta.url))
 await Bun.write(
   file,
   records({ variants: variants.map((variant) => variant.type), routes, allow, cases: results }, [

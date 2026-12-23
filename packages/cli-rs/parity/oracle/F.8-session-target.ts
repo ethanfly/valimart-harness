@@ -350,7 +350,7 @@ const modelResults = models.map((value) => {
   }
 })
 
-const file = new URL("../fixtures/F.8/session-target.json", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../fixtures/F.8/session-target.json", import.meta.url))
 await Bun.write(
   file,
   records({ targets: targetResults, worktrees: worktreeResults, models: modelResults }, [

@@ -1,8 +1,8 @@
 [1mDESCRIPTION[0m
-  Uninstall OpenCode, keeping session data, configuration, and state
+  Uninstall Valimart Harness, keeping session data, configuration, and state
 
 [1mUSAGE[0m
-  [36mopencode uninstall [flags][0m
+  [36mvalimart uninstall [flags][0m
 
 [1mFLAGS[0m
   [32m--dry-run[0m      Show what would be removed without removing

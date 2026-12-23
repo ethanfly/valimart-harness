@@ -27,7 +27,7 @@ const lines = [
   "",
 ]
 
-const file = new URL("../../crates/local/src/generated/config.rs", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../../crates/local/src/generated/config.rs", import.meta.url))
 await Bun.write(file, lines.join("\n"))
 console.log(
   `config: ${Object.keys(Definitions).length} keybinds, ${Object.keys(TuiKeybind.Definitions).length} V1 keybinds, ${commands.length} V1 commands`,

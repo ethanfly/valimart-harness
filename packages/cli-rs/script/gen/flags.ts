@@ -21,6 +21,6 @@ const lines = [
   ...list("LOCAL_ONLY", "Flags that stay off outside local and dev builds, whatever turns them on.", ConfigFlag.localOnly),
 ]
 
-const file = new URL("../../crates/local/src/generated/flags.rs", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../../crates/local/src/generated/flags.rs", import.meta.url))
 await Bun.write(file, lines.join("\n"))
 console.log(`flags: ${Object.keys(ConfigFlag.registry).length} flags`)

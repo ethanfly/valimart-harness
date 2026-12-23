@@ -24,6 +24,6 @@ const lines = [
   "",
 ]
 
-const file = new URL("../../crates/ui/src/keymap/generated.rs", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../../crates/ui/src/keymap/generated.rs", import.meta.url))
 await Bun.write(file, lines.join("\n"))
 console.log(`keybinds: ${entries.length} definitions`)

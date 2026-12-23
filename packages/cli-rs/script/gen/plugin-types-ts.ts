@@ -32,7 +32,7 @@ type Operation = {
   reply: "json" | "data" | "empty" | "binary" | "sse"
 }
 
-const root = new URL("../..", import.meta.url).pathname
+const root = Bun.fileURLToPath(new URL("../..", import.meta.url))
 const schema = (await Bun.file(`${root}crates/plugin-abi/schema/v2.json`).json()) as {
   $defs: Record<string, Schema>
   "x-abi": { major: number; minor: number }

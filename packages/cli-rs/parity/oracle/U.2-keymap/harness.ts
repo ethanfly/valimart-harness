@@ -23,7 +23,7 @@ type Scenario = {
   extra?: Step[][]
 }
 
-const tui = new URL("../../../../tui/", import.meta.url).pathname
+const tui = Bun.fileURLToPath(new URL("../../../../tui/", import.meta.url))
 const { TextareaRenderable } = await import(Bun.resolveSync("@opentui/core", tui))
 const keymapSolid = await import(Bun.resolveSync("@opentui/keymap/solid", tui))
 const { testRender } = await import(Bun.resolveSync("@opentui/solid", tui))
@@ -187,7 +187,7 @@ const errors = [
 const results = []
 for (const scenario of scenarios) results.push({ ...scenario, cases: await run(scenario) })
 
-const file = new URL("../../fixtures/U.2/keymap.json", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../../fixtures/U.2/keymap.json", import.meta.url))
 await Bun.write(file, records({ scenarios: results, errors }, ["scenarios[].cases[]", "errors[]"]))
 console.log(
   `keymap: ${results.reduce((total, scenario) => total + scenario.cases.length, 0)} cases, ${errors.length} errors`,

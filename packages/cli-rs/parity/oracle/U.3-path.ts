@@ -60,6 +60,6 @@ const cases = [posix, windows].flatMap((set) =>
   ),
 )
 
-const path = new URL("../fixtures/U.3/path.json", import.meta.url).pathname
+const path = Bun.fileURLToPath(new URL("../fixtures/U.3/path.json", import.meta.url))
 await Bun.write(path, records(cases, ["[]"]))
 console.log(`oracle: U.3/path ${cases.length} cases`)

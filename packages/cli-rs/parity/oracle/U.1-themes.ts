@@ -10,7 +10,7 @@ import { allThemes, parseTheme, type ThemeDocumentSource } from "../../../tui/sr
 import { generateSystem, terminalMode } from "../../../tui/src/theme/system.ts"
 import { records } from "../lib/records"
 
-const output = new URL("../fixtures/U.1/tokens.json", import.meta.url).pathname
+const output = Bun.fileURLToPath(new URL("../fixtures/U.1/tokens.json", import.meta.url))
 const sections = ["text", "background", "border", "scrollbar", "diff", "find", "syntax", "markdown"] as const
 
 type Color = { toInts(): [number, number, number, number] }

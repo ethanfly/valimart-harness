@@ -213,13 +213,14 @@ fn frecency_at_the_limit_under_contention() {
     let reads = reader.join().unwrap();
 
     let typescript_read = read(&dir)["frecency"].clone();
+    let workspace = std::path::absolute("/w").unwrap();
     for side in ["ts", "rs"] {
         for i in 0..WRITES {
-            let path = format!("/w/{side}-{i}");
+            let path = workspace.join(format!("{side}-{i}")).display().to_string();
             assert!(typescript_read.get(&path).is_some(), "{path} was lost");
         }
     }
-    assert_eq!(typescript_read["/w/ts-0"], 2);
+    assert_eq!(typescript_read[workspace.join("ts-0").display().to_string()], 2);
     let lines = std::fs::read_to_string(&file).unwrap().lines().count();
     let loaded = jsonl::Frecency::load(&dir, Path::new("/w"));
     assert_eq!(loaded.data().len(), jsonl::MAX_FRECENCY_ENTRIES);

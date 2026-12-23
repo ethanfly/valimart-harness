@@ -958,7 +958,9 @@ fn a_video_keeps_its_settings_through_the_pip() {
 
 /// Replaces `dir` in every string of `value` with `<state>`, so two runs in their own directories compare.
 fn normalized(value: &Value, dir: &std::path::Path) -> Value {
-    let text = value.to_string().replace(&dir.to_string_lossy().into_owned(), "<state>");
+    let uri = url::Url::from_file_path(dir).unwrap();
+    let path = json!(dir).to_string();
+    let text = value.to_string().replace(uri.as_str(), "file://<state>").replace(&path[1..path.len() - 1], "<state>");
     serde_json::from_str(&text).unwrap()
 }
 

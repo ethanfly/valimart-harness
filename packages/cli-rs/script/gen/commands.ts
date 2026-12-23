@@ -113,6 +113,6 @@ const root = node(Commands as unknown as Node, [])
 const builtins = [...GlobalFlag.BuiltIns, PrintLogs].map((global) => flag(global.flag as unknown as Param))
 const tree = { builtins, root }
 
-const output = new URL("../../crates/cli/tests/fixtures/commands.json", import.meta.url).pathname
+const output = Bun.fileURLToPath(new URL("../../crates/cli/tests/fixtures/commands.json", import.meta.url))
 await Bun.write(output, records(tree, ["builtins[]", "**.commands[]"]))
 console.log(`commands: wrote ${output}`)

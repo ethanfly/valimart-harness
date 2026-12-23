@@ -166,6 +166,24 @@ describe("session target resolver", () => {
     expect(result).toEqual({ root: worktree, directory: path.join(worktree, "packages", "cli") })
   })
 
+  for (const paths of [path.posix, path.win32]) {
+    test(`preserves remote subfolders with ${paths.sep} separators`, async () => {
+      const client = OpenCode.make({ baseUrl: "https://opencode.test" })
+      const project = paths === path.win32 ? "C:/project" : "/project"
+      const worktree = paths === path.win32 ? "C:/trees/feature" : "/trees/feature"
+      const directory = paths.join(project, "packages", "cli")
+      spyOn(client.location, "get").mockImplementation(async (input) => ({
+        directory: input?.location?.directory ?? directory,
+        project: { id: "project", directory: project, canonical: project },
+      }))
+      spyOn(client.worktree, "create").mockResolvedValue({ directory: worktree })
+      expect(await createWorktreeLocation({ client, location: { directory } })).toEqual({
+        root: worktree,
+        directory: paths.join(worktree, "packages", "cli"),
+      })
+    })
+  }
+
   test("uses the worktree root when the subfolder is not in the worktree", async () => {
     const client = OpenCode.make({ baseUrl: "https://opencode.test" })
     const project = path.resolve("/project")

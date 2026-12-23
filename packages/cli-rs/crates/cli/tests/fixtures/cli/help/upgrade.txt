@@ -1,8 +1,8 @@
 [1mDESCRIPTION[0m
-  Upgrade OpenCode to the latest or a specific version
+  Show how to update the portable Valimart Harness build
 
 [1mUSAGE[0m
-  [36mopencode upgrade [flags] [<target>][0m
+  [36mvalimart upgrade [flags] [<target>][0m
 
 [1mARGUMENTS[0m
   [32mtarget[0m [2mstring[0m    Version to upgrade to (with or without a leading v)[2m (optional)[0m

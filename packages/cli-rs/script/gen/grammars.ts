@@ -6,7 +6,7 @@
 // each linked filetype with its aliases and sources (parity/deviations/H06-highlight-queries.md).
 import parsers from "../../../tui/src/parsers-config"
 
-const root = new URL("../../assets/queries/", import.meta.url).pathname
+const root = Bun.fileURLToPath(new URL("../../assets/queries/", import.meta.url))
 const core = Bun.resolveSync("@opentui/core/package.json", import.meta.dir).replace(/package\.json$/, "")
 // Core's query cache: getDataPaths().globalDataPath, then tree-sitter/queries.
 const cache = `${process.env.XDG_DATA_HOME || `${process.env.HOME}/.local/share`}/opentui/tree-sitter/queries`

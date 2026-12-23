@@ -37,7 +37,7 @@ const render = renders.map((item, index) => ({
   cases: item.cases.filter((entry: { options: { color: boolean } }) => index === 0 || entry.options.color),
 }))
 
-const file = new URL("../fixtures/C.3/stats.json", import.meta.url).pathname
+const file = Bun.fileURLToPath(new URL("../fixtures/C.3/stats.json", import.meta.url))
 // One case per line: the calendars and the colored renders are too long to indent.
 const lines = (items: unknown[]) => `[\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]`
 await Bun.write(
@@ -280,7 +280,8 @@ async function renderCases() {
         [false, true].map((color) => {
           const { name, ...rest } = option
           const resolved = { ...base, ...rest, color }
-          return { stats: input.stats, name, options: resolved, output: renderStats(input.value, resolved) }
+          const output = renderStats(input.value, resolved).replaceAll("\r\n", "\n")
+          return { stats: input.stats, name, options: resolved, output }
         }),
       ),
   )

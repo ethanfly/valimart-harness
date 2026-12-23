@@ -2,7 +2,7 @@
   Get service configuration
 
 [1mUSAGE[0m
-  [36mopencode service get [flags] [<key>] [<name>][0m
+  [36mvalimart service get [flags] [<key>] [<name>][0m
 
 [1mARGUMENTS[0m
   [32mkey[0m [2mstring[0m     Service setting or env[2m (optional)[0m

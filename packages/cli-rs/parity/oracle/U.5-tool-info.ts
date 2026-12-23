@@ -15,7 +15,7 @@ import { records } from "../lib/records"
 
 type State = Parameters<typeof canonicalToolPart>[1]
 
-const output = new URL("../fixtures/U.5/tool-info.json", import.meta.url).pathname
+const output = Bun.fileURLToPath(new URL("../fixtures/U.5/tool-info.json", import.meta.url))
 const raw = "https://raw.githubusercontent.com/opencode-ai/opencode/v1.0.0/code/lib/cli/src/generate.ts"
 const directory = "/work/project"
 const text = (value: string) => [{ type: "text" as const, text: value }]

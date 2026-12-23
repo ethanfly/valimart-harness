@@ -52,6 +52,6 @@ const cases = [0, 0.7].flatMap((threshold) =>
   })),
 )
 
-const path = new URL("../fixtures/U.3/fuzzy.json", import.meta.url).pathname
+const path = Bun.fileURLToPath(new URL("../fixtures/U.3/fuzzy.json", import.meta.url))
 await Bun.write(path, records({ options, cases }, ["options[]", "cases[]"]))
 console.log(`oracle: U.3/fuzzy ${cases.length} cases`)

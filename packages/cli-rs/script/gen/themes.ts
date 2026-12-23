@@ -3,7 +3,7 @@
 // migrated here, once per migration: `mini` is the `migrateV1` document, as mini parses without the experiment.
 import { DEFAULT_THEMES, getOpenCodeClassicTheme, getOpenCodeTheme, parseTheme } from "../../../tui/src/theme/index.ts"
 
-const output = new URL("../../crates/ui/src/theme/generated/themes.json", import.meta.url).pathname
+const output = Bun.fileURLToPath(new URL("../../crates/ui/src/theme/generated/themes.json", import.meta.url))
 
 // The order of the theme context's list (`allThemes`): the V1 defaults, opencode, then opencode-classic.
 const themes = [

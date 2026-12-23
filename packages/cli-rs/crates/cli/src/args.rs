@@ -311,7 +311,7 @@ const MCP_NAME: &str = "Name of the MCP server";
 const MACHINE_NAME: &str = "Name of the machine";
 const KEY: &str = "Service setting or env";
 
-pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
+pub static ROOT: Spec = Spec::new("valimart", "Valimart Harness command line interface")
     .globals(&[PRINT_LOGS])
     .params(&[
         Param::Flag(STANDALONE),
@@ -319,19 +319,19 @@ pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
         AUTO,
         YOLO,
         DANGEROUSLY,
-        Param::Arg(optional("directory", "Directory to start OpenCode in")),
+        Param::Arg(optional("directory", "Directory to start Valimart Harness in")),
         CONTINUE,
         SESSION,
         PROMPT,
         NO_PLUGINS,
     ])
     .commands(&[
-        Spec::new("upgrade", "Upgrade OpenCode to the latest or a specific version").alias("update").params(&[
+        Spec::new("upgrade", "Show how to update the portable Valimart Harness build").alias("update").params(&[
             Param::Arg(optional("target", "Version to upgrade to (with or without a leading v)")),
             Param::Flag(choice("method", "Installation method to use", UPGRADE_METHODS).alias(&["m"])),
             Param::Flag(boolean("check", "Only report whether a newer release exists").own()),
         ]),
-        Spec::new("uninstall", "Uninstall OpenCode, keeping session data, configuration, and state").params(&[
+        Spec::new("uninstall", "Uninstall Valimart Harness, keeping session data, configuration, and state").params(&[
             Param::Flag(boolean("dry-run", "Show what would be removed without removing")),
             Param::Flag(boolean("force", "Skip confirmation prompts").alias(&["f"])),
         ]),
@@ -447,7 +447,7 @@ pub static ROOT: Spec = Spec::new("opencode", "OpenCode command line interface")
             PROMPT,
             Param::Flag(boolean("demo", "").hidden()),
         ]),
-        Spec::new("run", "Run OpenCode with a message").globals(SERVER_FLAGS).params(&[
+        Spec::new("run", "Run Valimart Harness with a message").globals(SERVER_FLAGS).params(&[
             Param::Arg(variadic("message", "Message to send", 0, None)),
             CONTINUE,
             SESSION,

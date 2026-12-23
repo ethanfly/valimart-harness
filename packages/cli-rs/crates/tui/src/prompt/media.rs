@@ -42,7 +42,8 @@ pub fn persistable(prompt: &Value, state: &Path, server: &str) -> Value {
             Some(_) => continue,
         };
         let Some(local) = local.filter(|local| !local.is_empty()) else { continue };
-        let Ok(url) = url::Url::from_file_path(&local) else { continue };
+        let Ok(absolute) = std::path::absolute(&local) else { continue };
+        let Ok(url) = url::Url::from_file_path(absolute) else { continue };
         file["uri"] = Value::String(url.into());
         file["path"] = Value::String(local);
     }

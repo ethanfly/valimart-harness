@@ -559,6 +559,6 @@ const layouts = cases.map((item) => {
   }
 })
 
-const path = new URL("../fixtures/P.2/layouts.json", import.meta.url).pathname
+const path = Bun.fileURLToPath(new URL("../fixtures/P.2/layouts.json", import.meta.url))
 await Bun.write(path, records(layouts, ["[]"]))
 console.log(`P.2: ${layouts.length} layouts`)

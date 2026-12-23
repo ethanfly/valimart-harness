@@ -2,7 +2,7 @@
   List plugins
 
 [1mUSAGE[0m
-  [36mopencode plugin list [flags][0m
+  [36mvalimart plugin list [flags][0m
 
 [1mFLAGS[0m
   [32m--builtin[0m    Include built-in server plugins

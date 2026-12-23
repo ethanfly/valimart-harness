@@ -55,6 +55,6 @@ function go(mode: "command" | "reference", search: string) {
 const cases = (["command", "reference"] as const).flatMap((mode) =>
   queries.map((query) => ({ mode, query, results: go(mode, query) })),
 )
-const path = new URL("../fixtures/E.3/fuzzy.json", import.meta.url).pathname
+const path = Bun.fileURLToPath(new URL("../fixtures/E.3/fuzzy.json", import.meta.url))
 await Bun.write(path, records({ corpus, cases }, ["corpus.*[]", "cases[]"]))
 console.log(`oracle: E.3/fuzzy ${cases.length} cases`)

@@ -104,7 +104,7 @@ await rm(out, { recursive: true, force: true })
 await mkdir(path.join(out, "help"), { recursive: true })
 
 const run = async (args: string[], env: Record<string, string> = { FORCE_COLOR: "1" }) => {
-  const box = await sandbox(env)
+  const box = await sandbox({ ...env, LC_ALL: "en_US.UTF-8" })
   const proc = Bun.spawn(command("ts", args), {
     cwd: box.cwd,
     env: box.env,
