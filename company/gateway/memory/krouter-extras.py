@@ -100,15 +100,17 @@ def run_mcp(p: dict[str, Path], scripts: Path, entry: str, arguments: list[str])
             if isinstance(command, (list, tuple)) and len(command) >= 2:
                 try:
                     is_same_python = os.path.normcase(os.path.abspath(str(command[0]))) == embedded_python
-                    child_script = Path(str(command[1])).resolve()
+                    # 常驻进程用 -B 启动。跳过开关后再定位脚本，避免 Windows 嵌入版丢失私有依赖目录。
+                    script_at = 2 if len(command) > 2 and command[1] == "-B" else 1
+                    child_script = Path(str(command[script_at])).resolve()
                     child_script.relative_to(scripts.resolve())
                     is_upstream_script = child_script.suffix.lower() == ".py"
                 except (OSError, ValueError):
                     is_same_python = is_upstream_script = False
                 if is_same_python and is_upstream_script:
-                    command = [sys.executable, "-I", "-X", "utf8", "-c",
+                    command = [sys.executable, "-I", "-B", "-X", "utf8", "-c",
                                "import runpy,sys; vendor,site,script=sys.argv[1:4]; sys.path[:0]=[vendor,site]; sys.argv=[script,*sys.argv[4:]]; runpy.run_path(script,run_name='__main__')",
-                               str(scripts), str(p["site"]), str(child_script), *command[2:]]
+                               str(scripts), str(p["site"]), str(child_script), *command[script_at + 1:]]
             super().__init__(command, *args, **kwargs)
 
     subprocess.Popen = PrivatePathPopen

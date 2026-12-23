@@ -81,7 +81,7 @@ sequenceDiagram
 回环 relay 固定路径 POST /v1/company-memory/{recall,turn,seal}、GET /v1/company-memory/status；映射网关 /desk/memory/automatic/{recall,turn,seal,status}。沿用严格 Host、进程 Bearer、无 Origin/查询、同源 Cookie 与退出撤销规则，凭据不下发 renderer。网关 POST 必须同源 Origin；所有操作重新验证当前员工。
 
 - recall: {sessionID,turnID,query} -> {enabled,memories:[{scope,page,how?,confidence?}]}。query 最多2048字符；跨三个范围总片段最多6000字符，超时降级。仅在自动记录开启且员工具有个人写权限时，将个人 bank 的成功召回或明确拒答写入个人查询日志，供再整理读取；角色/公司结果不写日志。日志按 sessionID/turnID 幂等、脱敏，不记录失败/超时/取消或隐私会话。停记取消该会话在途查询日志写入，不授权写共享范围。
-- 召回的服务端总预算为 45 秒，覆盖 KRouter 常驻进程首次启动、索引刷新和三个 bank 的并行读取。客户端断开、员工退出、关闭服务或隐私撤销仍立即取消。单个范围失败时保留其他已完成范围，不能把超时伪装成“没有记忆”，下一次查询可以重新尝试。
+- 主动检索总预算为 45 秒。5.x 自动召回的内部预算为 5.5 秒，HTTP 上限 6 秒，早于客户端 6.5 秒。客户端断开、员工退出、关闭服务或隐私撤销仍立即取消。单个范围失败时保留其他已完成范围，不能把超时伪装成“没有记忆”，下一次查询可以重新尝试。
 - turn: {sessionID,turnID,user,assistant,outcome} -> {accepted:true,...}。ID 为1..128字符安全标识；user/assistant 最大16000/24000 Unicode字符，HTTP JSON有界；outcome为completed/cancelled/failed。仅文本。默认成功/中断轮次均可归档，只有completed作为提炼事实输入；失败轮次不产生成功经验。若 user 精确为固定隐私标记 `#不记` 或 `#no-memory`（大小写不敏感），gateway 只设置会话排除 tombstone，不保存该 turn，不接收其他正文；重复通知幂等。
 - seal: {sessionID} -> {accepted:true}。将已完成记录置为可提炼，不同步等待模型。
 - status: 返回员工个人自动记忆状态/待处理数量/固定错误分类/最近成功时间，不返回其他员工或宿主路径、原始异常/密钥。
@@ -112,13 +112,13 @@ CLI 实际生命周期回归：首条/后续召回、上下文隔离、成功/�
 
 ## KRouter 3.x 升级与检索增强
 
-固定上游 v3.1.0 + 常驻 worker 回收修复（97e5a52066bd37a6fa337e53ca2f1a8437f10e25，2026-12-09，分支 `fix/worker-reap-cap`）；不修改 vendor 源码。2.x vault、MCP、回执及现有员工授权保持兼容。常驻 worker 默认空闲 600 秒回收，所有 vault 合计默认每 3GB 内存一个（15GB 约 5 个），可用 `KROUTER_WORKER_IDLE` / `KROUTER_MAX_WORKERS` 调整；生产已恢复每 vault 2 个 worker 与段落重排，并设置 `KROUTER_MAX_WORKERS=4` 验证空闲回收与全局上限。
+5.x 固定上游 v3.3.0。网关适配和验收见[规格 33](../33-krouter-recall.md)。保留旧 vault、MCP、回执、现有员工授权和常驻进程回收上限。常驻进程默认空闲 600 秒回收，所有 vault 合计默认每 3GB 内存一个，可用 KROUTER_WORKER_IDLE 和 KROUTER_MAX_WORKERS 调整。
 
 工作记忆页显示引擎版本，提供“语义召回”“段落重排”独立开关，以及“安装检索增强”“重建索引”操作和安装/运行状态。检索增强为本机 CPU 模型；安装下载约 600MB 模型及 fastembed 依赖，说明磁盘及内存开销。没有模型、依赖或失败时继续关键词检索，不能将未就绪显示成已启用。
 
 网关是增强配置和安装任务唯一所有者，持久保存在 gateway home/memory/extras；Python、site-packages、模型、索引缓存路径都属于该网关。支持内嵌 Python，不要求宿主 pip/venv，不写用户全局 KRouter 目录。固定使用项目内嵌上游下载器的模型文件清单及权重 SHA256 校验；安装依赖到私有目录，单次只允许一个安装或索引任务。任务可取消，关闭网关先终止增强安装任务，再关闭检索子进程，完成回调不得重新启动引擎。隔离 Python 启动显式采用 UTF-8，交付 .\_pth 仅包含包内相对路径；依赖安装仅使用预编译 wheel，不触发宿主编译工具链。依赖安装与模型加载分为两个由网关直接持有的 Python 进程，前一阶段退出后才启动干净解释器，避免 pip 导入拦截器污染；两阶段共享同一个任务、超时预算与取消状态，取消后不得启动下一阶段。模型安装成功或开关改变后由现有 embedded owner 重启检索子进程，重建所有已登记 bank 索引；之后查询增量刷新。语义/重排共享上游融合策略；召回阶段的置信和拒答不被语义相似度覆盖。
 
-新版默认 host reader 输出的相关段落交给当前聊天模型判断，保留来源与明确的无依据拒答规则。不开启上游单独的外部 judge 请求，不读取宿主 DeepSeek 或其他模型凭据；维护和提炼统一通过网关已配置的公司模型。
+5.x 内嵌检索由网关配置的记忆模型限时判定，保留来源与明确的无依据拒答规则。模型不可用时沿用本地结果，不读取宿主凭据。
 
 验收包括无 extras 的真实旧 vault/MCP 兼容、私有依赖/模型目录与状态、开关持久化、管理鉴权/CSRF、取消/安装失败降级、重复任务拒绝、索引重建和新模型实际推理检查。失败或模型未下载时必须如实报告验证边界。
 

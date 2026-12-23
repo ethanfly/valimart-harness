@@ -16,9 +16,9 @@ const bob = { ...alice, employeeId: "bob" };
 const carol = { ...alice, employeeId: "carol", roleId: "sales" };
 const outsider = { ...alice, employeeId: "outsider", tenantId: "other-company" };
 
-async function fixture(t, externalOrigin) {
+async function fixture(t, externalOrigin, decisions) {
   const home = await mkdtemp(join(tmpdir(), "huilima-overview-"));
-  const engine = embeddedKRouter({ home, pythonBinary: python });
+  const engine = embeddedKRouter({ home, pythonBinary: python, decisions });
   const directory = employeeDirectory(":memory:", alice.tenantId);
   let server;
   t.after(async () => {
@@ -72,7 +72,7 @@ async function fixture(t, externalOrigin) {
   const tokenFor = async (p) => (await readFile(engine.tokenFileFor(p.employeeId), "utf8")).trim();
   const memory = externalOrigin
     ? companyMemory({ origin: externalOrigin, tokenFor })
-    : companyMemory({ resolveOrigin: () => engine.ensureStarted(), tokenFor });
+    : companyMemory({ resolveOrigin: () => engine.ensureStarted(), tokenFor, decisions });
   let handler;
   server = createServer((req, res) => handler(req, res)).listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -108,6 +108,65 @@ async function fixture(t, externalOrigin) {
   }
   return { engine, memory, request, login, overview, tokenFor };
 }
+
+test("embedded employee HTTP asks use scoped gateway scores and retain lexical hits on failure", { timeout: 30000 }, async (t) => {
+  const { createMemoryDecisions } = await import("../memory/decision.mjs");
+  const settings = { decision: true, maintenanceModelId: "memory-flash" };
+  const calls = [];
+  let answer = "pick";
+  const decisions = createMemoryDecisions({
+    settings: () => settings,
+    timeoutMs: 150,
+    model: async (request) => {
+      calls.push(request);
+      const { pages } = JSON.parse(request.prompt);
+      if (answer === "slow") return new Promise(() => {});
+      if (answer === "invalid") return '[0, 0, "bad"]';
+      if (answer === "fail") throw new Error("upstream unavailable");
+      if (answer === "refuse") return JSON.stringify([0, ...pages.map(() => 0)]);
+      return JSON.stringify([0.95, ...pages.map((page) => page.includes("六百") ? 0.99 : 0)]);
+    },
+  });
+  const fixtureData = await fixture(t, undefined, decisions);
+  const cookie = await fixtureData.login(carol);
+  const vault = await fixtureData.engine.vaultFor(bankFor(carol, "personal"));
+  const term = "蓝花差旅住宿费用上限";
+  await writeFile(join(vault, "known.md"), "---\ntitle: 蓝花差旅\nhow: 住宿上限为六百元\n---\n# " + term + "\n每晚六百元。\napi_key=sampleABC123456789\n");
+  await writeFile(join(vault, "private.md"), "---\nsecret: true\ntitle: 绝密标题\n---\n" + term + " 隐私内容");
+  await mkdir(join(vault, "05 时间日志", "会话摘录"), { recursive: true });
+  await writeFile(join(vault, "05 时间日志", "会话摘录", "conversation.md"), term + " 原始会话流水");
+  for (let index = 0; index < 18; index++) await writeFile(join(vault, index + ".md"), "# Quartz tabletop");
+  const lookup = async (query = term) => {
+    const response = await fixtureData.request("/desk/memory?" + new URLSearchParams({ query }), cookie);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const picked = await lookup();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].maintenanceModelId, "memory-flash");
+  assert.doesNotMatch(calls[0].prompt, /私密|绝密|隐私内容|原始会话流水|sampleABC|known\.md|personal-|alice-private/);
+  assert.equal(picked.page, "known.md");
+  assert.match(picked.how, /六百/);
+  assert.equal(picked.confidence, "high");
+  const context = await fixtureData.memory.recallContext(carol, "personal", term);
+  assert.match(context.excerpt, /六百/);
+  assert.doesNotMatch(context.excerpt, /source: |scope: |query: |vault_label: |canonical_map: |sampleABC|personal-/);
+  answer = "refuse";
+  assert.equal((await lookup()).refused, true);
+  assert.equal((await fixtureData.memory.recallContext(carol, "personal", term)).excerpt, "");
+  assert.equal(calls.length, 4);
+  settings.decision = false;
+  const local = await lookup();
+  assert.equal(local.refused, false);
+  assert.equal(calls.length, 4);
+  settings.decision = true;
+  for (answer of ["invalid", "fail", "slow"]) assert.deepEqual(await lookup(), local);
+  assert.equal(calls.length, 7);
+  assert.equal(calls.at(-1).signal.aborted, true);
+  await lookup("#不记 " + term);
+  await lookup("#no-memory " + term);
+  assert.equal(calls.length, 7);
+});
 
 test("embedded notes are visible by text, receipt and overview across restart only in their bank", { timeout: 60000 }, async (t) => {
   const f = await fixture(t);
@@ -294,6 +353,7 @@ test(
     assert.equal(recall.scope, "personal");
     assert.equal(recall.refused, false);
     assert.match(recall.page, /alice-private-coral/);
+    assert.doesNotMatch(recall.page, /personal-|^\/|^[A-Z]:/i);
     assert.match(recall.how, /checked fixture rule/);
     assert.ok(Object.hasOwn(recall, "confidence"));
     assert.ok(!Object.hasOwn(recall, "overview"));

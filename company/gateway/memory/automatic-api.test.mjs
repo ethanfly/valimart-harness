@@ -110,8 +110,9 @@ test("admin has real automatic memory controls; saves persist and invalid interv
   const dom = new JSDOM(await page.text());
   assert.equal(
     dom.window.document.querySelectorAll("[data-automatic-memory] input[type=checkbox]").length,
-    4,
+    5,
   );
+  assert.equal(dom.window.document.querySelector('[name="decision"]').checked, true);
   assert.match(dom.window.document.body.textContent, /立即提炼与整理/);
   dom.window.close();
   const post = (data) =>
@@ -225,7 +226,13 @@ test("maintenance model picker saves exact chat ids, preserves an unavailable ch
     ["", "chat-a", "named-only", "bare"],
   );
   assert.equal(initial[0].selected, true);
+  assert.equal(automation.settings().decision, true);
+  assert.equal((await post({ decisionControl: "1" })).status, 303);
+  assert.equal(automation.settings().decision, false);
   assert.equal((await post({ recall: "on", record: "on" })).status, 303);
+  assert.equal(automation.settings().decision, false);
+  assert.equal((await post({ decisionControl: "1", decision: "on" })).status, 303);
+  assert.equal(automation.settings().decision, true);
   assert.equal(automation.settings().maintenanceModelId, null);
   assert.equal((await post({ maintenanceModel: "" })).status, 303);
   assert.equal(automation.settings().maintenanceModelId, null);

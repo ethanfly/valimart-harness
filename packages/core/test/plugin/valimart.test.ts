@@ -1,5 +1,6 @@
 import { expect } from "bun:test"
 import { SystemPart } from "@opencode/ai/effect"
+import { Agent } from "@opencode/core/agent"
 import { Credential } from "@opencode/core/credential"
 import { Integration } from "@opencode/core/integration"
 import { KV } from "@opencode/core/kv"
@@ -14,9 +15,10 @@ import { attachAutomaticMemory } from "@opencode/core/plugin/valimart/memory"
 import { Rpc } from "@opencode/core/rpc"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
+import { SessionMessage } from "@opencode/core/session/message"
+import { Tool } from "@opencode/core/tool"
 import { WebSearch } from "@opencode/core/websearch"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
-import type { SessionMessage } from "@opencode/schema/session-message"
 import { Valimart } from "@opencode/schema/valimart"
 import { Effect } from "effect"
 import { withEnv } from "../fixture/env"
@@ -77,6 +79,7 @@ const withGateway = <A, E, R>(run: (origin: string, state: GatewayState) => Effe
         catalogRequests: 0,
         deleteRequests: 0,
         searchRequests: 0,
+        lookups: [],
         recalls: [],
         turns: [],
         seals: [],
@@ -122,8 +125,10 @@ const withGateway = <A, E, R>(run: (origin: string, state: GatewayState) => Effe
             })
           }
           if (url.pathname === "/desk/memory" && request.method === "GET") {
+            state.lookups.push(Object.fromEntries(url.searchParams))
             const scope = url.searchParams.get("scope") ?? "personal"
             const query = url.searchParams.get("query")?.trim()
+            if (query === "模拟超时") return new Response("记忆检索超时，请稍后重试。", { status: 504 })
             return query
               ? json({ scope, refused: false, page: "部署流程", how: "先运行检查再推送", confidence: "high" })
               : json({ overview: `${scope} 记忆概览` })
@@ -252,6 +257,7 @@ type GatewayState = {
   catalogRequests: number
   deleteRequests: number
   searchRequests: number
+  lookups: Record<string, string>[]
   recalls: unknown[]
   turns: unknown[]
   seals: unknown[]
@@ -531,6 +537,56 @@ it.live("drops the session on a gateway 401 without retrying the request", () =>
           expect((yield* models.available(["image"])).map((model) => String(model.id))).toEqual([])
           expect((yield* websearch.providers()).map((item) => String(item.id))).not.toContain("valimart")
         }),
+    ),
+  ),
+)
+
+it.live("memory tools default only reads to personal in Code Mode and require explicit write scope", () =>
+  withGateway((origin, gateway) =>
+    withEnv(defaults(origin), () =>
+      Effect.gen(function* () {
+        const client = yield* startPlugin
+        yield* eventually(client.status({}), (status) => status.phase === "signed-out")
+        const login = yield* client.login({ account: "alice", password: "right-password" })
+        expect(login.phase).toBe("ready")
+        const registry = yield* Tool.Service
+        const snapshot = yield* registry.snapshot()
+        const run = (id: string, code: string) =>
+          snapshot.execute({
+            sessionID: Session.ID.make("ses_memory_tool"),
+            agent: Agent.ID.make("build"),
+            messageID: SessionMessage.ID.create(),
+            call: { type: "tool-call", name: "execute", id, input: { code } },
+          })
+        const result = yield* run(
+          "default",
+          'return await tools.valimart_memory_recall({query: "banana3 SVG 矢量图生成"})',
+        )
+        expect(JSON.stringify(result.content)).toContain("先运行检查再推送")
+        const missing = yield* run("noquery", 'return await tools.valimart_memory_recall({scope: "role"})')
+        expect(JSON.stringify(missing.content)).toContain("query: Missing key")
+        const timeout = yield* run(
+          "timeout",
+          'return await tools.valimart_memory_recall({scope: "personal", query: "模拟超时"})',
+        )
+        expect(JSON.stringify(timeout.content)).toContain("记忆检索超时")
+        yield* run("shared", 'return await tools.valimart_memory_recall({scope: "company", query: "  部署  "})')
+        yield* run("overview", 'return await tools.valimart_memory_recall({scope: "role", query: " "})')
+        const invalid = yield* run(
+          "invalid",
+          'return await tools.valimart_memory_recall({scope: "all", query: "部署"})',
+        )
+        expect(JSON.stringify(invalid.content)).toContain("Invalid arguments")
+        const write = yield* run("write", 'return await tools.valimart_memory_note({text: "拒绝无范围写入"})')
+        expect(JSON.stringify(write.content)).toContain("scope: Missing key")
+        expect(gateway.lookups).toEqual([
+          { scope: "personal", query: "banana3 SVG 矢量图生成" },
+          { scope: "personal", query: "模拟超时" },
+          { scope: "company", query: "部署" },
+          { scope: "role" },
+        ])
+        expect(gateway.notes).toEqual([])
+      }),
     ),
   ),
 )

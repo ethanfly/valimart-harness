@@ -410,7 +410,7 @@ def md_search(needle: str, scope: Path, max_per_file: int = 4, max_lines: int = 
 
 
 def print_recall(res: dict, vault: Path, lines: int, query: str = "") -> None:
-    from recall_index import PARTIAL_NOTE, best_lines, print_extras, print_kb, unseen_note
+    from recall_index import PARTIAL_NOTE, print_extras, print_kb, unseen_note
 
     print(f"recall_confidence: {res.get('confidence', 'none')}")
     print(f"recall_margin: {res.get('margin', 0)}")
@@ -466,6 +466,18 @@ def bounded_search(scope: Path, vault: Path, map_path: Path, route: str, query: 
         judged = ask_reader.decide(vault, query)
     except Exception:  # noqa: BLE001
         judged = None
+    if judged is None:
+        try:  # 已配 GEMINI_API_KEY（keys 文件默认开，或 KROUTER_DECISION_GATE=1）：单次 Decisions API 拒答 + 选页；出错退回本地
+            if os.environ.get("VALIMART_MEMORY_NOTES") == "1":
+                import valimart_recall
+
+                judged = valimart_recall.decide(vault, query, res)
+            else:
+                import decision_gate
+
+                judged = decision_gate.decide(vault, query)
+        except Exception:  # noqa: BLE001
+            judged = None
     if judged is not None:
         res = judged
     if judged is None and (res is None or not res["hits"] or res.get("confidence") == "none") and scope != vault:

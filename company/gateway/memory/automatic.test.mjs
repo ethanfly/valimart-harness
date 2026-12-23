@@ -76,6 +76,36 @@ test("automatic recall is scoped, bounded, and unavailable banks do not block ot
   );
   assert.ok(result.memories[0].page.length <= 6000);
 });
+test(
+  "the gateway returns partial hits before the client's 6.5s automatic deadline",
+  { timeout: 9000 },
+  async (t) => {
+    const keep = setTimeout(() => {}, 8000);
+    t.after(() => clearTimeout(keep));
+    const { automation } = await fixture(t, {
+      memory: {
+        recall: async (_principal, scope, _query, signal) => {
+          if (scope === "company") return { scope, page: "company.md" };
+          return new Promise((done) =>
+            signal.addEventListener("abort", () => done(null), { once: true }),
+          );
+        },
+      },
+    });
+    const caller = AbortSignal.timeout(6500);
+    const result = await automation.recall(
+      person,
+      { sessionID: "slow", turnID: "turn", query: "发布" },
+      caller,
+    );
+    assert.equal(caller.aborted, false);
+    assert.deepEqual(
+      result.memories.map((hit) => hit.scope),
+      ["company"],
+    );
+  },
+);
+
 test("one expired bank preserves earlier personal hits, but caller cancellation discards all", async (t) => {
   const { automation } = await fixture(t, {
     recallTimeoutMs: 30,
@@ -97,6 +127,35 @@ test("one expired bank preserves earlier personal hits, but caller cancellation 
     [],
   );
 });
+test(
+  "an uninterruptible launch or receipt cannot hold a completed range past its budget",
+  { timeout: 2500 },
+  async (t) => {
+    const keep = setTimeout(() => {}, 2300);
+    t.after(() => clearTimeout(keep));
+    for (const stalled of ["lookup", "receipt"]) {
+      const { automation } = await fixture(t, {
+        recallTimeoutMs: 40,
+        memory: {
+          recall: async (_principal, scope) => {
+            if (stalled === "lookup" && scope === "role") return new Promise(() => {});
+            return { scope, page: scope + ".md" };
+          },
+        },
+        worker: { recordRecall: async () => new Promise(() => {}) },
+      });
+      const caller = AbortSignal.timeout(800);
+      const result = await automation.recall(
+        person,
+        { sessionID: stalled, turnID: "turn", query: "发布" },
+        caller,
+      );
+      assert.ok(!caller.aborted);
+      assert.ok(result.memories.some((hit) => hit.scope === "company"));
+    }
+  },
+);
+
 test("durable admission is idempotent and conflicting contents fail closed", async (t) => {
   const { automation, calls } = await fixture(t);
   assert.equal(automation.record(person, turn).accepted, true);
@@ -459,6 +518,7 @@ test("saved maintenance model survives restart and an older settings payload", a
   try {
     assert.deepEqual(reopened.settings(), {
       recall: false,
+      decision: true,
       record: true,
       distill: true,
       maintain: true,

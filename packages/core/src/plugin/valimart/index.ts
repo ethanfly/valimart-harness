@@ -282,7 +282,8 @@ export const Plugin = define({
       const stored = configured ? undefined : yield* storage.get(ORIGIN_KEY)
       const manual = typeof stored === "string" ? normalizeOrigin(stored) : undefined
       // 部署默认值只能补充空配置。连接失败后保留地址供重试，不悄悄切换到其他主机。
-      const target = configured ?? manual ?? normalizeOrigin(process.env.VALIMART_DEFAULT_GATEWAY_ORIGIN || embeddedOrigin)
+      const target =
+        configured ?? manual ?? normalizeOrigin(process.env.VALIMART_DEFAULT_GATEWAY_ORIGIN || embeddedOrigin)
       if (target) {
         const reachable = yield* probeGateway(target)
         state.gatewayReachable = reachable
@@ -963,12 +964,13 @@ export const Plugin = define({
       editor.add({
         name: "valimart_memory_recall",
         description:
-          "按自然问句、关键词或完整 run 编号查工作记忆。空查询显示主题、便笺和最近自动提炼。主题数不含便笺和提炼候选。",
+          "按自然问句、关键词或完整 run 编号查工作记忆。省略 scope 只查个人记忆（personal），查岗位用 role，查公司用 company。空查询显示主题、便笺和最近自动提炼。主题数不含便笺和提炼候选。",
         input: Schema.Struct({
-          scope: Schema.Literals(["personal", "role", "company"]),
+          // 只传 query 时 Code Mode 会先校验入参，读取沿用网关的个人库默认值，写入仍须显式指定。
+          scope: Schema.optionalKey(Schema.Literals(["personal", "role", "company"])),
           query: Schema.String,
         }),
-        execute: (input) => callMemory(input.scope, input.query).pipe(Effect.flatMap(toolResult)),
+        execute: (input) => callMemory(input.scope ?? "personal", input.query).pipe(Effect.flatMap(toolResult)),
       })
       editor.add({
         name: "valimart_memory_note",

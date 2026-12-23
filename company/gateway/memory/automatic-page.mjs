@@ -51,7 +51,9 @@ export function renderAutomaticMemory(status, extras, catalog) {
       ]
     : [];
   const picker = options.length
-    ? `<label class="field">记忆提炼与整理模型<select name="maintenanceModel" aria-label="记忆提炼与整理模型">${options.join("")}</select><small>用于会话提炼与定时/手动整理；未选择时跟随默认聊天模型。模型不可用时保留已保存的选择。</small></label>`
+    ? `<input type="hidden" name="decisionControl" value="1">
+      <label class="memory-toggle"><input type="checkbox" name="decision" aria-label="网关判定"${settings.decision ? " checked" : ""}><span><strong>网关判定</strong><small>将问题和最多 5 段脱敏候选交给下方模型筛选。模型超时或不可用时保留本地检索结果。</small></span></label>
+      <label class="field">记忆提炼与整理模型<select name="maintenanceModel" aria-label="记忆提炼与整理模型">${options.join("")}</select><small>用于检索判定、会话提炼和整理。未选择时跟随默认聊天模型。模型不可用时保留已保存的选择。</small></label>`
     : "";
   return `${extraSection}<section class="memory-automation" data-automatic-memory><h2>自动记忆</h2><p class="hint">自动写入仅限个人记忆。模型提炼内容保留来源并标为候选，岗位与公司记忆继续只读。</p>${!capabilities.record ? '<p class="hint">当前连接外部 KRouter，可自动召回。完整记录、提炼与整理需要网关内嵌模式，以便安全管理个人记忆库。</p>' : ""}<form class="fields" method="post" action="/admin/settings/memory"><input type="hidden" name="mode" value="automatic-memory">${flags}${picker}<label class="field">整理间隔（小时）<input type="number" name="intervalHours" value="${e(settings.intervalHours)}" min="1" max="168" required><small>1 至 168 小时。会话空闲 30 秒后可提炼，无需等到定时整理。</small></label><div class="form-actions"><button type="submit" name="action" value="save">保存自动记忆设置</button><button class="secondary" type="submit" name="action" value="run-now"${capabilities.maintain ? "" : " disabled"}>立即提炼与整理</button></div></form><dl class="facts"><div><dt>当前状态</dt><dd>${status.running ? e({ record: "记录中", distill: "提炼中", maintain: "整理中" }[status.running] ?? "处理中") : e(ERRORS[status.error] ?? "已就绪")}</dd></div><div><dt>待记录 / 待提炼</dt><dd>${status.pendingRecord} / ${status.pendingDistill}</dd></div>${status.skipped ? `<div><dt>已跳过</dt><dd>${status.skipped}</dd></div>` : ""}<div><dt>最近记录</dt><dd>${e(time(status.lastRecord))}</dd></div><div><dt>最近提炼</dt><dd>${e(time(status.lastDistill))}</dd></div><div><dt>最近整理</dt><dd>${e(time(status.lastMaintenance))}</dd></div></dl><p class="hint">提炼与整理使用上方选择的记忆整理模型；未选择时跟随默认聊天模型。没有模型或服务暂不可用时保留待办并重试；刷新本页查看进度。输入 #不记 可停止该会话后续的自动记录。</p></section>`;
 }
@@ -95,8 +97,8 @@ function renderMemoryExtras(extras) {
         `<label class="memory-toggle"><input type="checkbox" name="${key}" aria-label="${title}"${enabled(key) ? " checked" : ""}${ready(key) && !running ? "" : " disabled"}><span><strong>${title}</strong><small>${hint}</small></span></label>`,
     )
     .join("");
-  return `<section class="memory-extras" data-memory-extras><h2>KRouter 3.0 检索增强</h2>
-    <dl class="facts"><div><dt>版本</dt><dd>${e(extras.version ?? "3.1.0")}</dd></div>
+  return `<section class="memory-extras" data-memory-extras><h2>KRouter${extras.version ? " " + e(extras.version) : ""} 检索增强</h2>
+    <dl class="facts"><div><dt>版本</dt><dd>${e(extras.version ?? "未知")}</dd></div>
     <div><dt>语义召回模型</dt><dd>${ready("semantic") ? "已安装" : "未安装"} · ${enabled("semantic") ? "已启用" : "已关闭"}</dd></div>
     <div><dt>段落重排模型</dt><dd>${ready("rerank") ? "已安装" : "未安装"} · ${enabled("rerank") ? "已启用" : "已关闭"}</dd></div>
     <div><dt>任务</dt><dd>${e(task)}</dd></div></dl>

@@ -60,7 +60,7 @@ function validateBase(base) {
 
 // origin 为固定服务地址；resolveOrigin 为内嵌模式下的动态解析器
 // （首次访问才拉起引擎，重启后端口沿同一持久化地址）。二选一。
-export function companyMemory({ origin, tokenFor, resolveOrigin }) {
+export function companyMemory({ origin, tokenFor, resolveOrigin, decisions }) {
   if (typeof tokenFor !== "function") throw new Error("Invalid KRouter service configuration");
   if (origin !== undefined && resolveOrigin)
     throw new Error("origin and resolveOrigin are exclusive");
@@ -99,11 +99,14 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
     });
     return healthInFlight;
   }
-  async function connect(principal, scope, signal) {
+  async function connect(principal, scope, signal, automatic = false) {
     const bank = bankFor(principal, scope);
+    const decisionSignal =
+      automatic && decisions ? AbortSignal.any([signal, AbortSignal.timeout(4600)]) : signal;
     // 先解析服务地址：内嵌模式下这一步才 provision 员工并生成其 token、拉起引擎。
     // 顺序不能反——token 文件由解析阶段的 provision 创建，先取 token 会读到不存在的文件。
     const base = await currentBase();
+    signal.throwIfAborted();
     const token = await tokenFor(principal, signal);
     if (!token || typeof token !== "string") throw new Error("KRouter credential unavailable");
     const endpoint = new URL(`/mcp/${bank}`, base);
@@ -111,6 +114,10 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
     const { KRouter } = await import("../../upstream/krouter/sdk/js/index.js");
     const transport = {
       async send(message) {
+        const args =
+          !fixedBase && message.params?.name === "krouter_ask" && message.params.arguments;
+        const permit = args ? decisions?.permit(args.query, decisionSignal) : undefined;
+        if (permit) args.valimartDecision = permit.token;
         const response = await fetch(endpoint, {
           method: "POST",
           redirect: "error",
@@ -122,7 +129,7 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
             "mcp-protocol-version": "2025-06-18",
           },
           body: JSON.stringify(message),
-        });
+        }).finally(() => permit?.close());
         if (!response.ok) {
           await response.body?.cancel();
           throw new Error(`KRouter HTTP ${response.status}`);
@@ -133,10 +140,21 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
         }
         const reply = await readReply(response);
         if (
+          !fixedBase &&
+          reply?.id === message.id &&
+          reply.result?.isError &&
+          reply.result.content?.[0]?.text === "KRouter index refreshing."
+        )
+          throw Object.assign(new Error("Memory index refreshing"), {
+            code: "MEMORY_INDEX_REFRESHING",
+          });
+        if (
           reply?.id === message.id &&
           reply.result?.isError &&
           Array.isArray(reply.result.content) &&
-          reply.result.content.some((part) => /^(?:vault_label: [^\n]+\n)?KRouter timed out after \d+ s\.$/.test(part?.text))
+          reply.result.content.some((part) =>
+            /^(?:vault_label: [^\n]+\n)?KRouter timed out after \d+ s\.$/.test(part?.text),
+          )
         ) {
           throw new DOMException("KRouter lookup timed out", "TimeoutError");
         }
@@ -157,6 +175,39 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
     // KRouter 首次加载语义/重排索引可能超过 15 秒。保持有界等待，并让上游取消信号优先。
     const limit = AbortSignal.timeout(45_000);
     return signal ? AbortSignal.any([signal, limit]) : limit;
+  }
+  async function lookup(principal, scope, query, signal, context) {
+    if (typeof query !== "string" || !query.trim() || query.length > 2048)
+      throw new Error("Invalid memory query");
+    const bank = bankFor(principal, scope);
+    const { client, token } = await connect(principal, scope, deadline(signal), context);
+    const result = await client.ask(query);
+    if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
+    const clean = (text) =>
+      redactMemory(text.replaceAll(token, "[已隐藏]")).replace(
+        /(?:file:\/\/|[a-z]:[\\/]|\\\\)[^\r\n]*/gi,
+        "[路径已隐藏]",
+      );
+    // 别名命中的 source 是网关绝对路径，普通命中则是库内相对路径。
+    const page = clean(result.page.replaceAll("\\", "/").replace(/^(?:[a-z]:)?\/.*\//i, ""));
+    const hit = {
+      scope,
+      refused: result.refused,
+      page,
+      how: clean(result.how),
+      confidence: result.confidence,
+    };
+    if (!context) return hit;
+    // 完整回执带有查询、宿主目录和其它候选，只把首个有效来源的命中行交给对话。
+    if (hit.refused || !page) return { ...hit, excerpt: "" };
+    const lines = result.text.split("\n");
+    const start = lines.findIndex((line) => line.startsWith("- " + result.page + " tier="));
+    const evidence = [page, hit.how];
+    for (let index = start + 1; start >= 0 && lines[index]?.startsWith("  "); index++) {
+      if (/^  L\d+(?: \(passage L\d+-L\d+\))?: /.test(lines[index]))
+        evidence.push(clean(lines[index].trim()));
+    }
+    return { ...hit, excerpt: evidence.filter(Boolean).join("\n").slice(0, 6000) };
   }
   return {
     ready,
@@ -195,43 +246,11 @@ export function companyMemory({ origin, tokenFor, resolveOrigin }) {
         );
       return { scope, overview };
     },
-    async recall(principal, scope, query, signal) {
-      if (typeof query !== "string" || !query.trim() || query.length > 2048)
-        throw new Error("Invalid memory query");
-      const bank = bankFor(principal, scope);
-      const { client, token } = await connect(principal, scope, deadline(signal));
-      const result = await client.ask(query);
-      if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
-      return {
-        scope,
-        refused: result.refused,
-        page: result.page,
-        how: typeof result.how === "string" ? redactMemory(result.how.replaceAll(token, "[已隐藏]")) : result.how,
-        confidence: result.confidence,
-      };
+    recall(principal, scope, query, signal) {
+      return lookup(principal, scope, query, signal, false);
     },
-    async recallContext(principal, scope, query, signal) {
-      if (typeof query !== "string" || !query.trim() || query.length > 2048)
-        throw new Error("Invalid memory query");
-      const bank = bankFor(principal, scope);
-      const { client, token } = await connect(principal, scope, deadline(signal));
-      const result = await client.ask(query);
-      if (result.fields.vault_label !== bank) throw new Error("KRouter bank mismatch");
-      // SDK 的 page 是来源路径；自动召回还需注入 how 和实际命中行，不能把文件名当记忆正文。
-      const excerpt = redactMemory(result.text.replaceAll(token, "[已隐藏]"))
-        .split("\n")
-        .filter((line) => !line.startsWith("vault_label:"))
-        .join("\n")
-        .replace(/(?:file:\/\/|[a-z]:[\\/]|\\\\)[^\r\n]*/gi, "[路径已隐藏]")
-        .slice(0, 6000);
-      return {
-        scope,
-        refused: result.refused,
-        page: result.page,
-        how: typeof result.how === "string" ? redactMemory(result.how.replaceAll(token, "[已隐藏]")) : result.how,
-        confidence: result.confidence,
-        excerpt,
-      };
+    recallContext(principal, scope, query, signal) {
+      return lookup(principal, scope, query, signal, true);
     },
     async remember(principal, scope, text, signal) {
       if (!principal?.writableScopes?.includes(scope)) throw new Error("Memory write forbidden");

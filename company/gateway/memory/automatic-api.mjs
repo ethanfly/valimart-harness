@@ -46,8 +46,8 @@ export async function serveAutomaticMemory({ req, res, url, origin, principal, a
           ? await automation.recall(
               staff,
               data,
-              // 与自动召回内部预算一致，给冷启动和索引刷新留出时间，断开连接仍立即取消。
-              AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]),
+              // 留出部分结果的汇总和传输时间，避免先触发客户端 6.5 秒的取消。
+              AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
             )
           : operation === "turn"
             ? automation.record(staff, data)

@@ -53,7 +53,7 @@ sys.path.insert(0, str(HERE))
 from krouter_home import vault_path  # noqa: E402
 import team  # noqa: E402
 
-VERSION = "3.1.0"
+VERSION = "3.3.0"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 ROUTES = ("search", "preference", "correction", "memory", "project", "suggest")
 INSTRUCTIONS = (
@@ -631,7 +631,6 @@ def correct(args: dict) -> tuple[str, bool]:
 
     import capture_ledger
     import corrections
-    import zones
 
     raw = cur_vault()
     if not raw:
@@ -842,6 +841,7 @@ def call(name: str, args: dict) -> dict:
         elif rname not in ROUTES:
             text, err = f"route must be one of {', '.join(ROUTES)}", True
         else:
+            extra = {}
             # 便笺精确命中无需排队等待语义检索，沿用 SDK 的 bank 标签和候选结果格式。
             if rname == "search" and os.environ.get("VALIMART_MEMORY_NOTES") == "1":
                 from valimart_notes import search
@@ -850,7 +850,14 @@ def call(name: str, args: dict) -> dict:
                     label, rid, body = hit
                     receipt = f"recall_confidence: literal\nrecall:\n- {label} {rid} tier=note status=provisional\n  how: {body}"
                     return {"content": [{"type": "text", "text": labelled(receipt)}], "isError": False}
-            text, err = route(rname, query)
+                from valimart_recall import index_ready
+                if not index_ready(Path(cur_vault())):
+                    return {"content": [{"type": "text", "text": "KRouter index refreshing."}], "isError": True}
+                extra["VALIMART_INDEX_READY"] = "1"
+                permit = args.get("valimartDecision")
+                if isinstance(permit, str) and len(permit) == 64:
+                    extra["VALIMART_DECISION_TOKEN"] = permit
+            text, err = route(rname, query, extra)
     elif name == "krouter_status":
         text, err = route("status", "")
         text += ("\nclient_sampling: " + ("declared" if CLIENT_SAMPLING else "not declared")

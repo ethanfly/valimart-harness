@@ -287,8 +287,10 @@ export function createKRouterWorker({
     const key =
       process.platform === "win32" ? resolvePath(vault).toLowerCase() : resolvePath(vault);
     const previous = vaultQueues.get(key) || Promise.resolve();
+    let started = false;
     const pending = previous.then(() => {
       if (signal?.aborted) throw new Error("KRouter worker cancelled");
+      started = true;
       return run(operation, request);
     });
     const tail = pending.then(
@@ -301,7 +303,10 @@ export function createKRouterWorker({
     });
     let onAbort;
     const cancelled = new Promise((_, reject) => {
-      onAbort = () => reject(new Error("KRouter worker cancelled"));
+      // 排队中的任务可立即取消，执行中的任务等 run 回收子进程，否则 Windows 仍持有库锁。
+      onAbort = () => {
+        if (!started) reject(new Error("KRouter worker cancelled"));
+      };
       signal?.addEventListener("abort", onAbort, { once: true });
     });
     try {

@@ -79,6 +79,15 @@ test("external KRouter without topics fails closed, never substitutes recall", a
   assert.ok(!calls.some((m) => m.method === "tools/call"));
 });
 
+test("an unfinished background index is reported separately from no hits or a timed out query", async (t) => {
+  const request = await http(t, {
+    overview: async () => { throw Object.assign(new Error("busy"), { code: "MEMORY_INDEX_REFRESHING" }); },
+  });
+  const response = await request();
+  assert.equal(response.status, 503);
+  assert.match(await response.text(), /记忆索引正在后台更新/);
+});
+
 test("overview strips local absolute paths and credentials while retaining relative pages", async (t) => {
   const text = [
     "topics: 11 in 1 groups",

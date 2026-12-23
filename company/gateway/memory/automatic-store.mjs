@@ -9,6 +9,7 @@ export class AutomaticMemoryFault extends Error {
 }
 export const AUTO_DEFAULTS = Object.freeze({
   recall: true,
+  decision: true,
   record: true,
   distill: true,
   maintain: true,
@@ -25,7 +26,7 @@ export function normalizeAutomaticSettings(value, previous = AUTO_DEFAULTS) {
     throw new AutomaticMemoryFault(400, "自动记忆设置无效。");
   const result = { ...previous, ...value };
   if (
-    ["recall", "record", "distill", "maintain"].some((key) => typeof result[key] !== "boolean") ||
+    ["recall", "decision", "record", "distill", "maintain"].some((key) => typeof result[key] !== "boolean") ||
     !Number.isInteger(result.intervalHours) ||
     result.intervalHours < 1 ||
     result.intervalHours > 168

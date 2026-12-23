@@ -399,6 +399,9 @@ export function createGatewayAdmin({
             // 缺省字段保留已保存模型；显式空值恢复跟随默认。
             const next = {
               recall: data.get("recall") === "on",
+              ...(data.has("decisionControl") && automaticMemory.capabilities.record
+                ? { decision: data.get("decision") === "on" }
+                : {}),
               record: data.get("record") === "on",
               distill: data.get("distill") === "on",
               maintain: data.get("maintain") === "on",

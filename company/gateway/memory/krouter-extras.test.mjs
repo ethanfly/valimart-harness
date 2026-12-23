@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { promisify } from "node:util";
 import test from "node:test";
 
 import { createKRouterExtras } from "./krouter-extras.mjs";
@@ -12,6 +13,125 @@ import { createKRouterExtras } from "./krouter-extras.mjs";
 const python = process.env.KROUTER_PYTHON || (process.platform === "win32" ? "python" : "python3");
 const scripts = resolve("company/upstream/krouter/skill/krouter/scripts");
 const mcp = join(scripts, "mcp_server.py");
+
+test(
+  "a slow index commit survives callers and cold CPU work never holds the next query",
+  { timeout: 12000 },
+  async () => {
+    await promisify(execFile)(
+      python,
+      [
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "-c",
+        `
+import sys, threading, time, tempfile, os
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import valimart_recall as bridge, recall_index as ri
+started, release, committed = threading.Event(), threading.Event(), threading.Event()
+refresh = ri.refresh
+calls = []
+def pause(*args, **kwargs):
+    calls.append(True)
+    started.set()
+    assert release.wait(2)
+    result = refresh(*args, **kwargs)
+    committed.set()
+    return result
+with tempfile.TemporaryDirectory() as temp:
+    os.environ["KROUTER_CACHE_DIR"] = str(Path(temp) / ".cache")
+    vault = Path(temp) / "vault"
+    vault.mkdir()
+    page = vault / "fixture.md"
+    page.write_text("# 橙花差旅住宿费用上限", encoding="utf-8")
+    ri.refresh = pause
+    assert not bridge.index_ready(vault, 0.02)
+    assert started.wait(2)
+    assert not bridge.index_ready(vault, 0.02)
+    assert len(calls) == 1
+    release.set()
+    assert committed.wait(3)
+    ri.refresh = refresh
+    assert bridge.index_ready(vault, 2)
+    assert ri.recall(vault, "橙花差旅", refresh_first=False)["hits"]
+    page.unlink()
+    assert bridge.index_ready(vault, 2)
+    assert not ri.recall(vault, "橙花差旅", refresh_first=False)["hits"]
+started.clear()
+release.clear()
+from valimart_index import bounded
+def slow():
+    started.set()
+    release.wait(2)
+    return "old"
+assert bounded(slow, 0.03) is None
+assert started.wait(2)
+assert bounded(lambda: "must not queue", 0.05) is None
+release.set()
+for attempt in range(200):
+    if bounded(lambda: "new", 0.2) == "new": break
+    time.sleep(0.005)
+else: raise AssertionError("stale enhancement blocked a new query")
+`,
+        scripts,
+      ],
+      { windowsHide: true, timeout: 10000 },
+    );
+  },
+);
+
+test("embedded index applies trigger additions and removals only to affected live pages", async () => {
+  await promisify(execFile)(
+    python,
+    [
+      "-I",
+      "-B",
+      "-X",
+      "utf8",
+      "-c",
+      String.raw`
+import sys, os, tempfile, json, contextlib
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import valimart_recall as bridge, recall_index as ri
+with tempfile.TemporaryDirectory() as temp:
+    os.environ["KROUTER_CACHE_DIR"] = str(Path(temp) / ".cache")
+    vault = Path(temp) / "vault"
+    system = vault / "90 系统文件"
+    system.mkdir(parents=True)
+    for name in ("left.md", "right.md", "other.md"):
+        (vault / name).write_text("# 发布规则\n部署应先验证回滚。", encoding="utf-8")
+    def snapshot():
+        assert bridge.index_ready(vault, 3)
+        with contextlib.closing(ri.connect(ri.cache_path(vault))) as db:
+            return {rel:(row,terms) for rel,row,terms in db.execute("select rel,rowid,triggers from docs")}
+    before = snapshot()
+    sidecar = system / "下意识触发词.psv"
+    sidecar.write_text("left.md|newalias", encoding="utf-8")
+    added = snapshot()
+    assert "newalias" in added["left.md"][1] and before["right.md"] == added["right.md"]
+    sidecar.write_text("right.md|movedalias", encoding="utf-8")
+    moved = snapshot()
+    assert "newalias" not in moved["left.md"][1] and "movedalias" in moved["right.md"][1]
+    assert moved["other.md"] == before["other.md"]
+    card = {"rel":"left.md", "q":"发布规则", "a":"部署应先验证回滚。", "sha":ri.body_hash((vault/"left.md").read_bytes())}
+    cards = system / "下意识问答.jsonl"
+    cards.write_text(json.dumps(card), encoding="utf-8")
+    changed = snapshot()
+    assert changed["left.md"][1] and changed["right.md"] == moved["right.md"]
+    cards.unlink()
+    sidecar.unlink()
+    removed = snapshot()
+    assert removed["other.md"] == before["other.md"] and not any(value[1] for value in removed.values())
+`,
+      scripts,
+    ],
+    { windowsHide: true, timeout: 10000 },
+  );
+});
 
 async function waitFor(predicate, timeoutMs = 10000) {
   const start = Date.now();
@@ -28,7 +148,7 @@ test("load/status report settings, compatibility fields and a sanitized runtime 
   t.after(() => rm(home, { recursive: true, force: true }));
   const extras = createKRouterExtras({ home, pythonBinary: python });
   const state = await extras.load();
-  assert.equal(state.version, "3.1.0");
+  assert.equal(state.version, "3.3.0");
   assert.deepEqual(state.settings, { semantic: false, rerank: false });
   assert.deepEqual(state.semantic, { enabled: false, ready: false });
   assert.deepEqual(state.rerank, { enabled: false, ready: false });
@@ -154,7 +274,7 @@ test(
     });
     const initialized = await response;
     assert.equal(initialized.result.serverInfo.name, "krouter");
-    assert.match(initialized.result.serverInfo.version, /^3\./);
+    assert.equal(initialized.result.serverInfo.version, "3.3.0");
     const answer = await request(2, "tools/call", {
       name: "krouter_ask",
       arguments: { query: "蓝花差旅住宿费用上限", route: "search" },

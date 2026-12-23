@@ -31,9 +31,8 @@ export function createAutomaticMemory({
   distill,
   clock = Date.now,
   idleMs = IDLE_MS,
-  // 三个 bank 可能同时唤醒 KRouter 常驻进程并刷新冷索引。6 秒会把正常冷启动误判成失败。
-  // 这是有界预算，调用方断开、退出或隐私撤销仍由 requestSignal 立即取消。
-  recallTimeoutMs = 45_000,
+  // 内外层同时取消会清空已经命中的范围，须在 HTTP 和客户端的截止时间前收回慢库。
+  recallTimeoutMs = 5500,
 }) {
   const store = automaticMemoryStore(file, tenantId, clock);
   const lifetime = new AbortController();
@@ -244,16 +243,24 @@ export function createAutomaticMemory({
           timeout,
           ...(signal ? [signal] : []),
         ]);
+        // 引擎共享的启动队列不能被单个查询取消。未响应取消的范围或日志写入也不能拖住其他命中。
+        const stopped = new Promise((done) => {
+          if (requestSignal.aborted) done(null);
+          else requestSignal.addEventListener("abort", () => done(null), { once: true });
+        });
+        const withinBudget = (work) => Promise.race([work, stopped]);
         // 三个 bank 独立失败，不因缺失岗位或单个 bank 不可用清空其他有效召回。
         const hits = await Promise.all(
           ["personal", "role", "company"].map(async (scope) => {
             try {
-              return await (memory.recallContext ?? memory.recall).call(
-                memory,
-                principal,
-                scope,
-                redactMemory(value.query),
-                requestSignal,
+              return await withinBudget(
+                (memory.recallContext ?? memory.recall).call(
+                  memory,
+                  principal,
+                  scope,
+                  redactMemory(value.query),
+                  requestSignal,
+                ),
               );
             } catch {
               return null;
@@ -266,6 +273,7 @@ export function createAutomaticMemory({
         const personal = hits[0];
         if (
           personal &&
+          !requestSignal.aborted &&
           worker?.recordRecall &&
           vaultFor &&
           store.config().record &&
@@ -273,24 +281,26 @@ export function createAutomaticMemory({
           shouldWrite(principalFor(employee))
         ) {
           try {
-            const vault = await vaultFor(principal);
+            const vault = await withinBudget(vaultFor(principal));
             if (!closing && !requestSignal.aborted && !store.excluded(employee, value.sessionID)) {
-              await worker.recordRecall({
-                vault,
-                sessionID: value.sessionID,
-                turnID: value.turnID,
-                query: redactMemory(value.query),
-                refused: personal.refused === true,
-                ...(typeof personal.confidence === "string"
-                  ? { confidence: personal.confidence.slice(0, 40) }
-                  : {}),
-                ...(typeof personal.page === "string" &&
-                personal.page.endsWith(".md") &&
-                !/(?:^\/|\\|:|(?:^|\/)\.\.(?:\/|$))/.test(personal.page)
-                  ? { page: personal.page.slice(0, 512) }
-                  : {}),
-                signal: requestSignal,
-              });
+              await withinBudget(
+                worker.recordRecall({
+                  vault,
+                  sessionID: value.sessionID,
+                  turnID: value.turnID,
+                  query: redactMemory(value.query),
+                  refused: personal.refused === true,
+                  ...(typeof personal.confidence === "string"
+                    ? { confidence: personal.confidence.slice(0, 40) }
+                    : {}),
+                  ...(typeof personal.page === "string" &&
+                  personal.page.endsWith(".md") &&
+                  !/(?:^\/|\\|:|(?:^|\/)\.\.(?:\/|$))/.test(personal.page)
+                    ? { page: personal.page.slice(0, 512) }
+                    : {}),
+                  signal: requestSignal,
+                }),
+              );
             }
           } catch {
             /* 查询记录不可用时保留正常召回；不写岗位或公司范围。 */
@@ -322,6 +332,7 @@ export function createAutomaticMemory({
         }
         return { enabled: true, memories };
       } finally {
+        controller.abort();
         active.delete(controller);
         if (!active.size) recallWork.delete(recallKey);
       }

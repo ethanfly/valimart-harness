@@ -421,6 +421,7 @@ test(
     controller.abort();
     await assert.rejects(pending, /cancelled/i);
     assert.equal(modelSignal?.aborted, true);
+    await rm(join(vault, ".automatic-memory", "lock"), { force: true });
   },
 );
 

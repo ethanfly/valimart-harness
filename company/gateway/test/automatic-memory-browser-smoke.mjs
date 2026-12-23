@@ -176,6 +176,7 @@ export async function smoke() {
     await page.getByRole("button", { name: "登录管理台", exact: true }).click();
     await page.getByRole("link", { name: "工作记忆", exact: true }).click();
     const extras = page.locator("[data-memory-extras]");
+    await extras.getByRole("heading", { name: "KRouter 3.3.0 检索增强" }).waitFor();
     assert.equal(await extras.getByLabel("语义召回", { exact: true }).isDisabled(), true);
     assert.equal(
       await extras.getByRole("button", { name: "保存检索设置", exact: true }).isDisabled(),
@@ -186,6 +187,9 @@ export async function smoke() {
       fullPage: true,
     });
     const automatic = page.locator("[data-automatic-memory]");
+    const decision = automatic.getByLabel("网关判定", { exact: true });
+    assert.equal(await decision.isChecked(), true);
+    await decision.uncheck();
     const maintenanceModel = automatic.getByRole("combobox", {
       name: "记忆提炼与整理模型",
       exact: true,
@@ -202,9 +206,15 @@ export async function smoke() {
     await automatic.getByRole("button", { name: "保存自动记忆设置", exact: true }).click();
     await page.getByText("设置已保存。", { exact: true }).waitFor();
     assert.equal(fixture.automation.settings().recall, false);
+    assert.equal(fixture.automation.settings().decision, false);
     assert.equal(fixture.automation.settings().intervalHours, 6);
     assert.equal(fixture.automation.settings().maintenanceModelId, "maintenance");
     await page.reload();
+    assert.equal(await decision.isChecked(), false);
+    await decision.check();
+    await automatic.getByRole("button", { name: "保存自动记忆设置", exact: true }).click();
+    await page.getByText("设置已保存。", { exact: true }).waitFor();
+    assert.equal(fixture.automation.settings().decision, true);
     assert.equal(await maintenanceModel.inputValue(), "maintenance");
     fixture.models.splice(1, 1);
     await page.reload();

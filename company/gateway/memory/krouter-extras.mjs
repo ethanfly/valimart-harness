@@ -8,7 +8,7 @@ const scriptsDir = fileURLToPath(
   new URL("../../upstream/krouter/skill/krouter/scripts/", import.meta.url),
 );
 const helperFile = fileURLToPath(new URL("./krouter-extras.py", import.meta.url));
-const VERSION = "3.1.0";
+const VERSION = "3.3.0";
 const OUTPUT_LIMIT = 96 * 1024;
 const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 15000;

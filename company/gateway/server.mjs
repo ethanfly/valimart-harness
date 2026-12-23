@@ -24,6 +24,7 @@ import { embeddedKRouter } from "./memory/embedded.mjs";
 import { createAutomaticMemory } from "./memory/automatic.mjs";
 import { createKRouterWorker } from "./memory/krouter-worker.mjs";
 import { createMemoryDistiller, createMemoryTextModel } from "./memory/distiller.mjs";
+import { createMemoryDecisions } from "./memory/decision.mjs";
 import { createKRouterExtras } from "./memory/krouter-extras.mjs";
 
 function capacity(value) {
@@ -265,8 +266,13 @@ export async function startGateway(
         vaults: () => embedded.vaults(),
         onChanged: () => embedded?.restart?.(),
       });
+      const decisions = createMemoryDecisions({
+        model: createMemoryTextModel(catalog),
+        settings: () => automaticMemory.settings(),
+      });
       embedded = embeddedKRouter({
         home,
+        decisions,
         pythonBinary: process.env.HUILIMA_KROUTER_PYTHON,
         extras: memoryExtras,
         readMembersSince: directory.memoryMembersSince,
@@ -274,6 +280,7 @@ export async function startGateway(
       await memoryExtras.load();
       // 引擎在同一串行队列内同步目录并启动，避免三路召回重复逐人查库、写入及启动。
       memoryBackend = {
+        decisions,
         resolveOrigin: () => embedded.ensureStarted(),
         tokenFor: async (principal, signal) =>
           (

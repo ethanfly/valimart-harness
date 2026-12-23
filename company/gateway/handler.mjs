@@ -399,7 +399,7 @@ export function portalHandler({
         if (!staffMember) return send(401);
         const memScope = (value) => scopeOf(value ?? "personal");
         // 面板关闭后旧的 JSON 请求仍会占用 KRouter 直到超时。将本次连接的断开传入
-        // 记忆服务，继续使用服务已有的 15 秒上限，未确认的写入不自动重发。
+        // 记忆服务，未确认的写入不自动重发。
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.once("close", cancel);
@@ -435,6 +435,7 @@ export function portalHandler({
           if (error.status) throw error;
           // 超时需要明确提示，不能误报为该员工没有记忆，更不能自动重发写请求。
           if (error.name === "TimeoutError" && method === "GET") return send(504, "记忆检索超时，请稍后重试。");
+          if (error.code === "MEMORY_INDEX_REFRESHING" && method === "GET") return send(503, "记忆索引正在后台更新，请稍后重试。");
           return send(503, "记忆服务暂不可用。");
         } finally {
           res.off("close", cancel);

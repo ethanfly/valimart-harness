@@ -199,10 +199,16 @@ export function createMemoryDistiller(catalog) {
 }
 
 export function createMemoryTextModel(catalog) {
-  return async ({ prompt, system, signal: outerSignal, maintenanceModelId } = {}) => {
+  return async ({
+    prompt,
+    system,
+    signal: outerSignal,
+    maintenanceModelId,
+    maxOutputTokens = Infinity,
+  } = {}) => {
     const signal = requestSignal(outerSignal);
     const { model, route } = await resolveModel(catalog, signal, maintenanceModelId);
-    const output = outputLimit(model);
+    const output = Math.min(outputLimit(model), maxOutputTokens);
     const budget = inputBudget(model, output);
     const systemBudget = Math.min(4000, Math.floor(budget * 0.2));
     const systemText = excerpt(

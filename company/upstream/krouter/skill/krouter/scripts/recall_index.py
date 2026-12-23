@@ -282,7 +282,7 @@ def _only_rels(vault: Path, paths) -> list[str]:
     return out
 
 
-def refresh(vault: Path, con: sqlite3.Connection, only=None) -> dict[str, int]:
+def refresh(vault: Path, con: sqlite3.Connection, only=None, *, per_page_triggers=False) -> dict[str, int]:
     """Bring the index up to the vault's files. `only` (absolute paths a writer just changed): re-check just those,
     with no walk over the vault; the next full refresh still catches anything else (a git pull)."""
     secret_how = "(secret page: path only, never quoted)" if zones.lang(vault) == "en" else "（机密页：只给路径，不引用原文）"
@@ -311,7 +311,8 @@ def refresh(vault: Path, con: sqlite3.Connection, only=None) -> dict[str, int]:
         return refresh(vault, con)  # 别名变了要全部重建：交给整库的那条路
     if rels is not None and known.keys() == seen.keys() and all(known[r][:2] == seen[r][:2] for r in seen):
         return {"added": 0, "changed": 0, "removed": 0, "docs": -1}
-    if rels is None and map_sha == old_sha and known.keys() == seen.keys() and all(known[r][:2] == seen[r][:2] for r in seen):
+    seed = per_page_triggers and not con.execute("SELECT 1 FROM meta WHERE k='valimart_triggers'").fetchone()
+    if rels is None and not seed and map_sha == old_sha and known.keys() == seen.keys() and all(known[r][:2] == seen[r][:2] for r in seen):
         if associate.cocite_changed(con, vault):  # 只有"一起被引用"的记录变了：只重读它
             con.execute("BEGIN IMMEDIATE")
             associate.load_cocite(con, vault)
@@ -322,9 +323,15 @@ def refresh(vault: Path, con: sqlite3.Connection, only=None) -> dict[str, int]:
     con.execute("BEGIN IMMEDIATE")
     known, old_sha = indexed()
     cards = card_triggers(vault)
+    affected = None
+    if per_page_triggers and (seed or map_sha != old_sha):
+        from valimart_index import trigger_changes
+
+        affected = trigger_changes(con, aliases, cards, old_sha, map_sha)
     if map_sha != old_sha:
-        # 别名或触发词变了：全部重建（一次约 1–2 秒），避免被删掉的触发词残留
-        known = {rel: (-1, s, rid) for rel, (_m, s, rid) in known.items()}
+        # 上次映射的逐页指纹缺失时才全量刷新，避免把尚未建立基线的页当作未变化。
+        known = {rel: (-1 if affected is None or rel in affected else stamp, size, rid)
+                 for rel, (stamp, size, rid) in known.items()}
         con.execute("INSERT OR REPLACE INTO meta VALUES('map_sha', ?)", (map_sha,))
     changed = added = removed = 0
     vault_lang = zones.lang(vault)
@@ -516,6 +523,11 @@ def note_touched(paths) -> None:
 PAGES = 5         # 一次查询交给 agent 的页数：前 3 页是直接命中，后 2 页留给联想（没有就给后面的直接命中）
 DIRECT_FIRST = 3
 AGG_PAGES = 8     # 加总题、列举题（evidence.aggregate）交这么多页（第 39 套开发部分定）
+# 第 61 套：语义召回和重排之后，字面排序的前 LEX_ANCHOR 页仍留在前 DIRECT_FIRST 位（0 = 不锚定）；
+# 字面门拒答、而重排给前 DIRECT_FIRST 页里最好一段的分数不低于 RESCUE_RR 时，改为低置信作答（None = 不救回）。
+# 开发半选出 K = 1、救回不开（每个起作用的阈值都超出拒答预算）；LoCoMo 留出验收证据交付 +69/1540，拒答不变
+LEX_ANCHOR = 1
+RESCUE_RR: float | None = None
 
 
 def recall(vault: Path, query: str, scope: str = "", limit: int = PAGES, refresh_first: bool = True,
@@ -537,6 +549,13 @@ def recall(vault: Path, query: str, scope: str = "", limit: int = PAGES, refresh
 def _recall(con: sqlite3.Connection, vault: Path, query: str, scope: str, limit: int, refresh_first: bool,
             gate: bool, assoc: bool = False, conflict: bool = True) -> dict:
     stats = {}
+    # 网关已在常驻服务内合并了同库刷新，查询进程只读取提交完成的索引。
+    embedded = os.environ.get("VALIMART_INDEX_READY") == "1"
+    if embedded:
+        import valimart_index
+
+        refresh_first = False
+        _TOUCHED.clear()
     if refresh_first and refresh_due(vault):
         stats = refresh(vault, con)
         mark_refreshed(vault)
@@ -573,7 +592,8 @@ def _recall(con: sqlite3.Connection, vault: Path, query: str, scope: str, limit:
     ).fetchall()
     # 全库语义召回（semantic.py，照 Hindsight 的语义一路）：换了说法、一个词都不沾的页也能进候选。
     # 这些页按 0 分加进来：拒答门槛和置信度仍只看字面，语义只参与交出去的顺序（下面和字面排序做 RRF）
-    sem = semantic.search(vault, query, con, cache_path(vault))
+    sem = (valimart_index.semantic_hits(vault, query, cache_path(vault)) if embedded
+           else semantic.search(vault, query, con, cache_path(vault)))
     sem_rank: list[str] = []
     if sem:
         sem_rank = [r for r, _ in sem]
@@ -647,9 +667,13 @@ def _recall(con: sqlite3.Connection, vault: Path, query: str, scope: str, limit:
         if fused is not None:
             order = fused
     if hits:
-        rr = rerank.order(vault, query, order if order is not None else hits, tokens)
+        candidates = order if order is not None else hits
+        rr = (valimart_index.reranked(vault, query, candidates, tokens) if embedded
+              else rerank.order(vault, query, candidates, tokens))
         if rr is not None:
             order = rr
+    if order is not None and LEX_ANCHOR:
+        order = anchored(order, hits, LEX_ANCHOR)
     out = _decide(*args, hits, assoc, conflict, rival=rival, crowded=crowded, order=order, assoc_cap=cap,
                   ev_gate=ev_on)
     if lib:
@@ -660,6 +684,18 @@ def _recall(con: sqlite3.Connection, vault: Path, query: str, scope: str, limit:
     if study is not None:
         out["study"] = study
     return out
+
+
+def anchored(order: list[dict], lexical: list[dict], k: int) -> list[dict]:
+    """`order` with the first `k` pages of the lexical order among its first DIRECT_FIRST places (in `order`'s own
+    order); the pages they displace move down, nothing is dropped."""
+    top = {id(h) for h in lexical[:min(k, DIRECT_FIRST)]}
+    first = {id(h) for h in order[:DIRECT_FIRST]}
+    missing = {i for i in top if i not in first}
+    if not missing:
+        return order
+    head = {id(h) for h in order[:DIRECT_FIRST - len(missing)]} | missing
+    return [h for h in order if id(h) in head] + [h for h in order if id(h) not in head]
 
 
 def fuse(lexical: list[dict], sem_rank: list[str], k: int = 60) -> list[dict] | None:
@@ -780,6 +816,9 @@ def _decide(con: sqlite3.Connection, vault: Path, query: str, limit: int, stats:
                 conf = "none"
         elif gate and ev_gate and refuse and not clipped and not crowded and not asked and evidence.rescue(top3):
             conf, rescued = "low", "1"
+        if (conf == "none" and gate and refuse and RESCUE_RR is not None and not library and not clipped
+                and not crowded and not asked and max((h["rr"] for h in top3 if "rr" in h), default=-1.0) >= RESCUE_RR):
+            conf, rescued = "low", "rerank"
         if conf == "high" and hits and hits[0] is not first:
             conf = "medium"  # 整页排第一的不是证据最好的那页：不说「直接」
     found = None
@@ -818,7 +857,9 @@ def _decide(con: sqlite3.Connection, vault: Path, query: str, limit: int, stats:
         out["hits"], out["more"] = hits[:cut], hits[cut:]
     if ev_none:
         out["evidence_none"] = ev_none
-    if rescued:
+    if rescued == "rerank":
+        out["rerank_rescued"] = True
+    elif rescued:
         out["evidence_rescued"] = True
     if picks:
         out["assoc"] = picks

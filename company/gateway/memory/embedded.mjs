@@ -33,6 +33,7 @@ function tokenHash(token) {
 export function embeddedKRouter({
   home,
   pythonBinary,
+  decisions,
   extras = createKRouterExtras({ home, pythonBinary }),
   readMembersSince,
   log = () => {},
@@ -177,6 +178,8 @@ export function embeddedKRouter({
       ...bankArgs(),
     ];
     const launch = extras.bootstrap(args, { pipeArguments: true });
+    const portForDecision = await decisions?.port().catch(() => 0);
+    requireOpen();
     child = spawnKRouterPython({
       ...launch,
       // 统一沿用检索增强的环境白名单，不继承网关模型配置。
@@ -185,6 +188,13 @@ export function embeddedKRouter({
         PYTHONUTF8: "1",
         PYTHONDONTWRITEBYTECODE: "1",
         KROUTER_TOPICS: "1",
+        KROUTER_ASK_HOST: "0",
+        KROUTER_NO_QUERY_LOG: "1",
+        KROUTER_RERANK_PAGES: "4",
+        KROUTER_RERANK_THREADS: "2",
+        KROUTER_SEMANTIC_THREADS: "2",
+        OPENBLAS_NUM_THREADS: "1",
+        VALIMART_DECISION_PORT: String(portForDecision || 0),
         VALIMART_MEMORY_NOTES: "1",
       },
     });
@@ -336,7 +346,7 @@ export function embeddedKRouter({
       // 关闭曾绕过串行队列，导致等待中的 ensureStarted/restart 在关服后拉起新进程。
       // 立即拦住新操作并中断正在等待的启动，再等队列收尾后回收当前进程。
       if (!closing) {
-        closing = operation.then(killChild);
+        closing = operation.then(killChild).finally(() => decisions?.close());
         if (child && child.exitCode === null && child.signalCode === null) child.kill();
       }
       return closing;
