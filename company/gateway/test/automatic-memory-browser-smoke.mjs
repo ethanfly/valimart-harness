@@ -176,7 +176,7 @@ export async function smoke() {
     await page.getByRole("button", { name: "登录管理台", exact: true }).click();
     await page.getByRole("link", { name: "工作记忆", exact: true }).click();
     const extras = page.locator("[data-memory-extras]");
-    await extras.getByRole("heading", { name: "KRouter 3.3.0 检索增强" }).waitFor();
+    await extras.getByRole("heading", { name: "KRouter 3.4.0 检索增强" }).waitFor();
     assert.equal(await extras.getByLabel("语义召回", { exact: true }).isDisabled(), true);
     assert.equal(
       await extras.getByRole("button", { name: "保存检索设置", exact: true }).isDisabled(),

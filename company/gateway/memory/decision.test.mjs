@@ -52,6 +52,29 @@ test("gateway decisions are single use, bounded and tied to the selected model",
   assert.equal(calls[0].maintenanceModelId, "chosen");
 });
 
+test("the gateway names the overall score and every candidate once, even on a refusal", async (context) => {
+  let count = 0;
+  const { gate, post } = await setup(context, async ({ system, prompt }) => {
+    const { pages } = JSON.parse(prompt);
+    count++;
+    assert.equal(pages.length, count);
+    assert.ok(system.includes(`恰好输出 ${count + 1} 个数字`));
+    assert.ok(system.includes(["整体可回答性", ...pages.map((_, index) => "第" + (index + 1) + "段")].join(", ")));
+    assert.doesNotMatch(system, /用户自定义/);
+    return JSON.stringify(Array(count + 1).fill(0));
+  });
+  for (let size = 1; size <= 5; size++) {
+    const permit = gate.permit("差旅", AbortSignal.timeout(2000));
+    const result = await post(permit.token, { question: "用户自定义问题", pages: Array(size).fill("用户自定义内容") });
+    assert.equal(result.status, 200);
+    const { answers } = await result.json();
+    assert.equal(Object.keys(answers).length, size + 1);
+    assert.equal(answers.answerable.noul, 0);
+    assert.equal(answers["p" + size].noul, 0);
+  }
+  assert.equal(count, 5);
+});
+
 test("gateway decisions reject missing, extra, out-of-range or nonnumeric scores", async (context) => {
   let result;
   const { gate, post } = await setup(context, async () => result);
@@ -66,7 +89,9 @@ test("gateway decisions reject missing, extra, out-of-range or nonnumeric scores
     "[1,0,null]",
   ]) {
     const permit = gate.permit("差旅", AbortSignal.timeout(2000));
-    assert.equal((await post(permit.token)).status, 502);
+    const response = await post(permit.token);
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "scores" });
   }
 });
 

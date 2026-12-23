@@ -8,7 +8,7 @@ const scriptsDir = fileURLToPath(
   new URL("../../upstream/krouter/skill/krouter/scripts/", import.meta.url),
 );
 const helperFile = fileURLToPath(new URL("./krouter-extras.py", import.meta.url));
-const VERSION = "3.3.0";
+const VERSION = "3.4.0";
 const OUTPUT_LIMIT = 96 * 1024;
 const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 15000;
@@ -98,6 +98,10 @@ function replacementEnvironment(settings, paths) {
     KROUTER_VAULT: "",
     OBSIDIAN_VAULT: "",
     KROUTER_ASK_JUDGE: "",
+    // 内嵌检索只通过公司网关评分。上游的宿主命令和直接对外判定不应读取运行账户的配置。
+    KROUTER_HOST_CLI: "0",
+    KROUTER_DECISION_GATE: "0",
+    KROUTER_HOOK_DECISION: "0",
     KROUTER_SEMANTIC: settings.semantic ? "1" : "0",
     KROUTER_RERANK: settings.rerank ? "1" : "0",
     KROUTER_SEMANTIC_MODEL: paths.semanticModel,

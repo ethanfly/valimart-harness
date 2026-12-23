@@ -106,7 +106,7 @@ async function fixture(t, externalOrigin, decisions) {
     assert.ok(!JSON.stringify(value).includes(await tokenFor(alice)));
     return value;
   }
-  return { engine, memory, request, login, overview, tokenFor };
+  return { home, engine, memory, request, login, overview, tokenFor };
 }
 
 test("embedded employee HTTP asks use scoped gateway scores and retain lexical hits on failure", { timeout: 30000 }, async (t) => {
@@ -163,6 +163,10 @@ test("embedded employee HTTP asks use scoped gateway scores and retain lexical h
   for (answer of ["invalid", "fail", "slow"]) assert.deepEqual(await lookup(), local);
   assert.equal(calls.length, 7);
   assert.equal(calls.at(-1).signal.aborted, true);
+  const metadata = await readFile(join(fixtureData.home, "memory", "extras", ".local", "state", "krouter", "judge.jsonl"), "utf8");
+  assert.doesNotMatch(metadata, /蓝花|六百|upstream unavailable|sampleABC|known[.]md/);
+  const failures = metadata.trim().split("\n").map((line) => JSON.parse(line).error).filter(Boolean);
+  assert.deepEqual(failures, ["scores", "model", "deadline"]);
   await lookup("#不记 " + term);
   await lookup("#no-memory " + term);
   assert.equal(calls.length, 7);

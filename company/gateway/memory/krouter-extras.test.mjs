@@ -14,6 +14,49 @@ const python = process.env.KROUTER_PYTHON || (process.platform === "win32" ? "py
 const scripts = resolve("company/upstream/krouter/skill/krouter/scripts");
 const mcp = join(scripts, "mcp_server.py");
 
+test("embedded KRouter deduplicates associated hits and submits only five eligible pages", async () => {
+  await promisify(execFile)(
+    python,
+    [
+      "-I",
+      "-B",
+      "-X",
+      "utf8",
+      "-c",
+      String.raw`
+import sys, tempfile
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import decision_gate, valimart_recall as bridge
+
+def hit(name):
+    return {"rel": name + ".md", "tier": "active"}
+
+with tempfile.TemporaryDirectory() as root:
+    vault = Path(root)
+    for name in ("one", "two", "three", "linked", "four", "five", "six", "seven", "eight"):
+        (vault / (name + ".md")).write_text("# " + name, encoding="utf-8")
+    (vault / "private.md").write_text("---\nsecret: true\n---\nprivate", encoding="utf-8")
+    result = {
+        "hits": [hit(n) for n in ("one", "private", "two", "three", "four", "five")],
+        "assoc": [hit("linked"), hit("two"), hit("missing")],
+        "more": [hit(n) for n in ("linked", "six", "seven", "eight")],
+        "query_tokens": [],
+    }
+    hits, pages = bridge.decision_pages(vault, result)
+    assert [h["rel"] for h in hits] == ["one.md", "two.md", "linked.md", "three.md", "four.md"]
+    assert len(pages) == 5 and "private" not in "".join(pages)
+    assert len(result["hits"]) == 6
+    assert decision_gate.select_hits(hits, 0.14, [1] * 5) == []
+    assert decision_gate.select_hits(hits, 0.15, [0,0,1,0,0]) == [hit("linked")]
+    assert bridge.decision_pages(vault, {"hits": [hit("private")], "query_tokens": []}) == ([], [])
+`,
+      scripts,
+    ],
+    { windowsHide: true, timeout: 10000 },
+  );
+});
+
 test(
   "a slow index commit survives callers and cold CPU work never holds the next query",
   { timeout: 12000 },
@@ -148,7 +191,7 @@ test("load/status report settings, compatibility fields and a sanitized runtime 
   t.after(() => rm(home, { recursive: true, force: true }));
   const extras = createKRouterExtras({ home, pythonBinary: python });
   const state = await extras.load();
-  assert.equal(state.version, "3.3.0");
+  assert.equal(state.version, "3.4.0");
   assert.deepEqual(state.settings, { semantic: false, rerank: false });
   assert.deepEqual(state.semantic, { enabled: false, ready: false });
   assert.deepEqual(state.rerank, { enabled: false, ready: false });
@@ -164,6 +207,9 @@ test("load/status report settings, compatibility fields and a sanitized runtime 
     assert.equal(env.KROUTER_VAULT, "");
     assert.equal(env.OBSIDIAN_VAULT, "");
     assert.equal(env.KROUTER_ASK_JUDGE, "");
+    assert.equal(env.KROUTER_HOST_CLI, "0");
+    assert.equal(env.KROUTER_DECISION_GATE, "0");
+    assert.equal(env.KROUTER_HOOK_DECISION, "0");
     assert.equal(env.HOME, join(home, "memory", "extras"));
     assert.equal("OPENAI_API_KEY" in env, false);
     assert.equal(Object.values(env).includes("must-not-cross-process-boundary"), false);
@@ -274,7 +320,7 @@ test(
     });
     const initialized = await response;
     assert.equal(initialized.result.serverInfo.name, "krouter");
-    assert.equal(initialized.result.serverInfo.version, "3.3.0");
+    assert.equal(initialized.result.serverInfo.version, "3.4.0");
     const answer = await request(2, "tools/call", {
       name: "krouter_ask",
       arguments: { query: "蓝花差旅住宿费用上限", route: "search" },

@@ -59,6 +59,22 @@ def excerpt(vault, hit, terms):
     return "\n".join(ri.redact(part)[:180] for part in dict.fromkeys(parts) if part)[:800]
 
 
+def decision_pages(vault, result):
+    import decision_gate
+
+    # 上游 3.4 在本地合并十个候选。先去重并核对权限，网关每次仍只接受五段脱敏证据。
+    hits, pages = [], []
+    for hit in decision_gate.collect_candidates(result, k=10):
+        text = excerpt(vault, hit, result["query_tokens"])
+        if not text:
+            continue
+        hits.append(hit)
+        pages.append(text)
+        if len(pages) == 5:
+            break
+    return hits, pages
+
+
 def decide(vault, query, result):
     import decision_gate
     import recollect
@@ -67,12 +83,7 @@ def decide(vault, query, result):
     port = int(os.environ.get("VALIMART_DECISION_PORT", "0"))
     if not result or not port or not re.fullmatch(r"[a-f0-9]{64}", token):
         return None
-    hits, pages = [], []
-    for hit in result["hits"][:decision_gate.K]:
-        text = excerpt(vault, hit, result["query_tokens"])
-        if text:
-            hits.append(hit)
-            pages.append(text)
+    hits, pages = decision_pages(vault, result)
     if not hits:
         return None
     # 复用同一批本地候选。只允许网关启动时指定的回环端口，不读取宿主凭据或代理。
@@ -83,9 +94,15 @@ def decide(vault, query, result):
             connection.request("POST", "/v1beta/decisions", data,
                                {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
             response = connection.getresponse()
+            payload = json.loads(response.read(4096))
             if response.status != 200:
-                raise RuntimeError("decision unavailable")
-            score, scores = decision_gate.parse_scores(json.loads(response.read(4096)), len(hits))
+                # 非成功响应以往都记成 RuntimeError，无法区分缺少分数与请求超时。只允许固定分类入日志。
+                reason = payload.get("error") if isinstance(payload, dict) else None
+                if reason not in ("request", "model", "scores", "deadline", "cancelled"):
+                    reason = "busy" if response.status == 429 else "unavailable"
+                recollect._judge_log(time.monotonic() - started, len(hits), False, reason, route="decision")
+                return None
+            score, scores = decision_gate.parse_scores(payload, len(hits))
         selected = decision_gate.select_hits(hits, score, scores)
     except Exception as error:
         recollect._judge_log(time.monotonic() - started, len(hits), False, type(error).__name__, route="decision")
