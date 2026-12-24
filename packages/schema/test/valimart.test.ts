@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { Schema } from "effect"
-import { Valimart } from "../src/valimart"
+import { Valimart } from "../src/valimart.js"
 
 const definition = {
   name: "Local",

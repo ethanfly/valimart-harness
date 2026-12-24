@@ -79,13 +79,55 @@ it.live(
       })
       yield* server.pluginsLoaded(home.path)
       const key = crypto.randomUUID()
-      const calls: { route: string; auth: boolean; isolated: boolean; model: string }[] = []
+      const companyToken = crypto.randomUUID()
+      const marker = crypto.randomUUID()
+      const memory = { queries: [] as string[], turns: [] as string[], seals: 0 }
+      const gateway = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        async fetch(request) {
+          const route = new URL(request.url).pathname
+          const employee = { employeeId: "test", displayName: "Test", roleId: "test", writableScopes: ["personal"] }
+          if (route === "/desk/api/session" && request.method === "POST")
+            return Response.json({ employee, token: companyToken, expiresAt: Date.now() + 60000 })
+          if (request.headers.get("x-valimart-session") !== companyToken) return Response.json({}, { status: 401 })
+          if (route === "/desk/api/session") return Response.json({ employee, expiresAt: Date.now() + 60000 })
+          if (route === "/desk/notices") return Response.json({ notices: [], total: 0 })
+          if (route === "/desk/share-config") return Response.json({ skills: [], mcpServers: [] })
+          if (route === "/desk/model-api/v1/models")
+            return Response.json({
+              object: "list",
+              status: "ready",
+              default: "team",
+              data: [{ id: "team", name: "Team", protocol: "chat-completions", protocols: ["chat-completions"] }],
+            })
+          if (route === "/desk/memory/automatic/recall") {
+            memory.queries.push(await request.text())
+            return Response.json({
+              enabled: true,
+              memories: [{ scope: "personal", page: "Test", how: marker, confidence: "high" }],
+            })
+          }
+          if (route === "/desk/memory/automatic/turn") {
+            memory.turns.push(await request.text())
+            return Response.json({ accepted: true })
+          }
+          if (route === "/desk/memory/automatic/seal") {
+            memory.seals++
+            return Response.json({ accepted: true })
+          }
+          return Response.json({}, { status: 404 })
+        },
+      })
+      yield* Effect.addFinalizer(() => Effect.promise(() => gateway.stop(true)))
+      const calls: { route: string; auth: boolean; isolated: boolean; model: string; recalled: boolean }[] = []
       const endpoint = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
         async fetch(request) {
           const route = new URL(request.url).pathname
-          const body = (await request.json()) as { model: string }
+          const payload = await request.text()
+          const body = JSON.parse(payload) as { model: string }
           const auth = request.headers.get("authorization")
           const anthropic = request.headers.get("x-api-key")
           calls.push({
@@ -97,7 +139,11 @@ it.live(
                 : route.endsWith("/messages")
                   ? anthropic === key
                   : auth === "Bearer " + key,
-            isolated: !request.headers.has("x-valimart-session") && !request.headers.has("cookie"),
+            recalled: payload.includes(marker),
+            isolated:
+              !request.headers.has("x-valimart-session") &&
+              !request.headers.has("cookie") &&
+              !payload.includes(companyToken),
           })
           const stream = (events: { type: string; [name: string]: unknown }[]) =>
             new Response(
@@ -161,6 +207,24 @@ it.live(
           expect(result.status).toBe(200)
           return result.text()
         })
+      const rpc = "/api/rpc/valimart.harness/"
+      const origin = gateway.url.origin
+      const configured = yield* call(rpc + "configure", { input: { origin } })
+      expect(configured).toContain(origin)
+      const signedIn = yield* call(rpc + "login", {
+        input: { account: "test", password: crypto.randomUUID(), expectedOrigin: origin },
+      })
+      expect(signedIn).toContain('"phase":"ready"')
+      for (const path of [
+        "/api/provider",
+        "/api/provider/valimart",
+        "/api/model",
+        "/api/model/default",
+        "/api/credential",
+      ]) {
+        const catalog = yield* call(path)
+        expect(catalog.includes(companyToken)).toBe(false)
+      }
       for (const [model, protocol, route] of [
         ["direct", "chat-completions", "/v1/chat/completions"],
         ["responses", "responses", "/v1/responses"],
@@ -190,14 +254,31 @@ it.live(
         const { data } = Schema.decodeUnknownSync(
           Schema.fromJsonString(Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })),
         )(created)
-        yield* call("/api/session/" + data.id + "/prompt", { text: "test" })
+        yield* call("/api/session/" + data.id + "/prompt", {
+          text: model === "bare" ? "private-prompt #不记" : "memory check " + model,
+        })
         const messages = yield* eventually(
           call("/api/session/" + data.id + "/message"),
           (value) => value.includes("endpoint-answer") || value.includes('"error":{'),
         )
-        expect(calls.find((item) => item.model === model)).toEqual({ route, model, auth: true, isolated: true })
+        expect(calls.find((item) => item.model === model)).toEqual({
+          route,
+          model,
+          auth: true,
+          isolated: true,
+          recalled: model !== "bare",
+        })
         expect(messages.includes("endpoint-answer")).toBe(true)
       }
+      yield* eventually(
+        Effect.sync(() => memory.seals),
+        (count) => count >= 4,
+      )
+      expect(memory.queries).toHaveLength(4)
+      expect(memory.turns.filter((turn) => turn.includes("endpoint-answer"))).toHaveLength(4)
+      expect(memory.turns.filter((turn) => turn.includes("#不记"))).toHaveLength(1)
+      expect(JSON.stringify(memory)).not.toContain("private-prompt")
+      expect(JSON.stringify(memory).includes(key)).toBe(false)
     }),
   45_000,
 )
