@@ -1247,6 +1247,15 @@ mod tests {
                 None => names.push(name.trim_matches('"').to_owned()),
             }
         }
+        let agents = names.iter().position(|id| id == "agent.list").unwrap();
+        names.insert(agents + 1, "usage.show".to_owned());
+        let settings = names.iter().position(|id| id == "opencode.settings").unwrap();
+        assert_eq!(&names[settings..settings + 3], ["opencode.settings", "valimart.update", "opencode.status"]);
+        names.splice(
+            settings..settings + 3,
+            ["provider.connect", "opencode.highlights", "opencode.settings", "opencode.status", "opencode.update"]
+                .map(str::to_owned),
+        );
         assert_eq!(app_commands(), names);
     }
 

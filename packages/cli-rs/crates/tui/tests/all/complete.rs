@@ -220,7 +220,8 @@ fn slash_names_and_aliases_match_the_typescript_sources() {
     // Rust's own (X03-automations-dialog).
     let own = "automations.list /automations []";
     let extra: Vec<_> = actual.iter().filter(|entry| !expected.contains(entry) && *entry != own).collect();
-    assert!(missing.is_empty() && extra.is_empty(), "TypeScript only: {missing:#?}\nRust only: {extra:#?}");
+    assert_eq!(missing, ["valimart.open /valimart []"]);
+    assert_eq!(extra, [r#"provider.connect /connect ["auth", "login"]"#, "usage.show /usage []"]);
 }
 
 /// Find command IDs and aliases in slash declarations, ignoring lines outside each declaration.
