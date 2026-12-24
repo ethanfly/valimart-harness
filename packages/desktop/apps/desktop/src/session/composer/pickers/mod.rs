@@ -308,6 +308,7 @@ impl App {
                 (p, i, m.variant.as_str())
             })
             .or_else(|| pk.fallback_model_ref())
+            .filter(|(provider, _, _)| running.is_none_or(|session| session.model.is_none()) || !crate::pickers::personal_provider(provider))
             .unwrap_or(("", "", ""));
         let variant = pk.resolve_variant_ref(
             agent,

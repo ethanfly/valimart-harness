@@ -158,7 +158,7 @@ describe("find", () => {
 test("Find highlights prompts and markdown, moves between matches, and clears on close", async () => {
   const sessionID = "ses_find"
   const location = { directory, project: { id: "project", directory, canonical: directory } }
-  const model = { providerID: "demo", id: "model" }
+  const model = { providerID: "valimart", id: "model" }
   const filler = Array.from({ length: 16 }, (_, index) => ({
     id: `message-${String(index + 2).padStart(2, "0")}`,
     type: "user",
@@ -228,9 +228,9 @@ test("Find highlights prompts and markdown, moves between matches, and clears on
       if (url.pathname === `/api/session/${sessionID}/inbox`) return json({ data: [] })
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "demo", name: "Demo" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Demo" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Demo Model", variants: [] }] })
       return undefined
     },
   })
@@ -334,10 +334,7 @@ test("Find highlights prompts and markdown, moves between matches, and clears on
     type: "session.text.delta",
     data: { sessionID, assistantMessageID: "message-01a", ordinal: 0, delta: "\n\n```sh\necho typescript\n```" },
   })
-  await waitForHighlightedFrame(
-    app,
-    (frame) => frame.includes("Find · 1 of 2") && painted("typescript").length === 2,
-  )
+  await waitForHighlightedFrame(app, (frame) => frame.includes("Find · 1 of 2") && painted("typescript").length === 2)
   app.mockInput.pressEscape()
   await app.waitForFrame((frame) => frame.includes("Demo Model"))
   // A folded summary counts what it would show, and opens only while it holds the current match.

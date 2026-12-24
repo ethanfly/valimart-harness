@@ -425,10 +425,8 @@ impl App {
         changed |= done.transcript
             && (self.showing_transcript_directly(sid)
                 || (done.child_summary && self.shows_transcript(sid)));
-        if ty == "session.step.failed" {
-            if matches!(&*self.route, Route::Session { id, .. } if id.as_str() == sid) {
-                changed |= crate::rewind::limit_recall::recall_on_limit(self, sid, data);
-            }
+        if ty == "session.step.failed" && matches!(&*self.route, Route::Session { id, .. } if id.as_str() == sid) {
+            changed |= crate::rewind::limit_recall::recall_on_limit(self, sid, data);
         }
         if !sid.is_empty() {
             match ty {

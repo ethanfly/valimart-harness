@@ -27,6 +27,16 @@ pub mod knobs;
 pub mod manage;
 pub const GATEWAY_PROVIDER: &str = "valimart";
 
+pub fn personal_provider(id: &str) -> bool {
+    id.strip_prefix("valimart-custom-").is_some_and(|suffix| {
+        suffix.len() == 26 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
+}
+
+pub fn supported_provider(id: &str) -> bool {
+    id == GATEWAY_PROVIDER || personal_provider(id)
+}
+
 pub use opencode_ui::provider_mark as mark;
 pub mod menu;
 mod order;
@@ -688,7 +698,7 @@ impl Pickers {
 
     /// 旧会话可能保存公共模型，目录加载后还要排除已被网关下架的模型。
     pub fn accepts_selection(&self, model: &ModelRef) -> bool {
-        !model.id.is_empty() && model.provider == GATEWAY_PROVIDER && (!self.models_loaded() || self.is_model_available(model))
+        !model.id.is_empty() && supported_provider(&model.provider) && (!self.models_loaded() || self.is_model_available(model))
     }
 
     /// Whether `m` is currently listed in the loaded catalog for a connected provider.

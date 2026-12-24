@@ -68,7 +68,7 @@ pub trait PartsResolver {
         format!("Used {tools}")
     }
 
-    fn from_label(&self) -> &'static str {
+    fn sender_label(&self) -> &'static str {
         "From"
     }
 
@@ -244,7 +244,7 @@ impl Ctx<'_> {
             "say" => self.say(n, width),
             "tools" => text(self.r.used_tools(&p.text)).key(key).font(QUIET).color(t.faint).wrap(),
             "from" => row().key(key).w_full().gap(6.0).center_y()
-                .child(text(self.r.from_label()).font(QUIET).color(t.faint))
+                .child(text(self.r.sender_label()).font(QUIET).color(t.faint))
                 // 来源中的间隔点会把名称拆成正文和补充说明。这里显示完整名称，与复制的文字一致。
                 .child(text(n.words()).font(WHO).color(t.text).shrink().min_w(0.0).wrap())
                 .child(text("›").font(WHO).color(t.faint)),

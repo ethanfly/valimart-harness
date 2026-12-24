@@ -18,7 +18,7 @@ const reply = {
   type: "assistant",
   id: "msg_reply",
   agent: "build",
-  model: { providerID: "fixture", id: "fixture" },
+  model: { providerID: "valimart", id: "fixture" },
   finish: "stop",
   time: { created: 2, completed: 3 },
   content: [{ type: "text", text: "Answered" }],
@@ -52,9 +52,12 @@ async function redo(input: { beforeRedo?: string; afterRedo?: string }) {
       if (url.pathname === `/api/session/${session.id}/permission`) return json({ data: [] })
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "fixture", name: "Fixture" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Fixture" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "fixture", providerID: "fixture", name: "Fixture Model", variants: [] }] })
+        return json({
+          location,
+          data: [{ id: "fixture", providerID: "valimart", name: "Fixture Model", variants: [] }],
+        })
       if (url.pathname === `/api/session/${session.id}/message`) return json({ data: [reply, ask], cursor: {} })
       if (url.pathname === PROMPT) {
         const body = await request.json()

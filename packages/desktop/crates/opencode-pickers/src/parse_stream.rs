@@ -116,7 +116,7 @@ impl<'de> Visitor<'de> for ProvidersVisitor {
         let (mut names, mut integrations) = (HashMap::new(), HashMap::new());
         let mut order = Vec::with_capacity(seq.size_hint().unwrap_or(0));
         while let Some(p) = seq.next_element::<WireProvider>()? {
-            let Some(id) = p.id.filter(|id| id == super::GATEWAY_PROVIDER) else { continue };
+            let Some(id) = p.id.filter(|id| super::supported_provider(id)) else { continue };
             if let Some(name) = p.name && !name.is_empty() && name != id { names.insert(id.clone(), name); }
             if let Some(integration) = p.integration_id && !integration.is_empty() {
                 integrations.insert(id.clone(), integration);
@@ -176,7 +176,7 @@ impl<'de> Visitor<'de> for AgentsVisitor {
                 while let Some(a) = seq.next_element::<WireAgent>()? {
                     if a.subagent || a.hidden { continue; }
                     let Some(id) = a.id.or(a.name) else { continue };
-                    if let Some(model) = a.model.filter(|m| m.provider == super::GATEWAY_PROVIDER) { agent_models.insert(id.clone(), model); }
+                    if let Some(model) = a.model.filter(|m| super::supported_provider(&m.provider)) { agent_models.insert(id.clone(), model); }
                     list.push(id);
                 }
             }
@@ -620,7 +620,7 @@ impl<'de> Visitor<'de> for ModelsVisitor<'_> {
 
         while let Some(entry) = seq.next_element_seed(WireModelSeed(fixture))? {
             // 旧服务可能返回混合目录，过滤必须早于生成分组、收藏和搜索索引。
-            if !fixture && entry.provider_id.as_deref() != Some(super::GATEWAY_PROVIDER) { continue; }
+            if !fixture && !entry.provider_id.as_deref().is_some_and(super::supported_provider) { continue; }
             let speed = entry.exp_speed.or(entry.top_speed).flatten();
             let promotion = entry.exp_promotion.or(entry.top_promotion).flatten();
             let family_arc = entry.family.as_deref().map(|fam| {

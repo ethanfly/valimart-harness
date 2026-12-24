@@ -282,7 +282,23 @@ function createFixtureStore(context: Plugin.Context): ValimartStore {
     }
   }
 
+  const endpoints = new Map<string, Valimart.Endpoint>()
   const rpc = {
+    endpoints: async (input: Valimart.EndpointRequest) => {
+      if (input.action === "delete") endpoints.delete(input.id)
+      if (input.action === "save") {
+        const id = input.id ?? "valimart-custom-" + crypto.randomUUID().replaceAll("-", "").slice(0, 26)
+        endpoints.set(id, {
+          id,
+          name: input.name,
+          protocol: input.protocol,
+          baseURL: input.baseURL,
+          models: input.models,
+          hasKey: !input.clearKey && Boolean(input.apiKey || endpoints.get(id)?.hasKey),
+        })
+      }
+      return { ok: true, items: Array.from(endpoints.values()) }
+    },
     status: async () => {
       await wait(50)
       return current()

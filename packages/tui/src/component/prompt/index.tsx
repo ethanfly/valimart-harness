@@ -351,7 +351,7 @@ export function Prompt(props: PromptProps) {
   function promptModelWarning() {
     toast.show({
       variant: "warning",
-      message: tuiText("Sign in to the company gateway with /valimart and select a model."),
+      message: tuiText("Use /valimart to sign in or add a model endpoint."),
       duration: 3000,
     })
   }

@@ -130,12 +130,18 @@ sessions, CLI commands and plugin manifests keep working.
   follow the interface language. Keep theme IDs searchable, preserve custom
   names, retain the original error reference and never translate pasted data.
 - With both a gateway and an unrelated provider in a terminal session, the
-  model menu only lists gateway models. A translated variant remains searchable
+  model menu only lists gateway models and saved personal endpoints. A translated variant remains searchable
   by ID. Changing the selection while a command is in flight must preserve its
   original agent, model, variant and arguments.
 - Verify both language choices, phrase parameters, narrow and wide terminals,
   command palette access and the unchanged settings IDs. Run package checks
   and launch a temporary terminal session isolated from employee profiles.
+- Resolve user themes in the Valimart configuration directory. Project themes
+  use the same compatibility order as project configuration, with a Valimart
+  file taking precedence over a legacy theme of the same name at each level.
+  Each mounted terminal owns its selected theme, readiness and error listener.
+  A late discovery from a closed renderer must not replace another renderer's
+  theme or consume its error. Verify invalid themes, refresh and restored drafts.
 
 ## Help and feedback boundary
 

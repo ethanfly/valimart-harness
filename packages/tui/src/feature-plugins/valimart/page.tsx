@@ -1,6 +1,7 @@
+import type { Valimart } from "@opencode/schema/valimart"
 import type { Plugin } from "@opencode/plugin/tui"
 import { TextAttributes } from "@opentui/core"
-import { createSignal, For, Match, onMount, Show, Switch } from "solid-js"
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { Spinner } from "../../component/spinner"
 import { useTheme } from "../../context/theme"
 import {
@@ -17,7 +18,16 @@ import {
 } from "./presentation"
 import type { ValimartStore } from "./store"
 
-export type ValimartTab = "overview" | "models" | "memory" | "tasks" | "notices" | "share" | "usage" | "settings"
+export type ValimartTab =
+  | "overview"
+  | "models"
+  | "memory"
+  | "tasks"
+  | "notices"
+  | "share"
+  | "usage"
+  | "settings"
+  | "endpoints"
 
 const TABS: ReadonlyArray<{ readonly id: ValimartTab; readonly label: string; readonly hint: string }> = [
   { id: "overview", label: "概览", hint: "网关与员工状态" },
@@ -28,6 +38,7 @@ const TABS: ReadonlyArray<{ readonly id: ValimartTab; readonly label: string; re
   { id: "share", label: "共享", hint: "共享技能 与 MCP" },
   { id: "usage", label: "用量", hint: "模型用量统计" },
   { id: "settings", label: "设置", hint: "网关地址与账号" },
+  { id: "endpoints", label: "模型端点", hint: "管理个人直连模型" },
 ]
 
 type Phase = "discovering" | "needs-origin" | "signed-out" | "ready" | "degraded"
@@ -175,6 +186,7 @@ async function loginFlow(context: Plugin.Context, store: ValimartStore) {
   const password = await context.ui.dialog.prompt({
     title: "登录 Valimart 公司网关",
     placeholder: "密码",
+    secure: true,
   })
   if (password === undefined) return
   const next = await store.run("登录公司网关", () => store.rpc.login({ account: account.trim(), password }))
@@ -1109,7 +1121,11 @@ function TasksSection(props: { context: Plugin.Context; store: ValimartStore }) 
   const bindAccount = async () => {
     const account = await props.context.ui.dialog.prompt({ title: "绑定禅道账号", placeholder: "禅道账号" })
     if (account === undefined) return
-    const password = await props.context.ui.dialog.prompt({ title: "绑定禅道账号", placeholder: "禅道密码" })
+    const password = await props.context.ui.dialog.prompt({
+      title: "绑定禅道账号",
+      placeholder: "禅道密码",
+      secure: true,
+    })
     if (password === undefined) return
     const result = await props.store.run(
       "绑定禅道账号",
@@ -1755,21 +1771,32 @@ function UsageSection(props: { context: Plugin.Context; store: ValimartStore }) 
   const [loading, setLoading] = createSignal(false)
   const [failure, setFailure] = createSignal<string>()
 
+  let request = 0
+  onCleanup(() => request++)
   const load = async (next = range()) => {
+    const current = ++request
     setLoading(true)
+    setData(undefined)
     setFailure(undefined)
     setRange(next)
-    const result = await props.store.run("读取模型用量", () => props.store.rpc.usage({ range: next }))
-    setLoading(false)
-    if (!result) {
-      setFailure(props.store.error() ?? "无法读取模型用量。")
-      return
+    try {
+      const result = await props.store.rpc.usage({ range: next })
+      if (current !== request) return
+      if (!result.ok) {
+        setFailure(result.message ?? `网关返回 ${result.status}。`)
+        return
+      }
+      const value = result.data as UsageData | undefined
+      if (value?.state === "ready" && value.range !== next) {
+        setFailure("网关返回的统计范围不匹配，请刷新。")
+        return
+      }
+      setData(value ?? { state: "unavailable" })
+    } catch (cause) {
+      if (current === request) setFailure(cause instanceof Error ? cause.message : "无法读取模型用量。")
+    } finally {
+      if (current === request) setLoading(false)
     }
-    if (!result.ok) {
-      setFailure(result.message ?? `网关返回 ${result.status}。`)
-      return
-    }
-    setData((result.data as UsageData | undefined) ?? { state: "unavailable" })
   }
 
   const cycle = () => {
@@ -1904,6 +1931,175 @@ function UsageSection(props: { context: Plugin.Context; store: ValimartStore }) 
             </box>
           </scrollbox>
         )}
+      </Show>
+    </box>
+  )
+}
+
+function EndpointsSection(props: { context: Plugin.Context; store: ValimartStore }) {
+  const theme = useTheme()
+  const [items, setItems] = createSignal<readonly Valimart.Endpoint[]>([])
+  const [failure, setFailure] = createSignal<string>()
+  const [busy, setBusy] = createSignal(false)
+  const dialog = props.context.ui.dialog
+  const request = async (input: Valimart.EndpointRequest) => {
+    if (busy()) return
+    setBusy(true)
+    setFailure(undefined)
+    const result = await props.store.run("模型端点", () => props.store.rpc.endpoints(input))
+    setBusy(false)
+    if (result) setItems(result.items)
+    if (!result?.ok) {
+      setFailure(result?.message ?? "暂时无法连接端点设置，请刷新重试。")
+      return
+    }
+    if (input.action !== "list")
+      props.store.toast(input.action === "save" ? "已保存模型端点。" : "已删除模型端点。", "success")
+  }
+  const refresh = () => request({ action: "list" })
+  const edit = async (item?: Valimart.Endpoint) => {
+    if (busy()) return
+    const name = await dialog.prompt({ title: "端点名称", value: item?.name, placeholder: "例如，本地推理服务" })
+    if (name === undefined) return
+    const protocol = await dialog.select<Valimart.EndpointConfig["protocol"]>({
+      title: "请求协议",
+      current: item?.protocol ?? "chat-completions",
+      options: [
+        { title: "OpenAI · Chat Completions", value: "chat-completions" },
+        { title: "OpenAI · Responses", value: "responses" },
+        { title: "Anthropic · Messages", value: "messages" },
+      ],
+    })
+    if (!protocol) return
+    const baseURL = await dialog.prompt({
+      title: "API 基础地址",
+      value: item?.baseURL,
+      placeholder: "https://api.example.com/v1",
+    })
+    if (baseURL === undefined) return
+    if (
+      /^http:\/\//i.test(baseURL.trim()) &&
+      !(await dialog.confirm({
+        title: "使用 HTTP 连接？",
+        message: "HTTP 不加密传输内容和密钥，建议使用 HTTPS。",
+      }))
+    )
+      return
+    const models = await dialog.prompt({
+      title: "模型 ID，用逗号分隔",
+      value: item?.models.join(", "),
+      placeholder: "model-a, org/model-b",
+    })
+    if (models === undefined) return
+    const mode = item?.hasKey
+      ? await dialog.select({
+          title: "API 密钥",
+          options: [
+            { title: "保留现有密钥", value: "keep" },
+            { title: "替换密钥", value: "replace" },
+            { title: "清除密钥", value: "clear" },
+          ],
+        })
+      : "replace"
+    if (!mode) return
+    const apiKey =
+      mode === "replace"
+        ? await dialog.prompt({ title: "API 密钥", placeholder: "无密钥服务可留空", secure: true })
+        : ""
+    if (apiKey === undefined) return
+    await request({
+      action: "save",
+      id: item?.id,
+      name,
+      baseURL,
+      protocol,
+      models: models.split(/[,，]/),
+      apiKey: apiKey.trim() || undefined,
+      clearKey: mode === "clear",
+    })
+  }
+  const manage = async (item: Valimart.Endpoint) => {
+    const action = await dialog.select({
+      title: item.name,
+      options: [
+        { title: "编辑端点", value: "edit" },
+        { title: "删除端点", value: "delete" },
+      ],
+    })
+    if (action === "edit") return edit(item)
+    if (
+      action !== "delete" ||
+      !(await dialog.confirm({
+        title: "删除「" + item.name + "」？",
+        message: "移除端点、密钥和模型。历史会话将保留。",
+      }))
+    )
+      return
+    await request({ action: "delete", id: item.id })
+  }
+  const choose = async () => {
+    if (!items().length) return
+    const id = await dialog.select({
+      title: "管理端点",
+      options: items().map((item) => ({ title: item.name, value: item.id, description: item.baseURL })),
+    })
+    const item = items().find((entry) => entry.id === id)
+    if (item) await manage(item)
+  }
+  onMount(() => void refresh())
+  props.context.keymap.layer(() => ({
+    commands: [
+      { bind: "a", title: "添加端点", run: () => void edit() },
+      { bind: "e", title: "管理端点", run: () => void choose() },
+      { bind: "r", title: "刷新端点", run: () => void refresh() },
+    ],
+  }))
+  return (
+    <box flexGrow={1} padding={1} gap={1} minHeight={0}>
+      <SectionHeader title="模型端点" subtitle="直连服务将收到会话、工具结果和已召回的记忆。请只添加可信端点。" />
+      <box flexDirection="row" columnGap={2} flexWrap="wrap">
+        <box onMouseUp={() => void edit()}>
+          <KeyHint key="a" label="添加端点" />
+        </box>
+        <box onMouseUp={() => void choose()}>
+          <KeyHint key="e" label="管理" />
+        </box>
+        <box onMouseUp={() => void refresh()}>
+          <KeyHint key="r" label="刷新" />
+        </box>
+      </box>
+      <Show when={failure()}>{(message) => <ErrorState message={message()} />}</Show>
+      <Show when={!busy() && !failure() && !items().length}>
+        <EmptyState title="尚未添加个人端点" hint="添加后可用 /models 选择模型。" />
+      </Show>
+      <Show when={items().length > 0}>
+        <scrollbox flexGrow={1} contentOptions={{ gap: 1 }}>
+          <For each={items()}>
+            {(item) => (
+              <box
+                border
+                borderStyle="rounded"
+                borderColor={theme.border.base}
+                paddingLeft={1}
+                paddingRight={1}
+                onMouseUp={() => void manage(item)}
+              >
+                <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
+                  {item.name}
+                </text>
+                <text fg={theme.text.muted} wrapMode="char">
+                  {item.baseURL}
+                </text>
+                <text fg={theme.text.muted}>
+                  {protocolLabel(item.protocol)} · {item.hasKey ? "已设密钥" : "无密钥"}
+                </text>
+                <text fg={theme.text.base} wrapMode="char">
+                  {item.models.join(" · ")}
+                </text>
+              </box>
+            )}
+          </For>
+        </scrollbox>
       </Show>
     </box>
   )
@@ -2119,6 +2315,9 @@ export function ValimartPage(props: { context: Plugin.Context; store: ValimartSt
             <Match when={tab() === "usage"}>
               <UsageSection context={props.context} store={props.store} />
             </Match>
+            <Match when={tab() === "endpoints"}>
+              <EndpointsSection context={props.context} store={props.store} />
+            </Match>
             <Match when={tab() === "settings"}>
               <SettingsSection context={props.context} store={props.store} />
             </Match>
@@ -2129,7 +2328,7 @@ export function ValimartPage(props: { context: Plugin.Context; store: ValimartSt
       <box flexDirection="row" justifyContent="space-between" paddingLeft={2} paddingRight={2} flexShrink={0} gap={2}>
         <box flexDirection="row" columnGap={2} flexWrap="wrap">
           <KeyHint key="←→" label="切换标签" />
-          <KeyHint key="1-8" label="直达" />
+          <KeyHint key="1-9" label="直达" />
           <KeyHint key="r" label="刷新当前页" />
         </box>
         <Show when={props.store.busy()}>

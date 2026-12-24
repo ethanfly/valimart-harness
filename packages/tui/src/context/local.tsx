@@ -1,3 +1,4 @@
+import { isPersonalProvider, isValimartProvider } from "@opencode/util/product"
 import { tuiText } from "../util/i18n"
 import { createStore } from "solid-js/store"
 import { dedupeWith } from "effect/Array"
@@ -45,8 +46,12 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const permission = usePermission()
     const location = useLocation()
 
-    const models = createMemo(() => data.location.model.list(location.ref)?.filter((m) => m.providerID === "valimart"))
-    const providers = createMemo(() => data.location.provider.list(location.ref)?.filter((p) => p.id === "valimart"))
+    const models = createMemo(() =>
+      data.location.model.list(location.ref)?.filter((m) => isValimartProvider(m.providerID)),
+    )
+    const providers = createMemo(() =>
+      data.location.provider.list(location.ref)?.filter((p) => isValimartProvider(p.id)),
+    )
 
     // Indexed because the model picker looks up every model, and catalogs such as OpenRouter's hold thousands.
     const modelIndex = createMemo(
@@ -219,7 +224,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           }
         }
 
-        const model = models()?.[0]
+        const model = models()?.find((item) => item.providerID === "valimart") ?? models()?.[0]
         if (!model) return undefined
         return {
           providerID: model.providerID,
@@ -297,6 +302,9 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           }
         }
         const model = newSessionModel()
+        // 登录失效或端点删除后，不把既有会话静默发送给另一个个人服务。
+        if (selected && model && isPersonalProvider(model.providerID) && model.providerID !== selected.providerID)
+          return
         return model && preferredSelection(model)
       }
 
@@ -419,7 +427,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (!value) {
             return {
               provider: "Valimart Harness",
-              model: tuiText("Select a company model"),
+              model: tuiText("Select model"),
               reasoning: false,
             }
           }

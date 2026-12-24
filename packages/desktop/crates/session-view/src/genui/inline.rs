@@ -103,7 +103,7 @@ impl<S: TimelineHost> PartsResolver for Resolver<'_, S> {
         opencode_i18n::t!("rune.genui.usedTools", tools = tools)
     }
 
-    fn from_label(&self) -> &'static str {
+    fn sender_label(&self) -> &'static str {
         opencode_i18n::t!("rune.genui.from")
     }
 

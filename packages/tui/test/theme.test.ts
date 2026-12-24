@@ -51,9 +51,7 @@ test("decodes native V2 themes lazily once", () => {
 })
 
 test("rejects invalid V2 themes when parsing", () => {
-  expect(() => parseTheme({ light: { categorical: [] } }, "invalid-v2")).toThrow(
-    "Invalid theme: invalid-v2",
-  )
+  expect(() => parseTheme({ light: { categorical: [] } }, "invalid-v2")).toThrow("Invalid theme: invalid-v2")
 })
 
 test("rejects invalid V1 themes when parsing", () => {
@@ -143,7 +141,12 @@ test("theme directories include global config before project directories", async
   await writeFile(path.join(global, "themes", "global.json"), JSON.stringify({ source: "global" }))
   await writeFile(path.join(project, ".opencode", "themes", "project.json"), JSON.stringify({ source: "project" }))
 
+  const current = path.join(project, ".valimart-harness", "themes")
+  await mkdir(current, { recursive: true })
+  await writeFile(path.join(project, ".opencode", "themes", "custom.json"), JSON.stringify({ source: "legacy" }))
+  await writeFile(path.join(current, "custom.json"), JSON.stringify({ source: "valimart" }))
   await expect(discoverThemes(configDirectories(global, project))).resolves.toEqual({
+    custom: { source: "valimart" },
     global: { source: "global" },
     project: { source: "project" },
   })

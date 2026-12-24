@@ -39,9 +39,9 @@ async function openContinue(args: TuiInput["args"], fetch?: FetchHandler) {
       }
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "demo", name: "Demo" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Demo" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Demo Model", variants: [] }] })
       if (url.pathname === "/api/session" && request.method === "POST") {
         created++
         return json({ data: session("ses_unexpected") })

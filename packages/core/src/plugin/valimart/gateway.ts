@@ -3,6 +3,8 @@ export * as Gateway from "./gateway.js"
 import type { Valimart } from "@opencode/schema/valimart"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { Context, Effect, Layer, Semaphore } from "effect"
+import { Credential } from "../../credential.js"
+import { makeEndpoints } from "./endpoints.js"
 import type { GatewayEmployee, ModelCatalog, ShareConfig } from "./client.js"
 
 type Notice = { readonly id: number; readonly taskId?: number; readonly title?: string }
@@ -44,9 +46,11 @@ const make = Effect.gen(function* () {
         ),
       { discard: true },
     )
+  const endpoints = yield* makeEndpoints(() => publish("models"))
   let started = false
   return {
     state,
+    endpoints,
     connection,
     publish,
     subscribe: (listener: Listener) =>
@@ -65,4 +69,4 @@ const make = Effect.gen(function* () {
 
 export class Service extends Context.Service<Service, Effect.Success<typeof make>>()("@valimart/Gateway") {}
 
-export const node = makeGlobalNode({ service: Service, layer: Layer.effect(Service, make), deps: [] })
+export const node = makeGlobalNode({ service: Service, layer: Layer.effect(Service, make), deps: [Credential.node] })

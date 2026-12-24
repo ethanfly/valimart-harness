@@ -23,7 +23,15 @@ export const CredentialHandler = HttpApiBuilder.group(Api, "server.credential", 
         "credential.list",
         Effect.fnUntraced(function* () {
           const credential = yield* Credential.Service
-          return { data: entries(yield* credential.all()) }
+          const credentials = yield* credential.all()
+          // 工作台凭据仅供服务端请求使用，通用凭据面板不能读回员工令牌或个人端点密钥。
+          return {
+            data: entries(
+              credentials.filter(
+                (item) => item.integrationID !== "valimart.harness" && item.integrationID !== "valimart.endpoints",
+              ),
+            ),
+          }
         }),
       )
       .handle(

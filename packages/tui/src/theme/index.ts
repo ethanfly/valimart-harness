@@ -14,9 +14,6 @@ export { DEFAULT_THEMES, type Theme, type ThemeV1Json } from "./v1"
 
 export type ThemeDocumentSource = Record<string, unknown>
 
-let customThemes: Record<string, ThemeDocumentSource> = {}
-let systemTheme: ThemeDocumentSource | undefined
-const listeners = new Set<(themes: Record<string, ThemeDocumentSource>) => void>()
 const parsed = { current: new WeakMap<object, ThemeDocument>(), newDesigns: new WeakMap<object, ThemeDocument>() }
 type BothModes = ThemeDocument & {
   readonly light: ModeDefinition
@@ -37,27 +34,23 @@ export function getOpenCodeClassicTheme() {
   return opencodeClassicTheme
 }
 
-function listThemes(): Record<string, ThemeDocumentSource> {
+export function allThemes(
+  custom: Record<string, unknown> = {},
+  system?: ThemeDocumentSource,
+): Record<string, ThemeDocumentSource> {
   // Priority: defaults < custom files < generated system.
   const themes: Record<string, ThemeDocumentSource> = {
     ...DEFAULT_THEMES,
     opencode: getOpenCodeTheme(),
     "opencode-classic": getOpenCodeClassicTheme(),
-    ...customThemes,
+  }
+  for (const [name, source] of Object.entries(custom)) {
+    if (isThemeSource(source)) themes[name] = source
   }
   return {
     ...themes,
-    system: systemTheme ?? themes.system ?? themes.opencode,
+    system: system ?? themes.system ?? themes.opencode,
   }
-}
-
-function syncThemes() {
-  const themes = listThemes()
-  for (const listener of listeners) listener(themes)
-}
-
-export function allThemes() {
-  return listThemes()
 }
 
 export function isThemeSource(source: unknown): source is ThemeDocumentSource {
@@ -75,23 +68,6 @@ export function parseTheme(source: ThemeDocumentSource, name = "theme", options:
 
   cache.set(source, document)
   return document
-}
-
-export function subscribeThemes(listener: (themes: Record<string, ThemeDocumentSource>) => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function setCustomThemes(themes: Record<string, unknown>) {
-  customThemes = Object.fromEntries(
-    Object.entries(themes).filter((entry): entry is [string, ThemeDocumentSource] => isThemeSource(entry[1])),
-  )
-  syncThemes()
-}
-
-export function setSystemTheme(theme: ThemeDocumentSource | undefined) {
-  systemTheme = theme
-  syncThemes()
 }
 
 export function hasTheme(name: string) {

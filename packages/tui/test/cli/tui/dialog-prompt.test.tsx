@@ -17,6 +17,7 @@ const wait = until
 async function mountPrompt(input: {
   root: string
   keybinds: Partial<TuiKeybind.Keybinds>
+  secure?: boolean
   cursor?: Config.Info["cursor"]
   service?: Config.Interface
   onConfirm: (value: string) => void
@@ -46,7 +47,14 @@ async function mountPrompt(input: {
     function Prompt() {
       config = Config.useConfig()
       onCleanup(Keymap.use().mode.push("modal"))
-      return <DialogPrompt title="Rename Session" value="draft" onConfirm={input.onConfirm} />
+      return (
+        <DialogPrompt
+          title="Rename Session"
+          secure={input.secure}
+          value={input.secure ? undefined : "draft"}
+          onConfirm={input.onConfirm}
+        />
+      )
     }
 
     return (
@@ -86,6 +94,31 @@ async function mountPrompt(input: {
     },
   }
 }
+
+test("secure prompts mask input while preserving edits for submission", async () => {
+  await using tmp = await tmpdir()
+  const confirmed: string[] = []
+  const prompt = await mountPrompt({
+    root: tmp.path,
+    secure: true,
+    keybinds: {},
+    onConfirm: (value) => confirmed.push(value),
+  })
+  try {
+    await wait(() => prompt.app.renderer.currentFocusedEditor instanceof TextareaRenderable)
+    await prompt.app.mockInput.typeText("local.value")
+    await prompt.app.renderOnce()
+    expect(prompt.app.captureCharFrame()).not.toContain("local")
+    expect(prompt.app.captureCharFrame()).toContain("•••••")
+    prompt.app.mockInput.pressBackspace()
+    prompt.app.mockInput.pressArrow("left")
+    await prompt.app.mockInput.typeText("!")
+    prompt.app.mockInput.pressEnter()
+    expect(confirmed).toEqual(["local.val!u"])
+  } finally {
+    await prompt.cleanup()
+  }
+})
 
 test("dialog prompt submit wins when return is also input newline", async () => {
   await using tmp = await tmpdir()

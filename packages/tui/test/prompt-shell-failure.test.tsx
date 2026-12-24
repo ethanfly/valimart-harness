@@ -24,7 +24,7 @@ async function start(prefix: string) {
           projectID: "project",
           title: "Shell fixture",
           agent: "build",
-          model: { providerID: "demo", id: "model" },
+          model: { providerID: "valimart", id: "model" },
           location: { directory },
           cost: 0,
           tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
@@ -36,9 +36,9 @@ async function start(prefix: string) {
       return json({ data: [] })
     if (url.pathname === "/api/agent")
       return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-    if (url.pathname === "/api/provider") return json({ location, data: [{ id: "demo", name: "Demo" }] })
+    if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Demo" }] })
     if (url.pathname === "/api/model")
-      return json({ location, data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }] })
+      return json({ location, data: [{ id: "model", providerID: "valimart", name: "Demo Model", variants: [] }] })
     if (url.pathname === `/api/session/${sessionID}/shell`) {
       shell.resolve((await request.json()).command)
       return json({ message: "Shell unavailable" }, { status: 400 })

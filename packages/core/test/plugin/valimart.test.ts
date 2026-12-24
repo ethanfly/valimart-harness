@@ -377,7 +377,109 @@ it.live("verifies a manual gateway before changing the saved address or employee
   ),
 )
 
-it.live("limits the provider, model and default snapshots to the signed-in gateway", () =>
+it.live("publishes personal endpoints beside the gateway without sharing credentials", () =>
+  withGateway((origin) =>
+    withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
+      Effect.gen(function* () {
+        const providers = yield* Provider.Service
+        const models = yield* Model.Service
+        const client = yield* startPlugin
+        yield* eventually(client.status({}), (status) => status.phase === "signed-out")
+        const apiKey = crypto.randomUUID()
+        const endpoint = {
+          action: "save",
+          name: "Personal",
+          baseURL: "https://models.example.com/v1/chat/completions",
+          protocol: "chat-completions",
+          models: ["chat-1", "org/chat-2"],
+        } as const
+        expect((yield* client.endpoints({ action: "list" })).items).toEqual([])
+        const created = yield* client.endpoints({ ...endpoint, apiKey })
+        expect(created.ok).toBe(true)
+        expect(created.items).toHaveLength(1)
+        const saved = created.items[0]!
+        expect(saved).toMatchObject({ name: endpoint.name, baseURL: "https://models.example.com/v1", hasKey: true })
+        expect(JSON.stringify(created)).not.toContain(apiKey)
+        const personal = Provider.ID.make(saved.id)
+        expect(personal).toMatch(/^valimart-custom-[0-9A-Za-z]{26}$/)
+        expect((yield* providers.get(personal))?.settings).toMatchObject({ baseURL: saved.baseURL, apiKey })
+        expect((yield* models.default())?.providerID).toBe(personal)
+        expect((yield* models.available()).map((model) => String(model.id))).toEqual([...endpoint.models])
+        yield* client.login({ account: "alice", password: "right-password" })
+        expect((yield* models.default())?.providerID).toBe(Provider.ID.make("valimart"))
+        expect((yield* models.available()).filter((model) => model.id === "chat-1")).toHaveLength(2)
+        expect(JSON.stringify(yield* providers.get(personal))).not.toContain(sessionToken)
+        expect(JSON.stringify(yield* providers.get(Provider.ID.make("valimart")))).not.toContain(apiKey)
+        const altered = {
+          ...endpoint,
+          id: saved.id,
+          name: "Renamed",
+          models: ["revised"],
+          protocol: "responses",
+        } as const
+        const updated = yield* client.endpoints({ ...altered, baseURL: saved.baseURL })
+        expect(updated.items[0]).toMatchObject({ id: personal, name: altered.name, hasKey: true })
+        expect((yield* providers.get(personal))?.settings?.apiKey).toBe(apiKey)
+        expect(yield* models.get(personal, Model.ID.make("chat-1"))).toBeUndefined()
+        expect((yield* models.get(personal, Model.ID.make("revised")))?.package).toEndWith("/responses")
+        const moved = { ...altered, baseURL: "http://127.0.0.1:11434", protocol: "messages" } as const
+        expect((yield* client.endpoints(moved)).ok).toBe(false)
+        expect((yield* client.endpoints({ action: "list" })).items).toEqual(updated.items)
+        const replaced = yield* client.endpoints({ ...moved, clearKey: true })
+        expect(replaced.items[0]).toMatchObject({ baseURL: moved.baseURL + "/v1", hasKey: false })
+        expect((yield* providers.get(personal))?.settings?.apiKey).toBe(false)
+        expect((yield* models.get(personal, Model.ID.make("revised")))?.package).toEndWith("/anthropic-compatible")
+        yield* client.logout({})
+        expect((yield* providers.available()).map((provider) => provider.id)).toEqual([personal])
+        expect((yield* models.default())?.id).toBe(Model.ID.make("revised"))
+        expect((yield* client.endpoints({ action: "delete", id: saved.id })).items).toEqual([])
+        expect(yield* providers.available()).toEqual([])
+        expect(yield* models.available()).toEqual([])
+        expect((yield* client.endpoints({ ...endpoint, id: saved.id })).ok).toBe(false)
+      }),
+    ),
+  ),
+)
+
+it.live("rejects invalid endpoints without changing the model catalog or returning keys", () =>
+  withGateway((origin) =>
+    withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
+      Effect.gen(function* () {
+        const client = yield* startPlugin
+        const apiKey = crypto.randomUUID()
+        const endpoint = {
+          action: "save",
+          name: "Local",
+          baseURL: "https://service.example/v1",
+          protocol: "chat-completions",
+          models: ["chat"],
+          apiKey,
+        } as const
+        for (const invalid of [
+          { name: " " },
+          { baseURL: "file:///tmp/test" },
+          { baseURL: "https://user@service.example" },
+          { baseURL: "https://service.example?key=" + apiKey },
+          { baseURL: "https://service.example/#fragment" },
+          { baseURL: "https://service.example/v1/messages" },
+          { models: [] },
+          { models: ["chat", " chat "] },
+          { models: [" "] },
+          { models: ["input\r\noutput"] },
+          { id: "valimart" },
+          { apiKey: "invalid\nvalue" },
+        ]) {
+          const result = yield* client.endpoints({ ...endpoint, ...invalid })
+          expect(result).toMatchObject({ ok: false, items: [] })
+          expect(JSON.stringify(result)).not.toContain(apiKey)
+        }
+        expect((yield* client.endpoints({ action: "delete", id: "valimart" })).ok).toBe(false)
+      }),
+    ),
+  ),
+)
+
+it.live("rejects implicit and project-defined providers without a matching saved endpoint", () =>
   withGateway((origin) =>
     withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
       Effect.gen(function* () {
@@ -860,6 +962,29 @@ it.live("account switch invalidates pending automatic memory and context", () =>
     expect(context.system).toEqual([])
     yield* h.invoke("experimental.idle", { sessionID, background: [] })
     expect(h.requests).toHaveLength(1)
+  }),
+)
+
+it.live("keeps automatic memory and privacy exclusions for personal endpoint turns", () =>
+  Effect.gen(function* () {
+    const sessionID = "ses_personal"
+    const personal = memoryHarness()
+    yield* personal.attach
+    yield* personal.invoke("prompt", { sessionID, messageID: "msg_personal", prompt: { text: "查询记忆" } })
+    const context = { sessionID, model: { providerID: "valimart-custom-0123456789ABCDEFGHIJKLMNOP" }, system: [] }
+    yield* personal.invoke("context", context)
+    expect(context.system).toHaveLength(1)
+    expect(JSON.stringify(context.system)).toContain("部署流程")
+    yield* personal.invoke("experimental.idle", { sessionID, background: [] })
+    expect(personal.requests.map((request) => request.path)).toEqual([
+      "/desk/memory/automatic/recall",
+      "/desk/memory/automatic/turn",
+    ])
+    yield* personal.invoke("prompt", { sessionID, messageID: "msg_excluded", prompt: { text: "保密消息 #不记" } })
+    const excluded = { ...context, system: [] }
+    yield* personal.invoke("context", excluded)
+    expect(excluded.system).toEqual([])
+    expect(JSON.stringify(personal.requests)).not.toContain("保密消息")
   }),
 )
 

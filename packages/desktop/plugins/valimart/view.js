@@ -1514,7 +1514,11 @@ view.renderContent = function (env, compact) {
     if (!machine.signedIn(env.state.status)) return overviewView(env, compact)
     switch (env.state.tab) {
         case "models":
-            return modelsView(env)
+            return ui.col({ w: "full", gap: 14 }, [
+                ui.settingsRow({ title: env.I18n.T("endpoint.title"), description: env.I18n.T("endpoint.subtitle") },
+                    button(env.I18n.T("endpoint.add"), { key: "endpoint-manage", icon: "plus", onPress: () => env.actions.addEndpoint() })),
+                modelsView(env),
+            ])
         case "memory":
             return memoryView(env)
         case "tasks":

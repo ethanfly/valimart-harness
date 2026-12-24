@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { TextareaRenderable } from "@opentui/core"
 import { createAppFixture } from "./fixture/app"
 import { json } from "./fixture/tui-client"
 
@@ -43,26 +44,22 @@ async function launch(provider: { id: string; name: string; experimental?: { ide
   return { setup, prompts }
 }
 
-test("sends the prompt when the unavailable model's provider uses an identity, so the server asks for its sign-in", async () => {
-  const run = await launch({ id: "litellm", name: "LiteLLM", experimental: { identity: "acme" } })
+test.each([
+  { id: "litellm", name: "LiteLLM", experimental: { identity: "acme" } },
+  { id: "demo", name: "Demo" },
+  { id: "valimart", name: "Valimart" },
+])("preserves the draft and requests a company model when $name is unavailable", async (provider) => {
+  const run = await launch(provider)
   await using setup = run.setup
 
   await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("chat (unavailable)"))
+  await setup.waitForFrame(
+    (frame) => frame.includes("Select model") && setup.renderer.currentFocusedRenderable instanceof TextareaRenderable,
+  )
   await setup.mockInput.typeText("hello")
   setup.mockInput.pressEnter()
-  await setup.waitForFrame(() => run.prompts.length === 1)
-  expect(setup.captureCharFrame()).not.toContain("Model unavailable")
-})
-
-test("keeps an unavailable model's prompt when its provider uses no identity", async () => {
-  const run = await launch({ id: "demo", name: "Demo" })
-  await using setup = run.setup
-
-  await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("chat (unavailable)"))
-  await setup.mockInput.typeText("hello")
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("Model unavailable"))
+  await setup.waitForFrame((frame) => frame.includes("/valimart"))
+  expect(setup.captureCharFrame()).toContain("hello")
+  expect(setup.captureCharFrame()).not.toContain("/connect")
   expect(run.prompts).toEqual([])
 })

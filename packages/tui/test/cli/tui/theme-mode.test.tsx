@@ -78,6 +78,52 @@ test("uses an available mode while retaining the pinned preference", async () =>
   }
 })
 
+test("independent renderers keep their own palette, custom themes and errors", async () => {
+  const first = Promise.withResolvers<Record<string, unknown>>()
+  const second = Promise.withResolvers<Record<string, unknown>>()
+  const views = new Map<string, ReturnType<typeof useThemes>>()
+  const failures: string[] = []
+  const mount = async (name: string, mode: "dark" | "light", source: Promise<Record<string, unknown>>) => {
+    function Probe() {
+      const current = useThemes()
+      views.set(name, current)
+      current.onError((failure) => failures.push(name + "/" + failure.name))
+      return <text>{current.selected}</text>
+    }
+    const app = await testRender(
+      () => (
+        <ConfigProvider config={createTuiResolvedConfig({ theme: { name, mode } })}>
+          <ThemeProvider mode={mode} source={{ discover: () => source }}>
+            <Probe />
+          </ThemeProvider>
+        </ConfigProvider>
+      ),
+      { width: 20, height: 2 },
+    )
+    app.renderer.start()
+    return app.renderer
+  }
+  const left = await mount("invalid", "light", first.promise)
+  const right = await mount("custom", "dark", second.promise)
+  try {
+    second.resolve({ custom: structuredClone(opencodeSource) })
+    await wait(() => views.get("custom")?.ready === true)
+    expect(views.has("invalid")).toBe(false)
+    first.resolve({ invalid: { base: {}, light: {} } })
+    await wait(() => views.get("invalid")?.ready === true)
+    expect(failures).toEqual(["invalid/invalid"])
+    expect(views.get("invalid")?.selected).toBe("opencode")
+    expect(views.get("invalid")?.mode()).toBe("light")
+    expect(views.get("invalid")?.has("custom")).toBe(false)
+    expect(views.get("custom")?.selected).toBe("custom")
+    expect(views.get("custom")?.mode()).toBe("dark")
+    expect(views.get("custom")?.has("invalid")).toBe(false)
+  } finally {
+    left.destroy()
+    right.destroy()
+  }
+})
+
 test.each([
   ["schema", { base: {}, light: {} }],
   ["partial mode", { base: { text: { base: "#ffffff" } }, light: {} }],

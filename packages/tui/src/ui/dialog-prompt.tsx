@@ -18,6 +18,7 @@ export type DialogPromptAction = {
 }
 
 export type DialogPromptProps = {
+  secure?: boolean
   title: string
   size?: DialogSize
   /** Muted line below the title, under the "new-designs" experiment. */
@@ -39,6 +40,7 @@ export function DialogPrompt(props: DialogPromptProps) {
   const cursorStyle = useCursorStyle()
   const newDesigns = useNewDesigns()
   const [textareaTarget, setTextareaTarget] = createSignal<TextareaRenderable>()
+  const [mask, setMask] = createSignal("")
   let textarea: TextareaRenderable
 
   function confirm() {
@@ -160,21 +162,35 @@ export function DialogPrompt(props: DialogPromptProps) {
     >
       <box gap={1}>
         {props.description?.()}
-        <textarea
-          height={1}
-          wrapMode="none"
-          ref={(val: TextareaRenderable) => {
-            textarea = val
-            setTextareaTarget(val)
-          }}
-          initialValue={props.value}
-          placeholder={props.placeholder ?? tuiText("Enter text")}
-          placeholderColor={theme.text.muted}
-          textColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
-          focusedTextColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
-          cursorColor={props.busy ? theme.background.formfield.disabled : theme.text.base}
-          cursorStyle={cursorStyle()}
-        />
+        <box height={1}>
+          <Show when={props.secure}>
+            <text wrapMode="none" fg={mask() ? theme.text.formfield.base : theme.text.muted}>
+              {mask() || props.placeholder || tuiText("Enter text")}
+            </text>
+          </Show>
+          <textarea
+            height={1}
+            wrapMode="none"
+            ref={(val: TextareaRenderable) => {
+              textarea = val
+              setTextareaTarget(val)
+            }}
+            initialValue={props.secure ? "" : props.value}
+            selectable={!props.secure}
+            position={props.secure ? "absolute" : "relative"}
+            width="100%"
+            opacity={props.secure ? 0 : 1}
+            onContentChange={
+              props.secure ? () => setMask("•".repeat(Array.from(textarea.plainText).length)) : undefined
+            }
+            placeholder={props.placeholder ?? tuiText("Enter text")}
+            placeholderColor={theme.text.muted}
+            textColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
+            focusedTextColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
+            cursorColor={props.busy ? theme.background.formfield.disabled : theme.text.base}
+            cursorStyle={cursorStyle()}
+          />
+        </box>
         <Show when={props.busy}>
           <Spinner color={theme.text.muted}>{props.busyText ?? tuiText("Working…")}</Spinner>
         </Show>

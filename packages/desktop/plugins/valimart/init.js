@@ -1112,6 +1112,7 @@ module.exports = plugin.defineWindow((ctx) => {
         onDismiss: cleanupLoginDismiss,
     })
 
+    require("./endpoints")(ctx, env, { Server, Dialog, Layout, Toast })
     require("./task-draft")(ctx, env, { Server, Dialog, Layout, Toast })
 
     actions.legacy = async (type, field) => {

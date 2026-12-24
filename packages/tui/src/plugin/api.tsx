@@ -405,6 +405,7 @@ export function createDialogApi(
               description={options.description ? () => <text>{options.description}</text> : undefined}
               placeholder={options.placeholder}
               value={options.value}
+              secure={options.secure}
               onConfirm={(value) => {
                 done(value)
                 api.clear()

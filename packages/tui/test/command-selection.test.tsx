@@ -79,7 +79,7 @@ test("custom commands commit the captured agent, model and variant before execut
     // 上游测试里的非网关模型会被产品过滤。用真实提供商 ID 走选择流程，同时保留一个不应出现的干扰项。
     const models = await setup.waitForFrame(
       (frame) =>
-        frame.includes(chinese ? "公司模型" : "Company models") &&
+        frame.includes(chinese ? "选择模型" : "Select model") &&
         frame.includes("second model") &&
         setup.renderer.currentFocusedRenderable instanceof InputRenderable,
     )

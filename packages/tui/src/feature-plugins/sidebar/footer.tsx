@@ -1,3 +1,4 @@
+import { isValimartProvider } from "@opencode/util/product"
 import { tuiText } from "../../util/i18n"
 import { Plugin } from "@opencode/plugin/tui"
 import { createMemo, Show } from "solid-js"
@@ -16,7 +17,9 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
     if (dimensions().height < 22) return false
     const location = session()?.location ?? props.context.location
     const models = props.context.data.location.model.list(location)
-    return !onboarding.dismissed && models !== undefined && !models.some((model) => model.providerID === "valimart")
+    return (
+      !onboarding.dismissed && models !== undefined && !models.some((model) => isValimartProvider(model.providerID))
+    )
   })
 
   return (
@@ -51,7 +54,7 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
               ✕
             </text>
           </box>
-          <text fg={props.context.theme.text.muted}>{tuiText("Sign in to load your company models.")}</text>
+          <text fg={props.context.theme.text.muted}>{tuiText("Sign in or add a model endpoint.")}</text>
           <box
             id="sidebar.footer.getting-started.connect"
             flexDirection="row"
@@ -59,7 +62,7 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
             justifyContent="space-between"
             onMouseUp={() => props.context.keymap.dispatch("valimart.open")}
           >
-            <text fg={props.context.theme.text.base}>{tuiText("Company gateway")}</text>
+            <text fg={props.context.theme.text.base}>{tuiText("Model settings")}</text>
             <text fg={props.context.theme.text.muted}>/valimart</text>
           </box>
         </box>

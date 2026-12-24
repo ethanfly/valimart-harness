@@ -1,8 +1,13 @@
+import { LEGACY_PROJECT_CONFIG_DIRECTORY, PROJECT_CONFIG_DIRECTORY } from "@opencode/util/product"
 import path from "node:path"
 import { stat } from "node:fs/promises"
 
 export function configDirectories(config: string, cwd: string) {
-  return [...new Set([config, ...ancestors(cwd).map((directory) => path.join(directory, ".opencode"))])]
+  const project = ancestors(cwd).flatMap((directory) => [
+    path.join(directory, LEGACY_PROJECT_CONFIG_DIRECTORY),
+    path.join(directory, PROJECT_CONFIG_DIRECTORY),
+  ])
+  return [...new Set([config, ...project])]
 }
 
 export function projectConfigDirectories(project: string, cwd: string) {

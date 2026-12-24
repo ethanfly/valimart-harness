@@ -18,7 +18,7 @@ const reply = (id: string, text: string, created: number) => ({
   type: "assistant",
   id,
   agent: "build",
-  model: { providerID: "fixture", id: "fixture" },
+  model: { providerID: "valimart", id: "fixture" },
   finish: "stop",
   time: { created, completed: created },
   content: [{ type: "text", text }],
@@ -47,9 +47,12 @@ test("a staged revert at a queued prompt keeps the replies delivered before it",
       if (url.pathname === `/api/session/${session.id}/message`) return json({ data: messages, cursor: {} })
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "fixture", name: "Fixture" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Fixture" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "fixture", providerID: "fixture", name: "Fixture Model", variants: [] }] })
+        return json({
+          location,
+          data: [{ id: "fixture", providerID: "valimart", name: "Fixture Model", variants: [] }],
+        })
       return undefined
     },
   })

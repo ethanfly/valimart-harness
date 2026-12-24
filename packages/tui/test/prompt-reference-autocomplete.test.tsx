@@ -8,7 +8,7 @@ const session = {
   title: "Reference completion",
   projectID: "proj_test",
   agent: "build",
-  model: { providerID: "demo", id: "model" },
+  model: { providerID: "valimart", id: "model" },
   location: { directory },
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
@@ -63,11 +63,11 @@ async function mount(options?: {
           data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }],
         })
       if (url.pathname === "/api/provider")
-        return json({ location: defaultLocation, data: [{ id: "demo", name: "Demo" }] })
+        return json({ location: defaultLocation, data: [{ id: "valimart", name: "Demo" }] })
       if (url.pathname === "/api/model")
         return json({
           location: defaultLocation,
-          data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }],
+          data: [{ id: "model", providerID: "valimart", name: "Demo Model", variants: [] }],
         })
       if (url.pathname === "/api/reference") {
         if (options?.referencesDelay) await options.referencesDelay

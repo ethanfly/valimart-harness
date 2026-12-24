@@ -566,7 +566,7 @@ async function createSessionFixture(
     projectID: "proj_panel",
     location: { directory },
     agent: "build",
-    model: { providerID: "fixture", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 12 },
@@ -619,8 +619,8 @@ async function createSessionFixture(
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "fixture", name: "Model", variants: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "fixture", name: "Fixture" }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Model", variants: [] }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Fixture" }] })
       if (url.pathname === "/api/vcs") return json({ location, data: { branch: { current: "panel", default: "v2" } } })
       if (url.pathname === "/api/vcs/base") {
         requests.base.push(url)

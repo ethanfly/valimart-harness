@@ -8,15 +8,7 @@ import {
   type ResolvedTheme,
   type SurfaceName,
 } from "@opencode/theme/tui"
-import {
-  allThemes,
-  hasTheme,
-  parseTheme,
-  setCustomThemes,
-  setSystemTheme,
-  subscribeThemes,
-  type ThemeDocumentSource,
-} from "../theme"
+import { allThemes, hasTheme, parseTheme, getOpenCodeTheme, type ThemeDocumentSource } from "../theme"
 import { generateSystem, terminalMode } from "../theme/system"
 import { discoverThemes } from "../theme/discovery"
 import { createComponentTheme, type ComponentTheme } from "../theme/component"
@@ -30,7 +22,7 @@ import {
   type Accessor,
   type ParentProps,
 } from "solid-js"
-import { createStore, produce } from "solid-js/store"
+import { createStore } from "solid-js/store"
 import { createSimpleContext } from "./helper"
 import { useConfig, useNewDesigns } from "../config"
 import { useStorageOptional } from "./storage"
@@ -67,8 +59,6 @@ function createThemeErrors() {
   }
 }
 
-const themeErrors = createThemeErrors()
-
 export type ThemeSource = Readonly<{
   discover(): Promise<Record<string, unknown>>
   subscribeRefresh?(refresh: () => void): () => void
@@ -97,7 +87,7 @@ type Themes = {
   current: ComponentTheme
   currentTokens: Accessor<ResolvedTheme>
   readonly selected: string
-  all: typeof allThemes
+  all: Accessor<ReturnType<typeof allThemes>>
   has: typeof hasTheme
   currentSyntax: Accessor<SyntaxStyle>
   mode: Accessor<"dark" | "light">
@@ -119,16 +109,6 @@ type ThemeContextValue = {
   readonly ready: boolean
 }
 
-const [store, setStore] = createStore<State>({
-  mode: "dark",
-  lock: undefined,
-  active: "opencode",
-  ready: false,
-})
-const [themeSources, setThemeSources] = createSignal(allThemes())
-
-subscribeThemes(setThemeSources)
-
 const themeContext = createSimpleContext({
   name: "Theme",
   init: (props: { mode: "dark" | "light"; source: ThemeSource }): ThemeContextValue => {
@@ -139,16 +119,20 @@ const themeContext = createSimpleContext({
     const themes = props.source
     const cache = useStorageOptional()?.store<{ colors?: TerminalColors }>("system-theme", { initial: {} })
 
-    setStore(
-      produce((draft) => {
-        const lock = config.theme?.mode === "dark" || config.theme?.mode === "light" ? config.theme.mode : undefined
-        const mode = lock ?? renderer.themeMode ?? props.mode
-        draft.mode = mode
-        draft.lock = lock
-        draft.active = config.theme?.name || "opencode"
-        draft.ready = false
-      }),
-    )
+    const initial = config.theme?.mode
+    const lock = initial === "dark" || initial === "light" ? initial : undefined
+    const [store, setStore] = createStore<State>({
+      mode: lock ?? renderer.themeMode ?? props.mode,
+      lock,
+      active: config.theme?.name || "opencode",
+      ready: false,
+    })
+    const themeErrors = createThemeErrors()
+    const [custom, setCustom] = createSignal<Record<string, unknown>>({})
+    const [system, setSystemTheme] = createSignal<ThemeDocumentSource>()
+    const available = createMemo(() => allThemes(custom(), system()))
+    let disposed = false
+    let revision = 0
 
     createEffect(
       on(
@@ -172,22 +156,22 @@ const themeContext = createSimpleContext({
       if (mode === "system" && store.lock !== undefined) free(false)
     })
 
-    function syncCustomThemes() {
-      return themes
-        .discover()
-        .then((themes) => {
-          setCustomThemes(themes)
-        })
-        .catch(() => setStore("active", "opencode"))
+    async function syncCustomThemes() {
+      const current = ++revision
+      try {
+        const found = await themes.discover()
+        if (!disposed && current === revision) setCustom(found)
+      } catch {
+        if (!disposed && current === revision) setStore("active", "opencode")
+      } finally {
+        if (!disposed && current === revision && !store.ready) {
+          tokens()
+          setStore("ready", true)
+        }
+      }
     }
 
-    onMount(() => {
-      // Terminal palette queries serialize with frame output. First paint uses the cached palette or built-in fallback.
-      void syncCustomThemes().finally(() => {
-        tokens()
-        setStore("ready", true)
-      })
-    })
+    onMount(() => void syncCustomThemes())
 
     const cachedPalette = cache?.[0].colors
     let palette = usablePalette(cachedPalette) ? cachedPalette : undefined
@@ -198,12 +182,11 @@ const themeContext = createSimpleContext({
       const mode = store.lock ?? renderer.themeMode ?? terminalMode(palette) ?? store.mode
       if (store.mode !== mode) setStore("mode", mode)
       applyPalette()
-    } else setSystemTheme(undefined)
+    }
 
     let canProbe = false
     let probing = false
     let queued = false
-    let disposed = false
     // OpenTUI emits palette for each query result and again for a reply that arrives after its query ended.
     const handlePalette = (colors: TerminalColors) => {
       if (disposed || !usablePalette(colors)) return
@@ -307,7 +290,6 @@ const themeContext = createSimpleContext({
       themeRefreshTimeouts.length = 0
     })
 
-    const available = themeSources
     // "opencode2" was the new theme's name before it became "opencode".
     const alias = (name: string) => (name === "opencode2" && !available().opencode2 ? "opencode" : name)
     const has = (name: string) => Boolean(name) && available()[alias(name)] !== undefined
@@ -323,7 +305,7 @@ const themeContext = createSimpleContext({
         if (name === "opencode") throw error
         themeErrors.emit(name, error)
         setStore("active", "opencode")
-        return loadTheme(sources.opencode, "opencode", store.mode, newDesigns())
+        return loadTheme(getOpenCodeTheme(), "opencode", store.mode, newDesigns())
       }
     })
     const modes = () => selected().modes

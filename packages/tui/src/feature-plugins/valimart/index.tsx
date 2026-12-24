@@ -58,7 +58,7 @@ export default Plugin.define({
             {
               id: "valimart.open",
               title: "Valimart 公司工作台",
-              description: "员工登录、公司模型、KRouter 记忆、禅道任务、共享配置与用量",
+              description: "员工登录、公司模型、个人端点、KRouter 记忆、禅道任务、共享配置与用量",
               group: "Valimart",
               slash: { name: "valimart" },
               palette: true,

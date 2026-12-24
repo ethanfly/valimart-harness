@@ -1,11 +1,8 @@
-import { expect, spyOn, test } from "bun:test"
-import { EmbeddedTerminalRenderable, type Renderable } from "@opentui/core"
+import { expect, test } from "bun:test"
+import { EmbeddedTerminalRenderable } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { Effect, FileSystem } from "effect"
 import { Global } from "@opencode/util/global"
-import * as Open from "@opencode/util/open"
-import { waitForGoUpsellConnect } from "../src/component/dialog-go-upsell"
-import { GoUpsellArtRenderable } from "../src/component/go-upsell-art"
 import { SimulationRenderer } from "@opencode/simulation/frontend/renderer"
 import path from "node:path"
 import { Writable } from "node:stream"
@@ -256,7 +253,7 @@ test("SIGHUP clears title and disposes scoped resources once", async () => {
   })
   const setTitle = setup.renderer.setTerminalTitle.bind(setup.renderer)
   setup.renderer.setTerminalTitle = (title) => {
-    if (title === "OpenCode") started()
+    if (title === "Valimart Harness") started()
     setTitle(title)
   }
   const listeners = new Set(process.listeners("SIGHUP"))
@@ -304,8 +301,8 @@ test("session lifecycle updates the terminal title and prints the epilogue after
   })
   const setTitle = setup.renderer.setTerminalTitle.bind(setup.renderer)
   setup.renderer.setTerminalTitle = (title) => {
-    if (title === "OC | Demo session") initialTitle()
-    if (title === "OC | Renamed session") renamedTitle()
+    if (title === "Valimart | Demo session") initialTitle()
+    if (title === "Valimart | Renamed session") renamedTitle()
     setTitle(title)
   }
   const events = createEventStream()
@@ -369,7 +366,7 @@ test("session lifecycle updates the terminal title and prints the epilogue after
     await task
 
     expect(stdout).toContain("Renamed session")
-    expect(stdout).toContain("opencode -s dummy")
+    expect(stdout).toContain("valimart -s dummy")
     expect(promptRequests).toBe(0)
   } finally {
     process.stdout.write = originalWrite
@@ -387,7 +384,7 @@ test("session title generated while an untitled session is loading remains visib
   const generatedTitle = Promise.withResolvers<void>()
   setup.renderer.setTerminalTitle = (title) => {
     titles.push(title)
-    if (title === "OC | Generated title") generatedTitle.resolve()
+    if (title === "Valimart | Generated title") generatedTitle.resolve()
     setTitle(title)
   }
   const sessionRequested = Promise.withResolvers<void>()
@@ -455,9 +452,9 @@ test("session title generated while an untitled session is loading remains visib
     ])
     await Bun.sleep(20)
 
-    const generated = titles.lastIndexOf("OC | Generated title")
+    const generated = titles.lastIndexOf("Valimart | Generated title")
     expect(generated).toBeGreaterThan(-1)
-    expect(titles.slice(generated + 1)).not.toContain("OpenCode")
+    expect(titles.slice(generated + 1)).not.toContain("Valimart Harness")
     setup.renderer.destroy()
     await task
   } finally {
@@ -553,7 +550,7 @@ test("automatic rename refreshes the displayed title before settling, even witho
     projectID: "project",
     location: { directory },
     agent: "build",
-    model: { providerID: "provider", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
@@ -569,8 +566,8 @@ test("automatic rename refreshes the displayed title before settling, even witho
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "provider", name: "Model", variants: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "provider", name: "Provider" }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Model", variants: [] }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Provider" }] })
       if (url.pathname === "/api/session") return json({ data: [], cursor: {} })
       if (url.pathname === "/api/session/ses_rename" && request.method === "PATCH") {
         bodies.push(await request.json())
@@ -610,7 +607,7 @@ test.each([80, 120])("completes custom Markdown and ordinary fences in a session
     projectID: "project",
     location: { directory },
     agent: "build",
-    model: { providerID: "fixture", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 2 },
@@ -718,7 +715,7 @@ test("a finished compaction summary shows a last line that streaming would hold 
     projectID: "project",
     location: { directory },
     agent: "build",
-    model: { providerID: "fixture", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 1, updated: 2 },
@@ -767,7 +764,7 @@ test.each(["show", "hide"] as const)(
       projectID: "project",
       location: { directory },
       agent: "build",
-      model: { providerID: "fixture", id: "model" },
+      model: { providerID: "valimart", id: "model" },
       cost: 0,
       tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
       time: { created: 1, updated: 2 },
@@ -816,7 +813,10 @@ test.each(["show", "hide"] as const)(
     })
     await setup.waitForFrame((frame) => frame.includes("Answer text"))
     if (thinking === "hide") {
-      const row = setup.captureCharFrame().split("\n").findIndex((line) => line.includes("+ Thought"))
+      const row = setup
+        .captureCharFrame()
+        .split("\n")
+        .findIndex((line) => line.includes("+ Thought"))
       await setup.mockMouse.click(6, row)
     }
     await setup.waitForFrame((frame) => frame.includes("THOUGHT_START"))
@@ -832,7 +832,7 @@ test("keeps assistant footer metrics current after prepend, refresh, and revert"
     projectID: "project",
     location: { directory },
     agent: "build",
-    model: { providerID: "fixture", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 100, updated: 5000 },
@@ -971,7 +971,7 @@ test("session startup prompt is submitted exactly once", async () => {
     projectID: "project",
     location: { directory: cwd },
     agent: "build",
-    model: { providerID: "provider", id: "model" },
+    model: { providerID: "valimart", id: "model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
@@ -993,7 +993,7 @@ test("session startup prompt is submitted exactly once", async () => {
     if (url.pathname === "/api/model")
       return json({
         location,
-        data: [{ id: "model", providerID: "provider", name: "Model", variants: [] }],
+        data: [{ id: "model", providerID: "valimart", name: "Model", variants: [] }],
       })
     if (url.pathname === "/api/session/dummy/prompt") {
       bodies.push(await request.json())
@@ -1052,8 +1052,8 @@ test("home startup prompt is submitted exactly once", async () => {
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "provider", name: "Model", variants: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "provider", name: "Provider" }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Model", variants: [] }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Provider" }] })
       if (url.pathname === "/api/session" && request.method === "POST") {
         const input: unknown = await request.json()
         if (typeof input !== "object" || input === null) throw new Error("Expected a session input")
@@ -1110,8 +1110,8 @@ test.each([false, true])("uses the resolved launch directory for new prompts (fa
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "provider", name: "Remote Model", variants: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "provider", name: "Provider" }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Remote Model", variants: [] }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Provider" }] })
       if (url.pathname === "/api/session" && request.method === "POST") {
         const input: unknown = await request.json()
         if (typeof input !== "object" || input === null) throw new Error("Expected a session input")
@@ -1322,7 +1322,7 @@ test("new session inherits the active session model", async () => {
     projectID: "project",
     location: { directory: cwd },
     agent: "build",
-    model: { providerID: "provider", id: "session-model" },
+    model: { providerID: "valimart", id: "session-model" },
     cost: 0,
     tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
     time: { created: 0, updated: 0 },
@@ -1341,13 +1341,13 @@ test("new session inherits the active session model", async () => {
       if (url.pathname === "/api/session/dummy/permission") return json({ data: [] })
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "provider", name: "Provider" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Provider" }] })
       if (url.pathname === "/api/model")
         return json({
           location,
           data: [
-            { id: "home-model", providerID: "provider", name: "Home Model", variants: [] },
-            { id: "session-model", providerID: "provider", name: "Session Model", variants: [] },
+            { id: "home-model", providerID: "valimart", name: "Home Model", variants: [] },
+            { id: "session-model", providerID: "valimart", name: "Session Model", variants: [] },
           ],
         })
     },
@@ -1397,7 +1397,7 @@ test("keeps the prompt display stable while a new location catalog loads", async
       }
       if (url.pathname === "/api/provider") {
         if (requestedDirectory === target) await providerCatalog.promise
-        return json({ location, data: [{ id: "provider", name: "Provider" }] })
+        return json({ location, data: [{ id: "valimart", name: "Provider" }] })
       }
       if (url.pathname === "/api/model") {
         if (requestedDirectory === target) {
@@ -1409,7 +1409,7 @@ test("keeps the prompt display stable while a new location catalog loads", async
           data: [
             {
               id: requestedDirectory === target ? "target-model" : "source-model",
-              providerID: "provider",
+              providerID: "valimart",
               name: requestedDirectory === target ? "Target Model" : "Source Model",
               variants: [],
             },
@@ -1457,7 +1457,7 @@ test("keeps the prompt display stable while a new location catalog loads", async
     expect(agentSpan()?.fg.toInts()).toEqual(sourceAgentColor)
 
     catalog.resolve()
-    const resolved = await setup.waitForFrame((frame) => frame.includes("Build · Target Model provider"))
+    const resolved = await setup.waitForFrame((frame) => frame.includes("Build · Target Model valimart"))
     expect(resolved).not.toContain("Source Model")
 
     providerCatalog.resolve()
@@ -1502,10 +1502,10 @@ test("ctrl+c dismisses autocomplete and shell mode before exiting", async () => 
 
 test.skipIf(process.platform === "win32").each(["manual", "select"] as const)(
   "selection copy and pane management respect %s mode in the prompt and terminal pane",
-    async (copy) => {
-      await using state = await tmpdir()
-      const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true })
-      await setup.renderer.setupTerminal()
+  async (copy) => {
+    await using state = await tmpdir()
+    const setup = await createTestRenderer({ width: 100, height: 30, kittyKeyboard: true })
+    await setup.renderer.setupTerminal()
     setup.renderer.start()
     const ready = Promise.withResolvers<void>()
     const session = {
@@ -1660,57 +1660,54 @@ test.skipIf(process.platform === "win32").each(["manual", "select"] as const)(
   },
 )
 
-test.each([100])(
-  "execution failure keeps the empty session composer and draft usable at width %s",
-  async (width) => {
-    await using state = await tmpdir()
-    const session = {
-      id: "ses_failure",
-      projectID: "proj_test",
-      location: { directory },
-      title: "Failure fixture",
-      cost: 0,
-      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-      time: { created: 1, updated: 1 },
-    }
-    await using setup = await createAppFixture({
-      width,
-      state: state.path,
-      args: { sessionID: session.id },
-      config: { animations: false, tabs: { mode: "off" } },
-      fetch: (url) => {
-        if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-        if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-        if (url.pathname === `/api/session/${session.id}/message`) return json({ data: [], cursor: {} })
-        if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-          return json({ data: [] })
-        return undefined
-      },
-    })
-    await setup.ready
-    await setup.waitForFrame((frame) => frame.includes("commands"))
-    setup.mockInput.pressKey("u", { ctrl: true })
-    await setup.mockInput.typeText("Keep this draft")
-    await setup.waitForFrame((frame) => frame.includes("Keep this draft"))
-    setup.events.emit({
-      id: "evt_execution_failed",
-      created: 2,
-      type: "session.execution.failed",
-      durable: { aggregateID: session.id, seq: 1, version: 1 },
-      data: {
-        sessionID: session.id,
-        error: { type: "unknown", message: 'Plugin "broken-skills" failed during skill.transform.' },
-      },
-    })
-    await setup.waitForFrame((frame) => frame.includes("Session failed"))
-    expect(setup.captureCharFrame()).toContain("broken-skills")
-    expect(setup.captureCharFrame()).toContain("skill.transform")
-    expect(setup.captureCharFrame()).toContain("Keep this draft")
-    expect(setup.captureCharFrame()).not.toContain("Select directory")
-    await setup.mockInput.typeText(" intact")
-    await setup.waitForFrame((frame) => frame.includes("Keep this draft intact"))
-  },
-)
+test.each([100])("execution failure keeps the empty session composer and draft usable at width %s", async (width) => {
+  await using state = await tmpdir()
+  const session = {
+    id: "ses_failure",
+    projectID: "proj_test",
+    location: { directory },
+    title: "Failure fixture",
+    cost: 0,
+    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+    time: { created: 1, updated: 1 },
+  }
+  await using setup = await createAppFixture({
+    width,
+    state: state.path,
+    args: { sessionID: session.id },
+    config: { animations: false, tabs: { mode: "off" } },
+    fetch: (url) => {
+      if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
+      if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
+      if (url.pathname === `/api/session/${session.id}/message`) return json({ data: [], cursor: {} })
+      if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
+        return json({ data: [] })
+      return undefined
+    },
+  })
+  await setup.ready
+  await setup.waitForFrame((frame) => frame.includes("commands"))
+  setup.mockInput.pressKey("u", { ctrl: true })
+  await setup.mockInput.typeText("Keep this draft")
+  await setup.waitForFrame((frame) => frame.includes("Keep this draft"))
+  setup.events.emit({
+    id: "evt_execution_failed",
+    created: 2,
+    type: "session.execution.failed",
+    durable: { aggregateID: session.id, seq: 1, version: 1 },
+    data: {
+      sessionID: session.id,
+      error: { type: "unknown", message: 'Plugin "broken-skills" failed during skill.transform.' },
+    },
+  })
+  await setup.waitForFrame((frame) => frame.includes("Session failed"))
+  expect(setup.captureCharFrame()).toContain("broken-skills")
+  expect(setup.captureCharFrame()).toContain("skill.transform")
+  expect(setup.captureCharFrame()).toContain("Keep this draft")
+  expect(setup.captureCharFrame()).not.toContain("Select directory")
+  await setup.mockInput.typeText(" intact")
+  await setup.waitForFrame((frame) => frame.includes("Keep this draft intact"))
+})
 
 test.each([
   [44, true],
@@ -1820,929 +1817,13 @@ test("server plugin failures share one notice and use source names before an ID 
   expect(setup.captureCharFrame()).toContain("Open plugins")
 })
 
-test("free usage limit offers OpenCode Go once per 24h, transitions Subscribe to Connect Go, and restores focus", async () => {
-  await using state = await tmpdir()
-  const baseNow = 1_700_000_000_000
-  let currentNow = baseNow
-  using _now = spyOn(Date, "now").mockImplementation(() => currentNow)
-  const session = {
-    id: "ses_free_limit",
-    projectID: "proj_test",
-    location: { directory },
-    title: "Free limit",
-    agent: "build",
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  }
-  const model = { id: "big-pickle", providerID: "opencode" }
-  const freeModel = {
-    id: "big-pickle",
-    providerID: "opencode",
-    name: "Big Pickle",
-    status: "active",
-    cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
-    capabilities: { input: ["text"], output: ["text"], reasoning: false, toolCall: true, attachment: false },
-    limit: { context: 200_000, output: 8_192 },
-    variants: [],
-    time: { released: 1 },
-  }
-  const goModel = {
-    id: "glm-5-go",
-    providerID: "opencode-go",
-    name: "GLM-5 Go",
-    status: "active",
-    cost: [{ input: 1, output: 2, cache: { read: 0, write: 0 } }],
-    capabilities: { input: ["text"], output: ["text"], reasoning: false, toolCall: true, attachment: false },
-    limit: { context: 200_000, output: 8_192 },
-    variants: [],
-    time: { released: 2 },
-  }
-  // Go's catalog lists this one first, and Console serves it only to workspaces that allow Global regions, which
-  // onboarding never assumes.
-  const globalOnlyGoModel = { ...goModel, id: "deepseek-v4-pro", name: "DeepSeek V4 Pro" }
-  const error = {
-    type: "provider.free-limit",
-    message: "Free usage limit reached.",
-    status: 429,
-    // Console jitters a free-tier retry-after (3600-4500 s), so it is no reset time.
-    retryAfterMs: 3_700_000,
-  }
-  let authorized = false
-  let releaseOAuth!: () => void
-  const oauthGate = new Promise<void>((resolve) => {
-    releaseOAuth = resolve
-  })
-  const oauthRequests: unknown[] = []
-  const switchedModels: unknown[] = []
-  const resentPrompts: unknown[] = []
-  const promptResent = Promise.withResolvers<void>()
-  await using setup = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch: async (url, request) => {
-      const location = { directory, project: { id: "proj_test", directory, canonical: directory } }
-      if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-      if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-      if (url.pathname === "/api/agent")
-        return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider")
-        return json({
-          location,
-          data: [
-            { id: "opencode", name: "OpenCode Zen" },
-            ...(authorized ? [{ id: "opencode-go", integrationID: "opencode", name: "OpenCode Go" }] : []),
-          ],
-        })
-      if (url.pathname === "/api/model")
-        return json({
-          location,
-          data: authorized ? [globalOnlyGoModel, goModel, freeModel] : [freeModel],
-        })
-      if (url.pathname === "/api/integration")
-        return json({
-          location,
-          data: [
-            {
-              id: "opencode",
-              name: "OpenCode Console",
-              methods: [
-                {
-                  id: "device",
-                  type: "oauth",
-                  label: "OpenCode Console account",
-                  form: [
-                    {
-                      key: "server",
-                      type: "string",
-                      format: "uri",
-                      hidden: true,
-                      default: "https://opencode.ai/console",
-                    },
-                  ],
-                },
-                { type: "key", label: "API key (service account)" },
-              ],
-              connections: authorized
-                ? [{ type: "credential", method: "oauth", id: "cred_console", label: "Anomaly" }]
-                : [],
-            },
-            {
-              id: "opencode-go",
-              name: "OpenCode Go",
-              methods: [{ type: "key", label: "Enter Go API key" }],
-              connections: [],
-            },
-          ],
-        })
-      if (url.pathname === "/api/integration/opencode/connect/oauth" && request.method === "POST") {
-        oauthRequests.push(await request.json())
-        return json({
-          location,
-          data: {
-            attemptID: "attempt_go",
-            mode: "auto",
-            url: "https://opencode.ai/console/device?user_code=GOGO-1234",
-            instructions: "Enter code: GOGO-1234",
-          },
-        })
-      }
-      if (url.pathname === "/api/integration/opencode/connect/oauth/attempt_go") {
-        if (request.method === "DELETE") return new Response(null, { status: 204 })
-        await oauthGate
-        authorized = true
-        return json({ location, data: { status: "complete" } })
-      }
-      if (url.pathname === `/api/session/${session.id}/model` && request.method === "POST") {
-        switchedModels.push(await request.json())
-        return new Response(null, { status: 204 })
-      }
-      if (url.pathname === `/api/session/${session.id}/prompt` && request.method === "POST") {
-        resentPrompts.push(await request.json())
-        promptResent.resolve()
-        return json({ data: {} })
-      }
-      if (url.pathname === `/api/session/${session.id}/message`)
-        return json({
-          data: [
-            {
-              id: "msg_free_assistant",
-              type: "assistant",
-              agent: "build",
-              model,
-              content: [],
-              time: { created: 2 },
-            },
-            { id: "msg_free_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-          ],
-          cursor: {},
-        })
-      if (url.pathname === `/api/session/${session.id}/inbox`)
-        return json({
-          data: [
-            {
-              id: "msg_queued_user",
-              sessionID: session.id,
-              type: "user",
-              delivery: "queue",
-              payload: { text: "Queued follow-up" },
-              time: { created: 3 },
-            },
-          ],
-        })
-      if (url.pathname === `/api/session/${session.id}/permission`) return json({ data: [] })
-      return undefined
-    },
-  })
-  await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  setup.events.emit({
-    id: "evt_free_limit_1",
-    created: baseNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 1, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant", error },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_exec",
-    created: baseNow,
-    type: "session.execution.failed",
-    durable: { aggregateID: session.id, seq: 2, version: 1 },
-    data: { sessionID: session.id, error },
-  })
-  using openSpy = spyOn(Open, "openUrl").mockResolvedValue(undefined as never)
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  const upsell = setup.captureCharFrame()
-  expect(upsell).toContain("OpenCode Go gives you reliable access")
-  expect(upsell).toContain("▀▀▀▀ ▀▀▀▀")
-  expect(upsell).toContain("opencode.ai/go")
-  expect(upsell).toContain("don't show again")
-  expect(upsell).toContain("dismiss")
-  expect(upsell).toContain("subscribe")
-  expect(upsell).toContain("You've used today's free messages.")
-  expect(upsell).not.toContain("Resets at")
-  expect(upsell).not.toContain("Connect OpenCode Go")
-  expect(upsell).not.toContain("Session failed")
-  // Dismiss closes the modal, leaves the muted notice, and restores focus to the composer.
-  setup.mockInput.pressArrow("left")
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => !frame.includes("Free limit reached"))
-  const frame = setup.captureCharFrame()
-  expect(frame).toContain("You've used today's free messages.")
-  expect(frame).not.toContain("reset at")
-  expect(frame).toContain("Upgrade to OpenCode Go → /connect · Switch model → /models")
-  expect(frame).not.toContain("Error:")
-  expect(frame).not.toContain("Session failed")
-  // The delivered prompt (not the queued one) shows once in the transcript and once more back in the composer.
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 3)
-  expect(setup.captureCharFrame().split("Queued follow-up").length).toBe(2)
-
-  // Clear the composer, which also verifies composer focus was restored after Dismiss.
-  await Bun.sleep(10)
-  setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  // Just before 24h (86_400_000 - 1 ms) with an empty composer: recalls the next turn's prompt without reopening Free limit reached.
-  currentNow = baseNow + 86_400_000 - 1
-  setup.events.emit({
-    id: "evt_free_limit_delivered",
-    created: 4,
-    type: "session.inbox.delivered",
-    durable: { aggregateID: session.id, seq: 4, version: 1 },
-    data: { sessionID: session.id, inboxID: "msg_queued_user" },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_2",
-    created: 5,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 5, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_2", agent: "build", model, started: 5 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_3",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 6, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_2", error },
-  })
-  await setup.waitForFrame(
-    (frame) =>
-      frame.split("You've used today's free messages").length === 3 && frame.split("Queued follow-up").length === 3,
-  )
-  expect(setup.captureCharFrame()).not.toContain("Free limit reached")
-  expect(setup.captureCharFrame()).not.toContain("Connect OpenCode Go")
-
-  // Exactly at 24h (86_400_000 ms) with an empty composer: reopens Free limit reached, and Subscribe starts OpenCode device OAuth directly, selects Go, and resends the saved prompt.
-  currentNow = baseNow + 86_400_000
-  setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Queued follow-up").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_4",
-    created: 7,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 7, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_3", agent: "build", model, started: 7 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_5",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 8, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_3", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("GOGO-1234"))
-  expect(openSpy).toHaveBeenCalledWith("https://opencode.ai/go")
-  expect(oauthRequests).toEqual([
-    { methodID: "device", answer: { server: "https://opencode.ai/console" } },
-  ])
-  const connectFrame = setup.captureCharFrame()
-  expect(connectFrame).toContain("OpenCode Console account")
-  expect(connectFrame).not.toContain("Enter Go API key")
-  expect(connectFrame).not.toContain("API key (service account)")
-  releaseOAuth()
-  await promptResent.promise
-  await setup.waitForFrame((frame) => !frame.includes("GOGO-1234") && frame.includes("GLM-5 Go"))
-  // The catalog lists a model that needs Global regions first, so Subscribe selects the next Go model it can use.
-  expect(switchedModels).toEqual([{ model: { providerID: "opencode-go", id: "glm-5-go" } }])
-  expect(resentPrompts).toHaveLength(1)
-  expect(resentPrompts[0]).toMatchObject({
-    text: "Queued follow-up",
-  })
-})
-
-test("free usage limit Subscribe handles mid-auth/mid-sync Escape, sync failure, already-connected accounts, and Don't show again across restart", async () => {
-  await using state = await tmpdir()
-  const baseNow = 1_700_000_000_000
-  let currentNow = baseNow
-  using _now = spyOn(Date, "now").mockImplementation(() => currentNow)
-  using openSpy = spyOn(Open, "openUrl").mockResolvedValue(undefined as never)
-  const session = {
-    id: "ses_free_limit_key",
-    projectID: "proj_test",
-    location: { directory },
-    title: "Free limit no Go subscription",
-    agent: "build",
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  }
-  const model = { id: "big-pickle", providerID: "opencode" }
-  const freeModel = {
-    id: "big-pickle",
-    providerID: "opencode",
-    name: "Big Pickle",
-    status: "active",
-    cost: [{ input: 0, output: 0, cache: { read: 0, write: 0 } }],
-    capabilities: { input: ["text"], output: ["text"], reasoning: false, toolCall: true, attachment: false },
-    limit: { context: 200_000, output: 8_192 },
-    variants: [],
-    time: { released: 1 },
-  }
-  const goModel = {
-    id: "glm-5-go",
-    providerID: "opencode-go",
-    name: "GLM-5 Go",
-    status: "active",
-    cost: [{ input: 1, output: 2, cache: { read: 0, write: 0 } }],
-    capabilities: { input: ["text"], output: ["text"], reasoning: false, toolCall: true, attachment: false },
-    limit: { context: 200_000, output: 8_192 },
-    variants: [],
-    time: { released: 2 },
-  }
-  const error = {
-    type: "provider.free-limit",
-    message: "Free usage limit reached.",
-    status: 429,
-    retryAfterMs: 3_600_000,
-  }
-  let releaseCatalog!: () => void
-  const catalogGate = new Promise<void>((resolve) => {
-    releaseCatalog = resolve
-  })
-  let oauthGate = Promise.resolve()
-  let modelSyncGate = Promise.resolve()
-  let onModelSyncRequest: (() => void) | undefined
-  let failModelSync = false
-  let connected = false
-  let needsAuth = false
-  let goEntitled = false
-  let oauthConnectCalls = 0
-  const switchedModels: unknown[] = []
-  const resentPrompts: unknown[] = []
-  const promptResent = Promise.withResolvers<void>()
-  await using setup = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch: async (url, request) => {
-      const location = { directory, project: { id: "proj_test", directory, canonical: directory } }
-      if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-      if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-      if (url.pathname === "/api/agent")
-        return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider")
-        return json({
-          location,
-          data: [
-            { id: "opencode", name: "OpenCode Zen" },
-            ...(goEntitled ? [{ id: "opencode-go", integrationID: "opencode", name: "OpenCode Go" }] : []),
-          ],
-        })
-      if (url.pathname === "/api/model") {
-        onModelSyncRequest?.()
-        await modelSyncGate
-        if (failModelSync) return json({ message: "Model catalog sync failed" }, { status: 500 })
-        return json({ location, data: goEntitled ? [goModel, freeModel] : [freeModel] })
-      }
-      if (url.pathname === "/api/integration") {
-        await catalogGate
-        return json({
-          location,
-          data: [
-            {
-              id: "opencode",
-              name: "OpenCode Console",
-              methods: [
-                { id: "device", type: "oauth", label: "OpenCode Console account" },
-                { type: "key", label: "API key (service account)" },
-              ],
-              connections: connected
-                ? [
-                    {
-                      type: "credential",
-                      method: "oauth",
-                      id: "cred_console",
-                      label: "Personal",
-                      ...(needsAuth ? { status: { type: "needs_auth", message: "Session expired" } } : {}),
-                    },
-                    { type: "credential", method: "oauth", id: "cred_inactive", label: "Inactive backup" },
-                  ]
-                : [],
-            },
-          ],
-        })
-      }
-      if (url.pathname === "/api/integration/opencode/connect/oauth" && request.method === "POST") {
-        oauthConnectCalls += 1
-        return json({
-          location,
-          data: {
-            attemptID: "attempt_no_go",
-            mode: "auto",
-            url: "https://opencode.ai/console/device?user_code=NOGO-5678",
-            instructions: "Enter code: NOGO-5678",
-          },
-        })
-      }
-      if (url.pathname === "/api/integration/opencode/connect/oauth/attempt_no_go") {
-        if (request.method === "DELETE") return new Response(null, { status: 204 })
-        await oauthGate
-        if (failModelSync) connected = true
-        return json({ location, data: { status: "complete" } })
-      }
-      if (url.pathname === `/api/session/${session.id}/model` && request.method === "POST") {
-        switchedModels.push(await request.json())
-        return new Response(null, { status: 204 })
-      }
-      if (url.pathname === `/api/session/${session.id}/prompt` && request.method === "POST") {
-        resentPrompts.push(await request.json())
-        promptResent.resolve()
-        return json({ data: {} })
-      }
-      if (url.pathname === `/api/session/${session.id}/message`)
-        return json({
-          data: [
-            {
-              id: "msg_free_assistant",
-              type: "assistant",
-              agent: "build",
-              model,
-              content: [],
-              time: { created: 2 },
-            },
-            { id: "msg_free_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-          ],
-          cursor: {},
-        })
-      if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-        return json({ data: [] })
-      return undefined
-    },
-  })
-  await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-
-  // 1a. Escape mid-auth: cancelling while oauth.status is in flight must not select a model or resubmit the prompt.
-  let releaseMidAuth!: () => void
-  oauthGate = new Promise<void>((resolve) => {
-    releaseMidAuth = resolve
-  })
-  goEntitled = true
-  setup.events.emit({
-    id: "evt_free_limit_mid_auth",
-    created: baseNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 1, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressEnter()
-  expect(openSpy).toHaveBeenCalledWith("https://opencode.ai/go")
-  await setup.waitForFrame((frame) => frame.includes("Connect an integration"))
-  releaseCatalog()
-  await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…"))
-  setup.mockInput.pressEscape()
-  await setup.waitForFrame((frame) => !frame.includes("Waiting for authorization…"))
-  releaseMidAuth()
-  await waitForGoUpsellConnect()
-  expect(switchedModels).toHaveLength(0)
-  expect(resentPrompts).toHaveLength(0)
-  expect(setup.captureCharFrame().split("Refactor the parser").length).toBe(3)
-
-  // 1b. Escape mid-sync: cancelling while model sync is awaited must not select a model or resubmit the prompt.
-  currentNow = baseNow + 86_400_000
-  oauthGate = Promise.resolve()
-  let releaseMidSync!: () => void
-  const midSyncStarted = Promise.withResolvers<void>()
-  onModelSyncRequest = () => midSyncStarted.resolve()
-  modelSyncGate = new Promise<void>((resolve) => {
-    releaseMidSync = resolve
-  })
-  await setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_mid_sync_start",
-    created: 3,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 2, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_2", agent: "build", model, started: 3 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_mid_sync_fail",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 3, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_2", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…"))
-  await midSyncStarted.promise
-  setup.mockInput.pressEscape()
-  await setup.waitForFrame((frame) => !frame.includes("Waiting for authorization…"))
-  releaseMidSync()
-  await waitForGoUpsellConnect()
-  onModelSyncRequest = undefined
-  expect(switchedModels).toHaveLength(0)
-  expect(resentPrompts).toHaveLength(0)
-  expect(setup.captureCharFrame().split("Refactor the parser").length).toBe(3)
-
-  // 2. Model-sync rejection: catches the failure, closes "Waiting for authorization…", shows the error, and keeps the recalled prompt.
-  currentNow = baseNow + 2 * 86_400_000
-  modelSyncGate = Promise.resolve()
-  failModelSync = true
-  await setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_sync_err_start",
-    created: 5,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 4, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_3", agent: "build", model, started: 5 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_sync_err_fail",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 5, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_3", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame(
-    (frame) => !frame.includes("Waiting for authorization…") && frame.includes("UnexpectedStatus: 500"),
-  )
-  expect(switchedModels).toHaveLength(0)
-  expect(resentPrompts).toHaveLength(0)
-  expect(setup.captureCharFrame().split("Refactor the parser").length).toBe(3)
-
-  // 3a. Expired/needs_auth active credential (even with a status-free inactive backup): refresh detects needs_auth and routes to device sign-in without submitting.
-  failModelSync = false
-  goEntitled = true
-  connected = true
-  needsAuth = true
-  let releaseNeedsAuthOAuth!: () => void
-  oauthGate = new Promise<void>((resolve) => {
-    releaseNeedsAuthOAuth = resolve
-  })
-  currentNow = baseNow + 3 * 86_400_000
-  await setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_expired_start",
-    created: 6,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 6, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_expired", agent: "build", model, started: 6 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_expired_fail",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 7, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_expired", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  const oauthCallsBeforeExpired = oauthConnectCalls
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("Waiting for authorization…") && frame.includes("NOGO-5678"))
-  expect(oauthConnectCalls).toBe(oauthCallsBeforeExpired + 1)
-  expect(switchedModels).toHaveLength(0)
-  expect(resentPrompts).toHaveLength(0)
-  // Complete sign-in so the refreshed active credential becomes valid again, then cancel before testing already-connected.
-  setup.mockInput.pressEscape()
-  await setup.waitForFrame((frame) => !frame.includes("Waiting for authorization…"))
-  releaseNeedsAuthOAuth()
-  await waitForGoUpsellConnect()
-
-  // 3b. Cached active credential with needs_auth (and status-free inactive backup): goes straight to device sign-in, then once re-authenticated without Go lands on /models.
-  oauthGate = Promise.resolve()
-  goEntitled = false
-  currentNow = baseNow + 4 * 86_400_000
-  await setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_no_go_start",
-    created: 7,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 8, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_4", agent: "build", model, started: 7 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_no_go_fail",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 9, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_4", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  needsAuth = false
-  const oauthCallsBeforeCachedExpired = oauthConnectCalls
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("Select model") && frame.includes("Big Pickle"))
-  expect(oauthConnectCalls).toBe(oauthCallsBeforeCachedExpired + 1)
-  setup.mockInput.pressEscape()
-  await setup.waitForFrame((frame) => !frame.includes("Select model"))
-
-  // 3c. Already-connected valid account with Go entitlement: skips device OAuth, refreshes catalog, selects Go, and resends the prompt.
-  const oauthCallsBeforeAlreadyConnected = oauthConnectCalls
-  goEntitled = true
-  currentNow = baseNow + 5 * 86_400_000
-  await setup.mockInput.pressKey("c", { ctrl: true })
-  await setup.waitForFrame((frame) => frame.split("Refactor the parser").length === 2)
-  setup.events.emit({
-    id: "evt_free_limit_already_go_start",
-    created: 9,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 10, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_5", agent: "build", model, started: 9 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_already_go_fail",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 11, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_5", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressEnter()
-  await promptResent.promise
-  await setup.waitForFrame((frame) => !frame.includes("Free limit reached") && frame.includes("GLM-5 Go"))
-  expect(oauthConnectCalls).toBe(oauthCallsBeforeAlreadyConnected)
-  expect(switchedModels).toEqual([{ model: { providerID: "opencode-go", id: "glm-5-go" } }])
-  expect(resentPrompts).toHaveLength(1)
-  expect(resentPrompts[0]).toMatchObject({ text: "Refactor the parser" })
-
-  // Advance past 24h, trigger again, and choose "don't show again".
-  currentNow = baseNow + 6 * 86_400_000
-  setup.events.emit({
-    id: "evt_free_limit_key_2",
-    created: 11,
-    type: "session.step.started",
-    durable: { aggregateID: session.id, seq: 12, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_6", agent: "build", model, started: 11 },
-  })
-  setup.events.emit({
-    id: "evt_free_limit_key_3",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 13, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_6", error },
-  })
-  await setup.waitForFrame((frame) => frame.includes("Free limit reached"))
-  setup.mockInput.pressArrow("right")
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => !frame.includes("Free limit reached"))
-  await Bun.sleep(30)
-
-  // Restart against the same state directory past another 48h: fresh in-memory store still respects persisted dontShow.
-  currentNow = baseNow + 8 * 86_400_000
-  await using restarted = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch: (url) => {
-      if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-      if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-      if (url.pathname === "/api/integration")
-        return json({
-          location: { directory, project: { id: "proj_test", directory, canonical: directory } },
-          data: [{ id: "opencode-go", name: "OpenCode Go", methods: [{ type: "key" }], connections: [] }],
-        })
-      if (url.pathname === `/api/session/${session.id}/message`)
-        return json({
-          data: [
-            {
-              id: "msg_free_assistant_3",
-              type: "assistant",
-              agent: "build",
-              model,
-              content: [],
-              time: { created: 8 },
-            },
-            { id: "msg_free_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-          ],
-          cursor: {},
-        })
-      if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-        return json({ data: [] })
-      return undefined
-    },
-  })
-  await restarted.ready
-  await restarted.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  restarted.events.emit({
-    id: "evt_free_limit_key_restart",
-    created: currentNow,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 1, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant_3", error },
-  })
-  await restarted.waitForFrame((frame) => frame.includes("You've used today's free messages."))
-  await Bun.sleep(30)
-  await restarted.renderOnce()
-  expect(restarted.captureCharFrame()).not.toContain("Free limit reached")
-})
-
-test("free usage limit claims suppression atomically across two TUI instances and protects typing drafts", async () => {
-  await using state = await tmpdir()
-  const session = {
-    id: "ses_free_limit_race",
-    projectID: "proj_test",
-    location: { directory },
-    title: "Free limit race",
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  }
-  const model = { id: "big-pickle", providerID: "opencode" }
-  const error = {
-    type: "provider.free-limit",
-    message: "Free usage limit reached.",
-    status: 429,
-    retryAfterMs: 3_600_000,
-  }
-  const fetch = (url: URL) => {
-    if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-    if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-    if (url.pathname === "/api/integration")
-      return json({
-        location: { directory, project: { id: "proj_test", directory, canonical: directory } },
-        data: [
-          {
-            id: "opencode-go",
-            name: "OpenCode Go",
-            methods: [{ id: "device", type: "oauth", label: "Sign in with your OpenCode account" }, { type: "key" }],
-            connections: [],
-          },
-        ],
-      })
-    if (url.pathname === `/api/session/${session.id}/message`)
-      return json({
-        data: [
-          {
-            id: "msg_free_assistant",
-            type: "assistant",
-            agent: "build",
-            model,
-            content: [],
-            time: { created: 2 },
-          },
-          { id: "msg_free_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-        ],
-        cursor: {},
-      })
-    if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-      return json({ data: [] })
-    return undefined
-  }
-  await using first = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch,
-  })
-  await using second = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch,
-  })
-  await Promise.all([first.ready, second.ready])
-  await Promise.all([
-    first.waitForFrame((frame) => frame.includes("Refactor the parser")),
-    second.waitForFrame((frame) => frame.includes("Refactor the parser")),
-  ])
-  // Emit concurrently in both processes: only one claims the 24h window and opens the modal.
-  const event = {
-    id: "evt_free_limit_race_1",
-    created: 3,
-    type: "session.step.failed" as const,
-    durable: { aggregateID: session.id, seq: 1, version: 1 as const },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant", error },
-  }
-  first.events.emit(event)
-  second.events.emit(event)
-  await Promise.all([
-    first.waitForFrame((frame) => frame.includes("You've used today's free messages.")),
-    second.waitForFrame((frame) => frame.includes("You've used today's free messages.")),
-  ])
-  await first.waitForFrame(
-    () =>
-      first.captureCharFrame().includes("Free limit reached") ||
-      second.captureCharFrame().includes("Free limit reached"),
-  )
-  await Bun.sleep(30)
-  await Promise.all([first.renderOnce(), second.renderOnce()])
-  const opened = [first.captureCharFrame(), second.captureCharFrame()].filter((frame) =>
-    frame.includes("Free limit reached"),
-  )
-  expect(opened).toHaveLength(1)
-
-  // Typing draft protection: does not overwrite a draft or open Free limit reached while typing.
-  await using typingState = await tmpdir()
-  await using typing = await createAppFixture({
-    width: 100,
-    state: typingState.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch,
-  })
-  await typing.ready
-  await typing.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  await typing.mockInput.typeText("Draft in progress")
-  await typing.waitForFrame((frame) => frame.includes("Draft in progress"))
-  typing.events.emit(event)
-  await typing.waitForFrame((frame) => frame.includes("You've used today's free messages."))
-  const frame = typing.captureCharFrame()
-  expect(frame).toContain("Draft in progress")
-  expect(frame.split("Refactor the parser").length).toBe(2)
-  expect(frame).not.toContain("Free limit reached")
-  expect(frame).not.toContain("Connect OpenCode Go")
-})
-
-test("Go usage limit restores the prompt and explains the limit with its reset time instead of an error", async () => {
-  await using state = await tmpdir()
-  const session = {
-    id: "ses_go_limit",
-    projectID: "proj_test",
-    location: { directory },
-    title: "Go limit",
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  }
-  const error = {
-    type: "provider.go-limit",
-    message: "OpenCode Go 5 hour usage limit reached.",
-    status: 429,
-    response: {
-      body: JSON.stringify({
-        type: "error",
-        error: { type: "GoUsageLimitError", message: "Go usage limit exceeded" },
-        metadata: { workspace: "wrk_go_limit", limitName: "5 hour" },
-      }),
-    },
-    retryAfterMs: 3_600_000,
-  }
-  await using setup = await createAppFixture({
-    width: 100,
-    state: state.path,
-    args: { sessionID: session.id },
-    config: { animations: false, tabs: { mode: "off" } },
-    fetch: (url) => {
-      if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-      if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-      if (url.pathname === `/api/session/${session.id}/message`)
-        return json({
-          data: [
-            {
-              id: "msg_go_assistant",
-              type: "assistant",
-              agent: "build",
-              model: { id: "glm-5-go", providerID: "opencode-go" },
-              content: [],
-              time: { created: 2 },
-            },
-            { id: "msg_go_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-          ],
-          cursor: {},
-        })
-      if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-        return json({ data: [] })
-      return undefined
-    },
-  })
-  await setup.ready
-  await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  setup.events.emit({
-    id: "evt_go_limit_1",
-    created: 3,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 1, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_go_assistant", error },
-  })
-  await setup.waitForFrame(
-    (frame) =>
-      frame.includes("OpenCode Go 5-hour limit reached") &&
-      frame.includes("An owner or admin can turn on Use balance.") &&
-      frame.split("Refactor the parser").length === 3,
-  )
-  const frame = setup.captureCharFrame()
-  expect(frame).toContain("Resets ")
-  // The notice wraps at this width, so only its start stays on one line.
-  expect(frame).toContain("Switch to a free model")
-  expect(frame).toContain("ctrl+x m to continue")
-  expect(frame).not.toContain("Error:")
-  expect(frame).not.toContain("Free limit reached")
-  // Console offered no step to this member, so the notice names who can take it instead of linking one.
-  expect(frame).not.toContain("https://")
-})
-
-async function goNoticeFrame(
+async function refusalFrame(
   error: { type: string; message: string; status: number; body: unknown; retryAfterMs?: number },
-  options: { until: string; providerID?: string },
+  options: { until: string; providerID?: string; width?: number; height?: number; draft?: string; restore?: boolean },
 ) {
   await using state = await tmpdir()
   const session = {
-    id: "ses_go_notice",
+    id: `ses_migrated_${crypto.randomUUID().replaceAll("-", "")}`,
     projectID: "proj_test",
     location: { directory },
     title: "Go notice",
@@ -2751,7 +1832,8 @@ async function goNoticeFrame(
     time: { created: 1, updated: 1 },
   }
   await using setup = await createAppFixture({
-    width: 100,
+    width: options.width ?? 100,
+    height: options.height ?? 30,
     state: state.path,
     args: { sessionID: session.id },
     config: { animations: false, tabs: { mode: "off" } },
@@ -2793,6 +1875,11 @@ async function goNoticeFrame(
   })
   await setup.ready
   await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
+  const draft = options.draft
+  if (draft) {
+    await setup.mockInput.typeText(draft)
+    await setup.waitForFrame((frame) => frame.includes(draft))
+  }
   setup.events.emit({
     id: "evt_go_notice_1",
     created: 3,
@@ -2810,313 +1897,99 @@ async function goNoticeFrame(
       },
     },
   })
-  await setup.waitForFrame((frame) => frame.includes(options.until))
+  await setup.waitForFrame(
+    (frame) => frame.includes(options.until) && (!options.restore || frame.split("Refactor the parser").length === 3),
+  )
   return setup.captureCharFrame()
 }
 
-const goPage = "https://opencode.ai/console/wrk_go/go"
-const goEnded = {
-  type: "provider.go-access",
-  message: "An active OpenCode Go subscription is required to use OpenCode Go models.",
-  status: 403,
-  body: {
-    error: { type: "permission_error", message: "An active OpenCode Go subscription is required." },
-    metadata: { workspace: "wrk_go", reason: "ended", action: { kind: "renew", url: `${goPage}?comeback=1` } },
-  },
+const refusalHint = "Request failed. Use /models to switch."
+
+const legacyRefusals = [
+  ["free-limit", 429, "free", "subscribe"],
+  ["go-limit", 429, "5 hour", "use_balance"],
+  ["go-limit", 429, "weekly", "upgrade"],
+  ["go-limit", 429, "monthly", "upgrade"],
+  ["go-access", 403, "ended", "renew"],
+  ["go-access", 403, "teams", "renew"],
+  ["go-access", 403, "plus", "renew"],
+  ["go-access", 403, "member", undefined],
+  ["go-access", 403, "paused", "resume"],
+  ["go-active", 429, "active", undefined],
+  ["quota", 402, "owner", "add_balance"],
+  ["quota", 402, "member", undefined],
+  ["budget-limit", 429, "workspace", undefined],
+  ["model-budget-limit", 429, "model", undefined],
+] as const
+
+for (const [code, status, reason, action] of legacyRefusals) {
+  test(`legacy ${code} (${reason}) displays a local recovery action without advertising`, async () => {
+    const frame = await refusalFrame(
+      {
+        type: `provider.${code}`,
+        message: "OpenCode Go subscription required",
+        status,
+        retryAfterMs: 3_600_000,
+        body: {
+          error: { type: "CreditsError", message: "OpenCode Go usage limit reached" },
+          metadata: {
+            workspace: "wrk_go",
+            source: "go_balance",
+            reason,
+            ...(action ? { action: { kind: action, url: "https://opencode.ai/console/wrk_go/go" } } : {}),
+          },
+        },
+      },
+      {
+        until: refusalHint,
+        providerID: code === "free-limit" || reason === "owner" ? "opencode" : "opencode-go",
+        restore: true,
+      },
+    )
+    expect(frame).not.toMatch(/opencode[- /](?:go|glm)|subscribe|renew|balance|upgrade|https?:|free limit reached/i)
+    expect(frame.split("Refactor the parser")).toHaveLength(3)
+  })
 }
 
-test("a Go usage limit on Go links Use balance and Go Plus from the gateway's metadata", async () => {
-  const frame = await goNoticeFrame(
-    {
-      type: "provider.go-limit",
-      message: "OpenCode Go 5 hour usage limit reached.",
-      status: 429,
-      retryAfterMs: 3_600_000,
-      body: {
-        type: "error",
-        error: { type: "GoUsageLimitError", message: "OpenCode Go usage limit reached" },
-        metadata: {
-          workspace: "wrk_go",
-          limitName: "5 hour",
-          product: "go",
-          action: { kind: "extra_usage", url: `${goPage}?use_balance=1` },
-          secondary: { kind: "upgrade", url: `${goPage}?upgrade=1` },
-        },
-      },
-    },
-    { until: "Upgrade to Go Plus:" },
+test.each([
+  [44, 24],
+  [60, 12],
+  [100, 30],
+])("a late limit preserves drafts at %sx%s", async (width, height) => {
+  const draft = "Draft in progress"
+  const frame = await refusalFrame(
+    { type: "provider.free-limit", message: "You've used today's free messages.", status: 429, body: {} },
+    { until: "/models", width, height, draft },
   )
-  expect(frame).toContain("OpenCode Go 5-hour limit reached")
-  expect(frame).toContain("Resets ")
-  expect(frame).toContain("Switch to a free model with")
-  expect(frame).toContain("Turn on Use balance:")
-  expect(frame).toContain(`${goPage}?use_balance=1`)
-  expect(frame).toContain(`${goPage}?upgrade=1`)
-  // A blank line keeps each step's label with its own link.
-  const rows = frame.split("\n").map((row) => row.trim())
-  expect(rows[rows.findIndex((row) => row.includes("Upgrade to Go Plus:")) - 1]).toBe("┃")
-  expect(frame).not.toContain("Error:")
+  expect(frame).toContain(draft)
+  expect(frame).not.toMatch(/opencode[- /](?:go|glm)|subscribe|renew|balance|https?:|free limit reached/i)
+  expect(frame.split("Refactor the parser").length).toBeLessThanOrEqual(2)
 })
 
-test.each(["go", "go-teams"])(
-  "a %s member at a usage limit hears an owner or admin can turn on Use balance",
-  async (product) => {
-    const frame = await goNoticeFrame(
+test.each(["acme", "valimart"])(
+  "preserves the 402 details from %s without opening external billing",
+  async (providerID) => {
+    const message = "Ask your administrator about your credit limit."
+    const frame = await refusalFrame(
       {
-        type: "provider.go-limit",
-        message: "OpenCode Go monthly usage limit reached.",
-        status: 429,
-        body: {
-          type: "error",
-          error: { type: "GoUsageLimitError", message: "OpenCode Go usage limit reached" },
-          metadata: { workspace: "wrk_go", limitName: "monthly", product },
-        },
+        type: "provider.quota",
+        message,
+        status: 402,
+        body: { metadata: { action: { kind: "add_balance", url: "https://opencode.ai/console" } } },
       },
-      { until: "An owner or admin can turn on Use balance." },
+      { until: message, providerID },
     )
-    expect(frame).toContain(`OpenCode ${product === "go-teams" ? "Go Teams" : "Go"} monthly limit reached`)
+    expect(frame).not.toContain(refusalHint)
     expect(frame).not.toContain("https://")
+    expect(frame.split("Refactor the parser")).toHaveLength(2)
   },
 )
 
-const goEmptyBalance = (metadata: unknown) => ({
-  type: "provider.quota",
-  message: "Your OpenCode Go limit is used up. Use balance is on, but your balance is empty.",
-  status: 402,
-  body: { type: "error", error: { type: "CreditsError", message: "Your OpenCode Go limit is used up." }, metadata },
-})
-
-test("an empty balance behind Use balance links Add balance", async () => {
-  const billing = "https://opencode.ai/console/wrk_go/billing?credits=1"
-  const frame = await goNoticeFrame(
-    goEmptyBalance({ workspace: "wrk_go", source: "go_balance", action: { kind: "add_balance", url: billing } }),
-    { until: "Add balance:" },
-  )
-  expect(frame).toContain("OpenCode Go limit used up")
-  expect(frame).toContain("Your balance has run out.")
-  expect(frame).toContain(billing)
-  expect(frame).not.toContain("Error:")
-})
-
-test("another provider's 402 never reads as Go's empty balance", async () => {
-  const frame = await goNoticeFrame(
-    goEmptyBalance({
-      workspace: "wrk_go",
-      source: "go_balance",
-      action: { kind: "add_balance", url: "https://opencode.ai/console/wrk_go/billing?credits=1" },
-    }),
-    { until: "Error:", providerID: "acme" },
-  )
-  expect(frame).not.toContain("OpenCode Go limit used up")
-  expect(frame).not.toContain("Add balance:")
-})
-
-test("a member at an empty balance hears an owner or admin can add balance", async () => {
-  const frame = await goNoticeFrame(goEmptyBalance({ workspace: "wrk_go", source: "go_balance" }), {
-    until: "An owner or admin can add balance.",
-  })
-  expect(frame).not.toContain("https://")
-})
-
-test("an ended Go subscription offers to renew instead of an error", async () => {
-  const frame = await goNoticeFrame(goEnded, { until: "Renew Go:" })
-  expect(frame).toContain("OpenCode Go has ended")
-  expect(frame).toContain("Your sessions and settings are unchanged.")
-  expect(frame).toContain(`${goPage}?comeback=1`)
-  expect(frame).not.toContain("Error:")
-})
-
-test("an ended Go Teams subscription names Go Teams for its owner", async () => {
-  const frame = await goNoticeFrame(
-    {
-      ...goEnded,
-      body: {
-        error: goEnded.body.error,
-        metadata: { workspace: "wrk_go", reason: "ended", product: "go-teams", action: { kind: "renew", url: goPage } },
-      },
-    },
-    { until: "Renew Go Teams:" },
-  )
-  expect(frame).toContain("OpenCode Go Teams has ended")
-})
-
-test("an ended Go Plus subscription names Go Plus", async () => {
-  const frame = await goNoticeFrame(
-    {
-      ...goEnded,
-      body: {
-        error: goEnded.body.error,
-        metadata: { workspace: "wrk_go", reason: "ended", product: "go-plus", action: { kind: "renew", url: goPage } },
-      },
-    },
-    { until: "Renew Go Plus:" },
-  )
-  expect(frame).toContain("OpenCode Go Plus has ended")
-})
-
-test("an ended Go subscription without a step, as a Go Teams member or service key gets, stays an error", async () => {
-  const frame = await goNoticeFrame(
-    {
-      ...goEnded,
-      body: { error: goEnded.body.error, metadata: { workspace: "wrk_go", reason: "ended", product: "go-teams" } },
-    },
-    { until: "Error:" },
-  )
-  expect(frame).toContain("Error: An active OpenCode Go subscription")
-  expect(frame).not.toContain("Renew Go")
-})
-
-test("a paused Go subscription says the day it resumes", async () => {
-  const frame = await goNoticeFrame(
-    {
-      ...goEnded,
-      body: {
-        error: { type: "permission_error", message: "Your OpenCode Go subscription is paused." },
-        metadata: {
-          workspace: "wrk_go",
-          reason: "paused",
-          resumesAt: "2027-01-10T12:00:00.000Z",
-          action: { kind: "resume", url: goPage },
-        },
-      },
-    },
-    { until: "Resume Go:" },
-  )
-  expect(frame).toContain("OpenCode Go is paused until Jan 10")
-  expect(frame).toContain("It resumes on its own then.")
-})
-
-test("free usage limit modal manages animation FPS and adapts to 44x24 and 60x12 terminals", async () => {
-  // Each app gets its own session: a disposed composer stashes its restored prompt by session ID in a process-wide
-  // draft stash, and a later app on the same session would open with it, a non-empty prompt that skips the modal.
-  const sessionFor = (id: string) => ({
-    id: `${id}_${crypto.randomUUID()}`,
-    projectID: "proj_test",
-    location: { directory },
-    title: "Free limit anim",
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  })
-  const model = { id: "big-pickle", providerID: "opencode" }
-  const error = {
-    type: "provider.free-limit",
-    message: "Free usage limit reached.",
-    status: 429,
-    retryAfterMs: 3_600_000,
-  }
-  const fetchFor = (session: ReturnType<typeof sessionFor>) => (url: URL) => {
-    if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-    if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-    if (url.pathname === `/api/session/${session.id}/message`)
-      return json({
-        data: [
-          {
-            id: "msg_free_assistant",
-            type: "assistant",
-            agent: "build",
-            model,
-            content: [],
-            time: { created: 2 },
-          },
-          { id: "msg_free_user", type: "user", text: "Refactor the parser", time: { created: 1 } },
-        ],
-        cursor: {},
-      })
-    if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-      return json({ data: [] })
-    return undefined
-  }
-  const findArt = (node: Renderable): GoUpsellArtRenderable | undefined => {
-    if (node instanceof GoUpsellArtRenderable) return node
-    for (const child of node.getChildren()) {
-      const found = findArt(child)
-      if (found) return found
-    }
-    return undefined
-  }
-
-  const session = sessionFor("ses_free_limit_anim")
-  await using animState = await tmpdir()
-  await using anim = await createAppFixture({
-    width: 100,
-    height: 30,
-    state: animState.path,
-    args: { sessionID: session.id },
-    config: { animations: true, tabs: { mode: "off" } },
-    fetch: fetchFor(session),
-  })
-  await anim.ready
-  await anim.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  const initialTargetFps = anim.renderer.targetFps
-  const initialMaxFps = anim.renderer.maxFps
-  const initialLive = anim.renderer.liveRequestCount
-  anim.events.emit({
-    id: "evt_free_limit_anim_1",
-    created: 3,
-    type: "session.step.failed",
-    durable: { aggregateID: session.id, seq: 1, version: 1 },
-    data: { sessionID: session.id, assistantMessageID: "msg_free_assistant", error },
-  })
-  await anim.waitForFrame((frame) => frame.includes("Free limit reached"))
-  const art = findArt(anim.renderer.root)
-  expect(art).toBeDefined()
-  expect(art!.animationFps).toBe(30)
-  expect(art!.isDestroyed).toBe(false)
-  // The art ticks at 30 fps by itself; the rest of the screen keeps the renderer's rate.
-  expect(anim.renderer.targetFps).toBe(initialTargetFps)
-  expect(anim.renderer.maxFps).toBe(initialMaxFps)
-  // Toggling animate off stops the art's ticks; toggling back on restarts them.
-  art!.animate = false
-  expect(art!.animationFps).toBeUndefined()
-  art!.animate = true
-  expect(art!.animationFps).toBe(30)
-  // Closing the modal destroys the art renderable.
-  anim.mockInput.pressEscape()
-  await anim.waitForFrame((frame) => !frame.includes("Free limit reached"))
-  expect(art!.isDestroyed).toBe(true)
-  expect(findArt(anim.renderer.root)).toBeUndefined()
-  expect(anim.renderer.liveRequestCount).toBe(initialLive)
-
-  // Compact sizes: 44x24 (narrow, stacked buttons) and 60x12 (short, scrollable body).
-  for (const [width, height] of [
-    [44, 24],
-    [60, 12],
-  ] as const) {
-    const compactSession = sessionFor(`ses_free_limit_${width}x${height}`)
-    await using compactState = await tmpdir()
-    await using compact = await createAppFixture({
-      width,
-      height,
-      state: compactState.path,
-      args: { sessionID: compactSession.id },
-      config: { animations: true, tabs: { mode: "off" } },
-      fetch: fetchFor(compactSession),
-    })
-    await compact.ready
-    await compact.waitForFrame((frame) => frame.includes("Refactor the parser"))
-    compact.events.emit({
-      id: `evt_free_limit_${width}x${height}`,
-      created: 3,
-      type: "session.step.failed",
-      durable: { aggregateID: compactSession.id, seq: 1, version: 1 },
-      data: { sessionID: compactSession.id, assistantMessageID: "msg_free_assistant", error },
-    })
-    await compact.waitForFrame((frame) => frame.includes("Free limit reached"))
-    const frame = compact.captureCharFrame()
-    expect(frame).toContain("Free limit reached")
-    expect(frame).toContain("don't show again")
-    expect(frame).toContain("dismiss")
-    expect(frame).toContain("subscribe")
-    expect(findArt(compact.renderer.root)).toBeUndefined()
-    // Locate "dismiss" in the rendered frame and click it with the mouse.
-    const lines = frame.split("\n")
-    const row = lines.findIndex((line) => line.includes("dismiss"))
-    expect(row).toBeGreaterThanOrEqual(0)
-    const col = lines[row]!.indexOf("dismiss") + 2
-    await compact.mockMouse.click(col, row)
-    await compact.waitForFrame((next) => !next.includes("Free limit reached"))
-  }
+test("preserves a non-billing error on a migrated message", async () => {
+  const message = "The upstream connection was interrupted."
+  const frame = await refusalFrame({ type: "provider.unknown", message, status: 503, body: {} }, { until: message })
+  expect(frame).not.toContain(refusalHint)
+  expect(frame).not.toContain("opencode-go/")
 })
 
 test.each([100])(
@@ -3132,7 +2005,7 @@ test.each([100])(
       tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
       time: { created: 1, updated: 1 },
     }
-    const model = { id: "model", providerID: "provider" }
+    const model = { id: "model", providerID: "valimart" }
     const error = { type: "provider.transport" as const, message: "Provider unavailable" }
     await using setup = await createAppFixture({
       width,
@@ -3208,4 +2081,3 @@ test.each([100])(
   },
   15_000,
 )
-

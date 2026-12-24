@@ -28,6 +28,7 @@ import {
   requestEffect,
   replyResult,
   type GatewayEmployee,
+  type ModelEntry,
   type Reply,
   type RequestInput,
 } from "./client.js"
@@ -66,6 +67,55 @@ function legacyTaskBinding(html: string) {
   }
   if (html.includes("未启用")) return { kind: "disabled", connected: true }
   return { kind: "disabled", connected: false }
+}
+
+function modelInfo(providerID: Provider.ID, entry: ModelEntry): Model.Info {
+  const image = entry.protocol === "images"
+  const packageName = image
+    ? IMAGES_PACKAGE
+    : entry.protocol === "responses"
+      ? RESPONSES_PACKAGE
+      : entry.protocol === "messages"
+        ? MESSAGES_PACKAGE
+        : PROVIDER_PACKAGE
+  const base: Model.Info = {
+    id: Model.ID.make(entry.id),
+    modelID: Model.ID.make(entry.id),
+    providerID,
+    // OpenCode 只有显式声明 type=image 才会把模型排除出会话聊天列表并供生图工具检索。
+    ...(image ? { type: "image" as const } : {}),
+    name: entry.name || entry.id,
+    package: packageName,
+    capabilities: image
+      ? { tools: false, input: ["text"], output: ["image"] }
+      : {
+          tools: true,
+          input: ["text", ...(entry.supportsImage ? ["image"] : [])],
+          output: ["text"],
+        },
+    variants: [],
+    time: { released: 0 },
+    cost: [],
+    status: "active",
+    enabled: true,
+    limit: image
+      ? { context: entry.contextWindow ?? 0, output: entry.maxOutputTokens ?? 0 }
+      : {
+          context: entry.contextWindow ?? 200_000,
+          output: entry.maxOutputTokens ?? 32_000,
+        },
+  }
+  const levels = (entry.reasoningLevels ?? []).filter((level) => level && level !== "default")
+  const variants = levels.length ? Variant.resolve(base, [{ type: "effort", values: levels }]) : []
+  const defaultVariant =
+    entry.defaultReasoningLevel && variants.some((variant) => variant.id === entry.defaultReasoningLevel)
+      ? Model.VariantID.make(entry.defaultReasoningLevel)
+      : undefined
+  return {
+    ...base,
+    variants,
+    ...(defaultVariant ? { experimental: { defaultVariant } } : {}),
+  }
 }
 
 export const Plugin = define({
@@ -654,6 +704,7 @@ export const Plugin = define({
 
     const rpc = yield* ctx.rpc
       .register(Valimart.Definition, {
+        endpoints: gateway.endpoints.request,
         legacySessions: (input) => legacy.request(input),
         status: () => Effect.sync(snapshot),
         configure: (input) => connection.withPermit(configure(input.origin)),
@@ -736,96 +787,60 @@ export const Plugin = define({
     })
 
     yield* ctx.provider.transform((providers) => {
-      // 旧目录会混入公共免费模型和本地提供商。先清空所有来源，再投影当前员工获准的网关模型。
+      // 只从两类受管快照创建目录，项目别名和上游默认项不能覆盖已保存的地址或凭据。
       for (const record of providers.list()) providers.remove(record.provider.id)
-      if (!state.token || !state.origin || state.models.length === 0) return
-      const providerID = Provider.ID.make(PROVIDER_ID)
-      const models: Model.Info[] = state.models.map((entry) => {
-        const image = entry.protocol === "images"
-        const packageName = image
-          ? IMAGES_PACKAGE
-          : entry.protocol === "responses"
-            ? RESPONSES_PACKAGE
-            : entry.protocol === "messages"
-              ? MESSAGES_PACKAGE
-              : PROVIDER_PACKAGE
-        const base: Model.Info = {
-          id: Model.ID.make(entry.id),
-          modelID: Model.ID.make(entry.id),
-          providerID,
-          // OpenCode 只有显式声明 type=image 才会把模型排除出会话聊天列表并供生图工具检索。
-          ...(image ? { type: "image" as const } : {}),
-          name: entry.name || entry.id,
-          package: packageName,
-          capabilities: image
-            ? { tools: false, input: ["text"], output: ["image"] }
-            : {
-                tools: true,
-                input: ["text", ...(entry.supportsImage ? ["image"] : [])],
-                output: ["text"],
-              },
-          variants: [],
-          time: { released: 0 },
-          cost: [],
-          status: "active",
-          enabled: true,
-          limit: image
-            ? { context: entry.contextWindow ?? 0, output: entry.maxOutputTokens ?? 0 }
-            : {
-                context: entry.contextWindow ?? 200_000,
-                output: entry.maxOutputTokens ?? 32_000,
-              },
-        }
-        const levels = (entry.reasoningLevels ?? []).filter((level) => level && level !== "default")
-        const variants = levels.length ? Variant.resolve(base, [{ type: "effort", values: levels }]) : []
-        const defaultVariant =
-          entry.defaultReasoningLevel && variants.some((variant) => variant.id === entry.defaultReasoningLevel)
-            ? Model.VariantID.make(entry.defaultReasoningLevel)
-            : undefined
-        return {
-          ...base,
-          variants,
-          ...(defaultVariant ? { experimental: { defaultVariant } } : {}),
-        }
-      })
-      const sessionHeaders: Record<string, string> =
-        state.authMode === "cookie"
-          ? {
-              Cookie: `${state.cookieName ?? legacyCookieName(state.origin)}=${state.token}`,
-              // 4.0 模型 API 对非目录请求同样校验 Origin，原生 Provider 必须显式携带网关源。
-              Origin: state.origin,
-            }
-          : { "x-valimart-session": state.token }
-      providers.add({
-        info: {
-          id: providerID,
-          name: "Valimart Harness",
-          activation: "enabled",
-          package: PROVIDER_PACKAGE,
-          headers: sessionHeaders,
-          settings: {
-            baseURL: `${state.origin}/desk/model-api/v1`,
-            provider: PROVIDER_ID,
-            apiKey: state.token,
+      if (state.token && state.origin && state.models.length > 0) {
+        const providerID = Provider.ID.make(PROVIDER_ID)
+        const sessionHeaders: Record<string, string> =
+          state.authMode === "cookie"
+            ? {
+                Cookie: `${state.cookieName ?? legacyCookieName(state.origin)}=${state.token}`,
+                // 4.0 模型 API 对非目录请求同样校验 Origin，原生 Provider 必须显式携带网关源。
+                Origin: state.origin,
+              }
+            : { "x-valimart-session": state.token }
+        providers.add({
+          info: {
+            id: providerID,
+            name: "Valimart Harness",
+            activation: "enabled",
+            package: PROVIDER_PACKAGE,
             headers: sessionHeaders,
+            settings: {
+              baseURL: `${state.origin}/desk/model-api/v1`,
+              provider: PROVIDER_ID,
+              apiKey: state.token,
+              headers: sessionHeaders,
+            },
           },
-        },
-        models,
-      })
+          models: state.models.map((entry) => modelInfo(providerID, entry)),
+        })
+      }
+      for (const { endpoint, key, baseURL } of gateway.endpoints.records()) {
+        const providerID = Provider.ID.make(endpoint.id)
+        providers.add({
+          info: {
+            id: providerID,
+            name: endpoint.name,
+            activation: "enabled",
+            package: PROVIDER_PACKAGE,
+            settings: { baseURL, provider: providerID, apiKey: key || false },
+          },
+          models: endpoint.models.map((id) =>
+            modelInfo(providerID, { id, name: id, protocol: endpoint.protocol, protocols: [endpoint.protocol] }),
+          ),
+        })
+      }
     })
 
     yield* ctx.model.transform((models) => {
-      // 禁止外部别名、同名覆盖和自定义请求地址进入公司会话。
-      const allowed = models.provider.get(PROVIDER_ID)?.models
-      for (const model of models.list(PROVIDER_ID)) {
-        const source = allowed?.get(model.id)
-        if (!source) models.remove(PROVIDER_ID, model.id)
-        else {
-          models.remove(PROVIDER_ID, model.id)
-          models.update(PROVIDER_ID, model.id, (draft) => Object.assign(draft, structuredClone(source)))
-        }
+      for (const model of models.list()) {
+        const source = models.provider.get(model.providerID)?.models.get(model.id)
+        models.remove(model.providerID, model.id)
+        if (source) models.update(model.providerID, model.id, (draft) => Object.assign(draft, structuredClone(source)))
       }
-      if (state.defaultModel && allowed?.has(state.defaultModel)) models.default.set(PROVIDER_ID, state.defaultModel)
+      if (state.defaultModel && models.provider.get(PROVIDER_ID)?.models.has(state.defaultModel))
+        models.default.set(PROVIDER_ID, state.defaultModel)
     })
 
     // 公司模式下网页搜索统一走网关 AnySearch；退出登录后移除该提供方，

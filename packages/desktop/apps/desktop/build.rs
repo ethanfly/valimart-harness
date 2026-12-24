@@ -79,7 +79,9 @@ fn main() {
                 Err(_) => panic!("Cannot read valimart-gateway.local"),
             }
         });
-        std::fs::write(out_path.join("valimart-gateway"), origin.trim()).expect("Cannot embed gateway default");
+        if std::fs::write(out_path.join("valimart-gateway"), origin.trim()).is_err() {
+            panic!("Cannot embed gateway default");
+        }
     }
     #[cfg(feature = "embed-plugins")]
     let office = std::env::var_os("CARGO_FEATURE_OFFICE").is_some();

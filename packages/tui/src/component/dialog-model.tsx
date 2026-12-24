@@ -1,3 +1,4 @@
+import { isValimartProvider } from "@opencode/util/product"
 import { tuiText } from "../util/i18n"
 import { createMemo, createSignal } from "solid-js"
 import { useLocal } from "../context/local"
@@ -43,9 +44,9 @@ export function DialogModel() {
   const providers = createMemo(
     () => new Map((data.location.provider.list(location.ref) ?? []).map((item) => [item.id, item])),
   )
-  // 旧服务可能仍返回上游模型，收藏、最近和搜索都必须复用同一份网关目录。
+  // 旧服务可能仍返回上游模型，收藏、最近和搜索都必须复用公司和个人端点目录。
   const models = createMemo(() =>
-    (data.location.model.list(location.ref) ?? []).filter((m) => m.providerID === "valimart"),
+    (data.location.model.list(location.ref) ?? []).filter((m) => isValimartProvider(m.providerID)),
   )
 
   // Built apart from the query so that typing reuses the same options and the list keeps its rows instead of
@@ -157,13 +158,13 @@ export function DialogModel() {
       emptyView={
         models().length === 0 ? (
           <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
-            <text>{tuiText("Sign in to the company gateway with /valimart.")}</text>
+            <text>{tuiText("Use /valimart to sign in or add a model endpoint.")}</text>
           </box>
         ) : undefined
       }
       flat={true}
       skipFilter={true}
-      title={tuiText("Company models")}
+      title={tuiText("Select model")}
       current={local.model.current()}
     />
   )

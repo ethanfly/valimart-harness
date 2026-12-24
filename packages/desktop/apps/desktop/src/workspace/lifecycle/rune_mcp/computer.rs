@@ -263,7 +263,7 @@ pub(super) fn dispatch(s: &App, session: &str, mut call: McpCall) {
         let result =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| command.execute(&mut pc)));
         if let Ok(result) = result {
-            let _ = tx.send((
+            let _delivered = tx.send((
                 pc,
                 result.unwrap_or_else(|e| McpResult::error(e.to_string())),
             ));

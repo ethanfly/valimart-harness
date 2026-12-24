@@ -759,6 +759,8 @@ impl crate::App {
             self.pages.cursor_recovered.remove(id);
         }
         if !page.history && !stale_cache {
+            // 首次拒绝可能早于会话页面挂载。恢复时保留已有草稿。
+            if first && self.route == crate::Route::here(id.clone()) { crate::rewind::limit_recall::recall_recent_limit(self, id); }
             self.transcript_edits.clear_gap_anchor(id);
             crate::reconnect::page_in(self, id);
             if page.epoch == cur_epoch { crate::subagents::marks::note_transcript(self, id); }

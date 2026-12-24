@@ -351,6 +351,7 @@ export interface DialogConfirmOptions {
 }
 
 export interface DialogPromptOptions {
+  readonly secure?: boolean
   readonly title: string
   readonly description?: string
   readonly placeholder?: string

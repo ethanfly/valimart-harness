@@ -33,9 +33,9 @@ async function launch(args: TuiInput["args"]) {
     fetch: async (url, request) => {
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "demo", name: "Demo" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Demo" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }] })
+        return json({ location, data: [{ id: "model", providerID: "valimart", name: "Demo Model", variants: [] }] })
       if (url.pathname === "/api/session" && request.method === "GET")
         return json({ data: sessions.map(sessionInfo), cursor: {} })
       if (url.pathname === "/api/session" && request.method === "POST") {

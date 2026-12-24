@@ -45,6 +45,41 @@ export const Notice = Schema.Struct({
 }).annotate({ identifier: "Valimart.Notice" })
 export type Notice = typeof Notice.Type
 
+export const EndpointConfig = Schema.Struct({
+  name: Schema.String,
+  baseURL: Schema.String,
+  protocol: Schema.Literals(["chat-completions", "responses", "messages"]),
+  models: Schema.Array(Schema.String),
+}).annotate({ identifier: "Valimart.EndpointConfig" })
+export type EndpointConfig = typeof EndpointConfig.Type
+
+export const Endpoint = Schema.Struct({
+  ...EndpointConfig.fields,
+  id: Schema.String,
+  hasKey: Schema.Boolean,
+}).annotate({ identifier: "Valimart.Endpoint" })
+export type Endpoint = typeof Endpoint.Type
+
+export const EndpointRequest = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("list") }),
+  Schema.Struct({
+    action: Schema.Literal("save"),
+    ...EndpointConfig.fields,
+    id: optional(Schema.String),
+    apiKey: optional(Schema.String),
+    clearKey: optional(Schema.Boolean),
+  }),
+  Schema.Struct({ action: Schema.Literal("delete"), id: Schema.String }),
+]).annotate({ identifier: "Valimart.EndpointRequest" })
+export type EndpointRequest = typeof EndpointRequest.Type
+
+export const EndpointResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: optional(Schema.String),
+  items: Schema.Array(Endpoint),
+}).annotate({ identifier: "Valimart.EndpointResult" })
+export type EndpointResult = typeof EndpointResult.Type
+
 const Empty = Schema.Struct({})
 const Scope = Schema.Literals(["personal", "role", "company"])
 const ActionField = Schema.Union([Schema.String, Schema.Number])
@@ -109,6 +144,10 @@ export const Definition = Rpc.define({
     logout: {
       input: Schema.toStandardSchemaV1(Empty),
       output: Schema.toStandardSchemaV1(Status),
+    },
+    endpoints: {
+      input: Schema.toStandardSchemaV1(EndpointRequest),
+      output: Schema.toStandardSchemaV1(EndpointResult),
     },
     models: {
       input: Schema.toStandardSchemaV1(Empty),

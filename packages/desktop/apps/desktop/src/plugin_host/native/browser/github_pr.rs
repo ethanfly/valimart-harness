@@ -357,7 +357,7 @@ pub fn load(url: &str, waker: Option<rune::Waker>) {
     if !spawn {
         return;
     }
-    let _ = rune::task::spawn("browser-github-pr", move || {
+    let _worker = rune::task::spawn("browser-github-pr", move || {
         let endpoint = format!("https://api.github.com/repos/{}/{}/pulls/{}", pr.owner, pr.repo, pr.number);
         static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
         let agent = AGENT.get_or_init(|| {

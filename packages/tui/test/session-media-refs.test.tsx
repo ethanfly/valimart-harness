@@ -24,7 +24,7 @@ const session = {
   projectID: "proj_test",
   location: { directory },
   agent: "build",
-  model: { providerID: "fixture", id: "fixture" },
+  model: { providerID: "valimart", id: "fixture" },
   cost: 0,
   tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
   time: { created: 0, updated: 0 },
@@ -34,7 +34,7 @@ const messages = [
     type: "assistant",
     id: "msg_reply",
     agent: "build",
-    model: { providerID: "fixture", id: "fixture" },
+    model: { providerID: "valimart", id: "fixture" },
     finish: "stop",
     time: { created: 2, completed: 3 },
     content: [{ type: "text", text: "Looked at it" }],
@@ -128,9 +128,9 @@ async function openSession(server: {
       // Sending a prompt needs an agent and a model.
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "fixture", name: "Fixture" }] })
+      if (url.pathname === "/api/provider") return json({ location, data: [{ id: "valimart", name: "Fixture" }] })
       if (url.pathname === "/api/model")
-        return json({ location, data: [{ id: "fixture", providerID: "fixture", name: "Fixture", variants: [] }] })
+        return json({ location, data: [{ id: "fixture", providerID: "valimart", name: "Fixture", variants: [] }] })
       if (info && (rest === "" || rest === "/interrupt")) return json({ data: info })
       if (info && rest === "/inbox") return json({ data: id === session.id ? (server.inbox ?? []) : [] })
       if (info && rest === "/permission") return json({ data: [] })

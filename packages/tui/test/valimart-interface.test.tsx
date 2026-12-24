@@ -98,7 +98,7 @@ for (const width of [64, 130]) {
     })
     await setup.ready
     await setup.waitFor(() => setup.renderer.currentFocusedEditor instanceof TextareaRenderable)
-    await setup.waitForFrame((frame) => frame.includes(chinese ? "选择公司模型" : "Select a company model"))
+    await setup.waitForFrame((frame) => frame.includes(chinese ? "选择模型" : "Select model"))
     setup.mockInput.pressKey("p", { ctrl: true })
     await setup.waitFor(() => setup.renderer.currentFocusedEditor instanceof InputRenderable)
     const palette = await setup.waitForFrame((frame) => frame.includes(chinese ? "命令" : "Commands"))

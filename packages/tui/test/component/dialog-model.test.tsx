@@ -5,13 +5,18 @@ import { directory, json } from "../fixture/tui-client"
 
 const external = { ...model("free"), providerID: "opencode", name: "Public Model" }
 const custom = { ...model("custom"), providerID: "ollama", name: "Custom Model" }
+const personal = {
+  ...model("company"),
+  providerID: "valimart-custom-0123456789ABCDEFGHIJKLMNOP",
+  name: "Personal Model",
+}
 const gateway = { ...model("company"), name: "Gateway Model" }
 
 for (const enabled of [false, true]) {
-  test(`only lists gateway models with new designs ${enabled}`, async () => {
+  test(`lists the gateway and explicitly configured endpoints with new designs ${enabled}`, async () => {
     await using setup = await renderLocal({
       config: { experimental: { "new-designs": enabled } },
-      models: [external, custom, gateway],
+      models: [external, custom, gateway, personal],
       preferences: {
         recent: [{ providerID: custom.providerID, modelID: custom.id }],
         favorite: [{ providerID: external.providerID, modelID: external.id }],
@@ -21,12 +26,23 @@ for (const enabled of [false, true]) {
     await setup.renderOnce()
     const frame = setup.captureCharFrame()
     expect(frame).toContain(gateway.name)
+    expect(frame).toContain(personal.name)
     expect(frame).not.toContain(external.name)
     expect(frame).not.toContain(custom.name)
     expect(frame).not.toContain("Connect provider")
     expect(setup.local.model.current()).toEqual({ providerID: "valimart", modelID: gateway.id })
   })
 }
+
+test("uses a personal endpoint when signed out and keeps models with matching IDs separate", async () => {
+  await using setup = await renderLocal({ models: [external, personal] })
+  expect(setup.local.model.current()).toEqual({ providerID: personal.providerID, modelID: personal.id })
+  expect(setup.local.model.available({ providerID: gateway.providerID, modelID: gateway.id })).toBe(false)
+  setup.dialog.replace(() => <DialogModel />)
+  await setup.renderOnce()
+  expect(setup.captureCharFrame()).toContain(personal.name)
+  expect(setup.captureCharFrame()).not.toContain(external.name)
+})
 
 test("shows the gateway sign-in action when only public models exist", async () => {
   await using setup = await renderLocal({ models: [external] })
@@ -53,6 +69,16 @@ test("uses the catalog of the current session location", async () => {
   await setup.renderOnce()
   expect(setup.captureCharFrame()).toContain(gateway.name)
   expect(setup.captureCharFrame()).not.toContain(external.name)
+})
+
+test("does not silently redirect a company conversation to a personal endpoint after logout", async () => {
+  const original = { providerID: gateway.providerID, id: gateway.id }
+  await using setup = await renderLocal({ models: [personal], sessions: [session("ses_company", original)] })
+  await setup.data.session.sync("ses_company")
+  setup.route.navigate({ type: "session", sessionID: "ses_company" })
+  expect(setup.local.model.current()).toBeUndefined()
+  setup.local.model.set({ providerID: personal.providerID, modelID: personal.id })
+  expect(setup.local.model.current()?.providerID).toBe(personal.providerID)
 })
 
 test("does not reuse the external provider saved on a session", async () => {

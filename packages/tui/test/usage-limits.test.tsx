@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { TextareaRenderable } from "@opentui/core"
 import { createAppFixture } from "./fixture/app"
 import { tmpdir } from "./fixture/fixture"
 import { directory, json } from "./fixture/tui-client"
@@ -19,7 +20,7 @@ const model = (id: string, name: string, input: number) => ({
   time: { released: 1 },
 })
 
-test("shows what the workspace's limits leave and why a refused turn stopped", async () => {
+test("routes historical public budgets to the Valimart picker without showing subscription actions", async () => {
   await using state = await tmpdir()
   const session = {
     id: "ses_usage_limits",
@@ -97,11 +98,21 @@ test("shows what the workspace's limits leave and why a refused turn stopped", a
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/provider")
-        return json({ location, data: [{ id: "opencode", integrationID: "opencode", name: "OpenCode" }] })
+        return json({
+          location,
+          data: [
+            { id: "valimart", name: "Company" },
+            { id: "opencode", integrationID: "opencode", name: "OpenCode" },
+          ],
+        })
       if (url.pathname === "/api/model")
         return json({
           location,
-          data: [model("gpt-5.6-sol", "GPT 5.6 Sol", 4), model("claude-opus-5", "Claude Opus 5", 5)],
+          data: [
+            { ...model("company", "Company model", 1), providerID: "valimart" },
+            model("gpt-5.6-sol", "GPT 5.6 Sol", 4),
+            model("claude-opus-5", "Claude Opus 5", 5),
+          ],
         })
       if (url.pathname === "/api/integration")
         return json({
@@ -122,43 +133,12 @@ test("shows what the workspace's limits leave and why a refused turn stopped", a
 
   await setup.ready
   await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  // The refused turn says which limit stopped it and how to keep going, and the composer warns as the model runs low.
-  await setup.waitForFrame(
-    (frame) =>
-      frame.includes("GPT 5.6 Sol usage limit reached") &&
-      frame.includes("Switch model with") &&
-      /GPT 5\.6 Sol OpenCode +\$6 left/.test(frame) &&
-      frame.includes("Running low on GPT 5.6 Sol"),
-  )
-
-  await setup.mockInput.typeText("/usage")
-  setup.mockInput.pressEnter()
-  // Shared money would look counted twice on every row, so only the selected model shows its amount.
-  await setup.waitForFrame(
-    (frame) =>
-      frame.includes("Workspace: Acme") &&
-      /Claude Opus 5 +\$6 left/.test(frame) &&
-      !/GPT 5\.6 Sol +\$6 left/.test(frame),
-  )
-
-  setup.mockInput.pressEnter()
-  await setup.waitForFrame(
-    (frame) =>
-      frame.includes("Usage › Claude Opus 5") &&
-      frame.includes("$6 remaining") &&
-      frame.includes("$44 used of $50") &&
-      frame.includes("Only you · GPT 5.6 Sol, Claude Opus 5"),
-  )
-
-  // The model picker has no usage action and no per-model detail line; /usage is the way to the full list.
-  setup.mockInput.pressEscape()
-  await setup.waitForFrame((frame) => !frame.includes("Usage › Claude Opus 5"))
+  await setup.waitForFrame((frame) => frame.includes("Request failed. Use /models to switch."))
+  expect(setup.captureCharFrame()).not.toMatch(/OpenCode (Go|Console)|Running low|usage limit reached|\$6 left/i)
   await setup.mockInput.typeText("/models")
   setup.mockInput.pressEnter()
-  await setup.waitForFrame((frame) => frame.includes("Search models") && frame.includes("favorite ctrl+f"))
-  const picker = setup.captureCharFrame()
-  expect(picker).not.toContain("usage ctrl+u")
-  expect(picker).not.toContain("per 1M")
+  await setup.waitForFrame((frame) => frame.includes("Search models") && frame.includes("Company model"))
+  expect(setup.captureCharFrame()).not.toMatch(/Claude Opus|GPT 5.6 Sol|usage ctrl|per 1M/)
 })
 
 test("a Go-active refusal points at the model picker", async () => {
@@ -209,9 +189,21 @@ test("a Go-active refusal points at the model picker", async () => {
       if (url.pathname === "/api/agent")
         return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
       if (url.pathname === "/api/provider")
-        return json({ location, data: [{ id: "opencode", integrationID: "opencode", name: "OpenCode" }] })
+        return json({
+          location,
+          data: [
+            { id: "valimart", name: "Company" },
+            { id: "opencode", integrationID: "opencode", name: "OpenCode" },
+          ],
+        })
       if (url.pathname === "/api/model")
-        return json({ location, data: [model("gpt-5.6-sol", "GPT 5.6 Sol", 4)] })
+        return json({
+          location,
+          data: [
+            { ...model("company", "Company model", 1), providerID: "valimart" },
+            model("gpt-5.6-sol", "GPT 5.6 Sol", 4),
+          ],
+        })
       if (url.pathname === "/api/experimental/usage/limits")
         return json({
           location,
@@ -226,84 +218,62 @@ test("a Go-active refusal points at the model picker", async () => {
 
   await setup.ready
   await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-  await setup.waitForFrame((frame) => frame.includes("OpenCode Go is active"))
-  const frame = setup.captureCharFrame()
-  expect(frame).toContain("Switch to an OpenCode Go model with")
-  expect(frame).toContain("to continue.")
+  await setup.waitForFrame((frame) => frame.includes("Request failed. Use /models to switch."))
+  expect(setup.captureCharFrame()).not.toMatch(/opencode (go|console)|subscribe/i)
 })
 
-test("/usage lists the Go allowance above the Console limits once the workspace reports one", async () => {
-  const session = {
-    id: "ses_go_usage",
-    projectID: "proj_test",
-    location: { directory },
-    title: "Go usage",
-    agent: "build",
-    model: { providerID: "opencode-go", id: "glm-5-go" },
-    cost: 0,
-    tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-    time: { created: 1, updated: 1 },
-  }
-  const resetsAt = Date.parse("2026-11-01T00:00:00Z")
-  const go = {
-    rolling: { percent: 100, limited: true, resetsAt },
-    weekly: { percent: 61.6, limited: false, resetsAt },
-    monthly: { percent: 30, limited: false, resetsAt },
-  }
-  const open = async (withGo: boolean) => {
-    await using state = await tmpdir()
-    await using setup = await createAppFixture({
-      width: 110,
-      height: 30,
-      state: state.path,
-      args: { sessionID: session.id },
-      config: { animations: false, tabs: { mode: "off" }, experimental: { "new-designs": true } },
-      fetch: (url) => {
-        if (url.pathname === "/api/session") return json({ data: [session], cursor: {} })
-        if (url.pathname === `/api/session/${session.id}`) return json({ data: session })
-        if (url.pathname === `/api/session/${session.id}/message`)
-          return json({
-            data: [{ id: "msg_user", type: "user", text: "Refactor the parser", time: { created: 1 } }],
-            cursor: {},
-          })
-        if ([`/api/session/${session.id}/inbox`, `/api/session/${session.id}/permission`].includes(url.pathname))
-          return json({ data: [] })
-        if (url.pathname === "/api/agent")
-          return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
-        if (url.pathname === "/api/provider")
-          return json({ location, data: [{ id: "opencode-go", integrationID: "opencode", name: "OpenCode Go" }] })
-        if (url.pathname === "/api/model")
-          return json({ location, data: [{ ...model("glm-5-go", "GLM-5", 1), providerID: "opencode-go" }] })
-        if (url.pathname === "/api/experimental/usage/limits")
-          return json({
-            location,
-            data: {
-              workspace: { id: "wrk_1", name: "Acme", usageURL: "https://opencode.ai/wrk_1/activity/overview" },
-              ...(withGo ? { go } : {}),
-              budgets: [],
-            },
-          })
-        return undefined
+test("workbench keeps only the latest employee usage range and supports retry", async () => {
+  const slow = Promise.withResolvers<Response>()
+  const ranges: string[] = []
+  const usage = (range: string, requestCount: number) =>
+    json({
+      output: {
+        ok: true,
+        status: 200,
+        data: {
+          state: "ready",
+          range,
+          totals: { requestCount, inputTokens: 456, usageRequestCount: 2 },
+          byModel: [{ model: "Company model", protocol: "responses", requestCount }],
+        },
       },
     })
-    await setup.ready
-    await setup.waitForFrame((frame) => frame.includes("Refactor the parser"))
-    await setup.mockInput.typeText("/usage")
-    setup.mockInput.pressEnter()
-    await setup.waitForFrame((frame) => frame.includes("Workspace: Acme"))
-    return setup.captureCharFrame()
-  }
-
-  const on = await open(true)
-  expect(on).toContain("OpenCode Go")
-  expect(on).toMatch(/5-hour resets .+100% used/)
-  expect(on).toMatch(/Weekly resets .+62% used/)
-  expect(on).toMatch(/Monthly resets .+30% used/)
-  expect(on).not.toContain("No limits apply")
-  // The prompt stays as it was: the allowance shows only in /usage.
-  expect(on).not.toMatch(/OpenCode Go +\d+% used/)
-
-  const off = await open(false)
-  expect(off).not.toContain("5-hour")
-  expect(off).toContain("No limits apply to your models")
+  await using setup = await createAppFixture({
+    width: 112,
+    height: 34,
+    fetch: async (url, request) => {
+      if (url.pathname === "/api/agent")
+        return json({ location, data: [{ id: "build", mode: "primary", hidden: false, permissions: [] }] })
+      if (url.pathname === "/api/rpc/valimart.harness/status")
+        return json({ output: { phase: "ready", gatewayHealth: "ready", modelCount: 1, noticeCount: 0 } })
+      if (url.pathname !== "/api/rpc/valimart.harness/usage") return
+      const { input } = (await request.json()) as { input: { range: string } }
+      ranges.push(input.range)
+      if (ranges.length === 2) return slow.promise
+      if (ranges.length === 4) return json({ output: { ok: false, status: 503, message: "账本读取失败" } })
+      return usage(input.range, ranges.length === 1 ? 87 : ranges.length === 3 ? 42 : 99)
+    },
+  })
+  await setup.ready
+  await setup.waitFor(() => setup.renderer.currentFocusedEditor instanceof TextareaRenderable)
+  await setup.mockInput.typeText("/valimart")
+  setup.mockInput.pressEnter()
+  await setup.waitForFrame((frame) => frame.includes("公司工作台"))
+  setup.mockInput.pressKey("7")
+  await setup.waitForFrame(
+    (frame) => frame.includes("近 30 天汇总") && frame.includes("请求次数") && frame.includes("87"),
+  )
+  setup.mockInput.pressKey("t")
+  await setup.waitForFrame((frame) => frame.includes("全部历史") && frame.includes("正在读取模型用量"))
+  expect(setup.captureCharFrame()).not.toContain("87")
+  setup.mockInput.pressKey("t")
+  await setup.waitForFrame((frame) => frame.includes("近 7 天汇总") && frame.includes("42"))
+  slow.resolve(usage("all", 1638))
+  await setup.mockInput.typeText("t")
+  await setup.waitForFrame((frame) => frame.includes("账本读取失败"))
+  expect(setup.captureCharFrame()).not.toMatch(/1638|请求次数|近 30 天汇总/)
+  setup.mockInput.pressKey("r")
+  await setup.waitForFrame((frame) => frame.includes("近 30 天汇总") && frame.includes("99"))
+  expect(ranges).toEqual(["30d", "all", "7d", "30d", "30d"])
+  expect(setup.captureCharFrame()).not.toMatch(/OpenCode|账本读取失败|1638/)
 })

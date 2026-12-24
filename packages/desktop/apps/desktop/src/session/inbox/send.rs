@@ -320,7 +320,7 @@ impl App {
             }
             let resolved = self.picked_choice().1.unwrap_or_else(|| self.selection().model);
             // 目录为空或仍指向旧服务时，在清理草稿和移交附件之前停止发送。
-            if resolved.provider != crate::pickers::GATEWAY_PROVIDER || !self.composer_ext.pickers.is_model_available(&resolved) {
+            if !crate::pickers::supported_provider(&resolved.provider) || !self.composer_ext.pickers.is_model_available(&resolved) {
                 crate::status_toast::say(
                     self,
                     opencode_i18n::t!("dialog.model.select.title"),

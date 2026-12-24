@@ -124,7 +124,7 @@ import {
   type PartRef,
   type SessionRow,
 } from "./rows"
-import { switchLabel } from "../../util/model"
+import { isLegacyProvider, switchLabel } from "../../util/model"
 import { findMessageBoundary, messageNavigationSlack } from "./message-navigation"
 import { stringWidth } from "../../util/string-width"
 import { useArgs } from "../../context/args"
@@ -751,7 +751,8 @@ export function Session(props: {
     data.on("session.step.failed", async (event) => {
       const type = event.data.error.type
       if (event.data.sessionID !== route.sessionID) return
-      if (type !== "provider.free-limit" && type !== "provider.go-limit" && type !== "provider.go-access") return
+      const failed = messages()[messageIndexes().get(event.data.assistantMessageID) ?? -1]
+      if (!migratedRefusal(type, failed?.type === "assistant" ? failed.model.providerID : undefined)) return
       if (handledLimits.has(event.data.assistantMessageID)) return
       handledLimits.add(event.data.assistantMessageID)
       const empty = (ref: PromptRef | undefined): ref is PromptRef =>
@@ -2327,42 +2328,44 @@ function SessionPartView(props: {
   )
 }
 
+function migratedRefusal(type: string | undefined, providerID: string | undefined) {
+  if (type === "provider.quota") return isLegacyProvider(providerID)
+  return (
+    type === "provider.free-limit" ||
+    type === "provider.go-limit" ||
+    type === "provider.go-access" ||
+    type === "provider.go-active" ||
+    type === "provider.budget-limit" ||
+    type === "provider.model-budget-limit"
+  )
+}
+
 function AssistantFooter(props: { message: SessionMessageAssistant }) {
   const ctx = use()
   const config = useConfig()
   const data = useData()
   const local = useLocal()
   const theme = useTheme()
-  const model = createMemo(
-    () =>
-      ctx
-        .models()
-        .find((model) => model.providerID === props.message.model.providerID && model.id === props.message.model.id)
-        ?.name ?? `${props.message.model.providerID}/${props.message.model.id}`,
-  )
+  const model = createMemo(() => {
+    const current = props.message.model
+    if (isLegacyProvider(current.providerID)) return current.id
+    return (
+      ctx.models().find((item) => item.providerID === current.providerID && item.id === current.id)?.name ??
+      `${current.providerID}/${current.id}`
+    )
+  })
   const messages = createMemo(() => data.session.message.list(ctx.sessionID))
   const turn = () => ({ index: ctx.messageIndex(props.message.id), legacy: ctx.legacyTurns() })
   const duration = createMemo(() => SessionTurn.duration(messages(), props.message, turn()))
   const tokensPerSecond = createMemo(() => SessionTurn.tokensPerSecond(messages(), props.message, turn()))
   const interrupted = createMemo(() => props.message.error?.message === "Step interrupted")
-  const legacyLimit = createMemo(() =>
-    [
-      "provider.free-limit",
-      "provider.go-limit",
-      "provider.go-access",
-      "provider.go-active",
-      "provider.budget-limit",
-      "provider.model-budget-limit",
-    ].includes(props.message.error?.type ?? ""),
-  )
+  const legacyLimit = createMemo(() => migratedRefusal(props.message.error?.type, props.message.model.providerID))
   return (
     <>
       <Show when={props.message.error && !interrupted() && !props.message.retry}>
         <box paddingLeft={3}>
           <text fg={theme.text.feedback.error.base}>
-            {legacyLimit()
-              ? tuiText("Request failed. Select a company model with /models.")
-              : errorMessage(props.message.error)}
+            {legacyLimit() ? tuiText("Request failed. Use /models to switch.") : errorMessage(props.message.error)}
           </text>
         </box>
       </Show>
