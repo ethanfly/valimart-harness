@@ -32,6 +32,8 @@ Valimart Harness 將禪道任務、專案對話、共用技能和公司模型整
 
 確認自動找到的閘道，或輸入管理員提供的網址。使用員工帳號登入，選擇專案和獲授權的模型。首次使用瀏覽器時可能需要下載引擎。操作本機應用程式僅支援 Windows，須先授權。螢幕截圖和輸入內容可能會傳送給模型。
 
+在「設定 → 模型端點」新增個人服務，或在終端機輸入 `/valimart`，依序按 `9`、`a`。填寫 API 基底網址、協定、模型 ID 和選填的金鑰，再用 `/models` 切換。直連不要求員工登入。登入後沿用原有記憶權限，服務會收到對話、工具結果和檢索到的記憶，請只使用可信任的端點。
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### 終端機用戶端 · 公司工作區

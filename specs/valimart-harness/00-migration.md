@@ -43,7 +43,7 @@ existing installs upgrade in place. See `10-desktop-brand.md`.
 | Usage statistics | Gateway writer + TUI/Desktop panels | `company/gateway` | Employee and endpoint usage, time ranges |
 | Shared skills and MCP config | Gateway config + server plugin | `company/gateway` | Client receives shared catalog without replacing local config |
 | Company web search | AnySearch provider on `/desk/tool-api/v1/search` while signed in | `company/gateway`, `packages/core/src/plugin/valimart` | Provider appears only with an employee session, never replaces a locally selected default, filters non-http(s) URLs, and disappears after logout/401 |
-| Employee auth boundary | Session plugin + policy/provider integration | `packages/core/src/plugin/valimart` | No legacy OAuth paths, gateway-only session |
+| Employee auth boundary | Session plugin + policy/provider integration | `packages/core/src/plugin/valimart` | Gateway-owned employee identity, independent personal endpoints |
 | FastSH command runner (optional) | Local MCP registration when `VALIMART_FASTSH_PATH` is set | `packages/core/src/plugin/valimart/index.ts` | FastSH exposes `run`, `run_batch`, `session` through the host MCP manager |
 | Browser automation | Upstream native browser plugin and browser MCP tools | `packages/desktop/plugins/browser` | Browser pane, tabs, screenshots, page actions; no WebView added by Valimart |
 | Computer control | [Windows native controller](25-computer-use.md) on the local Rune client MCP | `packages/desktop/crates/valimart-computer` and the desktop host | Enable Computer use in General. The current local session can select eligible windows, take screenshots and send verified input. |
@@ -71,10 +71,12 @@ the workbench uses the existing `/desk/*` endpoints only.
 
 1. **Gateway (`company/gateway`)** owns company identity, model forwarding, memory,
    ZenTao proxying, usage, discovery, and admin APIs. It remains a standalone Node 24
-   service, so the desktop and TUI never store model keys or tenant secrets.
+   service and keeps company provider keys and tenant secrets on the gateway.
+   An explicitly configured personal endpoint stores its own optional key in the
+   local credential database. See [model selection](21-gateway-model-picker.md).
 2. **Server plugin (`packages/core/src/plugin/valimart/index.ts`, with `client.ts` and `memory.ts`)** is a bundled opencode plugin.
    It is the only client-side owner of the employee gateway session. It registers the
-   company model provider, memory and task tools, shared skill/MCP projections, and the
+   company model provider, saved personal endpoints, memory and task tools, shared skill/MCP projections, and the
    `valimart.harness` RPC surface used by both clients.
 3. **TUI plugin (`packages/tui/src/feature-plugins/valimart`)** contributes commands,
    slash commands, sidebar state, pages, and panels so the terminal client has the same

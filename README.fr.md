@@ -32,6 +32,8 @@ Vérifiez le fichier avec `SHA256SUMS.txt` de la même version. Le programme d�
 
 Confirmez la passerelle détectée ou saisissez l’adresse fournie par votre administrateur. Connectez-vous avec votre compte professionnel, puis sélectionnez le projet et le modèle. Le contrôle des applications locales nécessite votre autorisation sous Windows. Les captures et les saisies peuvent être envoyées au modèle.
 
+Pour ajouter un service personnel, ouvrez les points de terminaison des modèles dans les paramètres ou saisissez `/valimart` dans le terminal, puis appuyez sur `9` et `a`. Indiquez l’URL de base, le protocole, les identifiants des modèles et, si nécessaire, la clé API. Sélectionnez le modèle avec `/models`. La connexion directe fonctionne sans compte. Une fois connecté, vous conservez vos droits sur la mémoire. Choisissez un service de confiance, car il reçoit les échanges, les résultats des outils et les éléments rappelés de la mémoire.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Client en terminal · Espace d’équipe

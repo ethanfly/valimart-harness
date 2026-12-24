@@ -32,6 +32,8 @@ Confira o arquivo com o `SHA256SUMS.txt` da mesma versão. O instalador do Windo
 
 Confirme o gateway detectado ou informe o endereço fornecido pelo administrador. Entre com sua conta corporativa e escolha o projeto e o modelo. O controle de aplicativos locais exige permissão no Windows. Capturas de tela e dados digitados podem ser enviados ao modelo.
 
+Para adicionar um serviço pessoal, abra os endpoints de modelos nas configurações ou digite `/valimart` no terminal e pressione `9` e depois `a`. Informe a URL base, o protocolo, os IDs dos modelos e, se necessário, a chave de API. Escolha o modelo com `/models`. A conexão direta funciona sem login. Ao entrar, as permissões de memória continuam valendo. Use apenas serviços confiáveis, pois eles recebem a conversa, os resultados das ferramentas e as memórias recuperadas.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Cliente de terminal · Espaço da equipe

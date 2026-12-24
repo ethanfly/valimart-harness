@@ -32,6 +32,8 @@ Porównaj sumę kontrolną z plikiem `SHA256SUMS.txt` z tego samego wydania. Ins
 
 Potwierdź wykrytą bramę lub wpisz adres podany przez administratora. Zaloguj się na konto służbowe, wybierz projekt i dostępny model. Sterowanie lokalnymi aplikacjami wymaga zgody w systemie Windows. Zrzuty ekranu i wpisywane dane mogą trafić do modelu.
 
+Dodaj własną usługę w ustawieniach punktów końcowych modeli lub wpisz `/valimart` w terminalu i naciśnij kolejno `9` oraz `a`. Podaj bazowy URL, protokół, identyfikatory modeli i opcjonalny klucz API. Wybierz model poleceniem `/models`. Połączenie bezpośrednie działa bez logowania. Po zalogowaniu zachowujesz uprawnienia do pamięci. Korzystaj tylko z zaufanych usług, bo otrzymują rozmowę, wyniki narzędzi i dane odczytane z pamięci.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Klient terminalowy · Obszar zespołu

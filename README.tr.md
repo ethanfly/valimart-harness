@@ -32,6 +32,8 @@ Dosyayı aynı sürümdeki `SHA256SUMS.txt` ile doğrulayın. Windows yükleyici
 
 Bulunan ağ geçidini onaylayın veya yöneticinizin verdiği adresi girin. İş hesabınızla oturum açıp projeyi ve modeli seçin. Yerel uygulamaları denetlemek için Windows üzerinde izin vermeniz gerekir. Ekran görüntüleri ve yazdığınız metin modele gönderilebilir.
 
+Kişisel hizmetinizi ayarlardaki model uç noktalarından ekleyin veya terminalde `/valimart` yazıp önce `9`, sonra `a` tuşuna basın. Temel URL’yi, protokolü, model kimliklerini ve gerekiyorsa API anahtarını girin. Modeli `/models` ile seçin. Doğrudan bağlantı için oturum açmak gerekmez. Oturum açtığınızda mevcut bellek izinleriniz geçerlidir. Konuşma, araç sonuçları ve bellekten getirilen bilgiler hizmete gönderildiği için yalnızca güvendiğiniz hizmetleri kullanın.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Terminal istemcisi · Ekip çalışma alanı

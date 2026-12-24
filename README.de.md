@@ -32,6 +32,8 @@ Prüfen Sie den Download anhand von `SHA256SUMS.txt` derselben Version. Das Wind
 
 Bestätigen Sie das erkannte Gateway oder geben Sie die Adresse Ihrer IT ein. Melden Sie sich mit Ihrem Firmenkonto an und wählen Sie Projekt und Modell. Die Steuerung lokaler Apps erfordert unter Windows Ihre Freigabe. Bildschirmaufnahmen und Eingaben können an das Modell gesendet werden.
 
+Eigene Modelldienste können Sie in den Einstellungen unter „Modellendpunkte“ hinzufügen. Im Terminal geben Sie `/valimart` ein und drücken nacheinander `9` und `a`. Tragen Sie Basis-URL, Protokoll, Modell-IDs und bei Bedarf den API-Schlüssel ein. Wählen Sie das Modell mit `/models`. Die Direktverbindung funktioniert ohne Anmeldung. Nach der Anmeldung gelten die bisherigen Speicherrechte. Verwenden Sie nur vertrauenswürdige Dienste, da diese den Gesprächsverlauf, Werkzeugergebnisse und abgerufene Erinnerungen erhalten.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Terminal-Client · Teamarbeitsbereich

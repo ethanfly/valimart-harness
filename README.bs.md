@@ -32,6 +32,8 @@ Provjerite datoteku pomoću `SHA256SUMS.txt` iz istog izdanja. Instalacijski pro
 
 Potvrdite pronađeni mrežni prolaz ili unesite adresu koju vam je dao administrator. Prijavite se službenim računom i odaberite projekat i model. Upravljanje lokalnim aplikacijama na Windowsu zahtijeva dozvolu. Snimci ekrana i uneseni tekst mogu se poslati modelu.
 
+Ličnu uslugu dodajte u postavkama krajnjih tačaka modela ili u terminalu unesite `/valimart`, pa pritisnite `9` i zatim `a`. Unesite osnovni URL, protokol, identifikatore modela i po potrebi API ključ. Model odaberite naredbom `/models`. Direktna veza radi bez prijave. Nakon prijave važe postojeća prava pristupa memoriji. Koristite samo pouzdane usluge jer primaju razgovor, rezultate alata i podatke iz memorije.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Terminalski klijent · Radni prostor tima

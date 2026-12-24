@@ -32,6 +32,8 @@ Kontrollér filen med `SHA256SUMS.txt` fra samme udgivelse. Windows-installation
 
 Bekræft den fundne gateway, eller indtast adressen fra administratoren. Log ind med din arbejdskonto, og vælg projekt og model. Styring af lokale apps kræver tilladelse i Windows. Skærmbilleder og indtastet tekst kan blive sendt til modellen.
 
+Tilføj en personlig tjeneste under modelendepunkter i indstillingerne, eller skriv `/valimart` i terminalen, og tryk på `9` og derefter `a`. Angiv basis-URL, protokol, model-id’er og eventuelt en API-nøgle. Vælg modellen med `/models`. Direkte forbindelse kræver ikke login. Når du er logget ind, gælder dine hidtidige rettigheder til hukommelsen. Brug kun tjenester, du har tillid til, da de modtager samtalen, værktøjsresultater og hentede minder.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Terminalklient · Teamets arbejdsområde

@@ -32,6 +32,8 @@ Check the file against `SHA256SUMS.txt` in the same release. Windows installers 
 
 Confirm the detected gateway or enter the address supplied by your administrator. Sign in with your employee account and choose a project and an assigned model. The browser engine may download on first use. Controlling local apps requires permission on Windows. Screenshots and input may reach the model.
 
+To use a personal model, open **Settings → Model endpoints** or type `/valimart` in the terminal and press `9`, then `a`. Enter the base URL, protocol, model IDs and an optional API key. Choose the saved model in the picker or with `/models`. You can connect without signing in. Once signed in, your existing memory permissions still apply. Use only trusted endpoints as they receive the conversation, tool results and recalled memories. The key is stored in the local client database. Re-enter or clear it when changing the address.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### Terminal client · Team workspace

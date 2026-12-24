@@ -32,6 +32,8 @@ Valimart Harness는 ZenTao 작업, 프로젝트 대화, 공유 스킬과 사내 
 
 자동으로 찾은 게이트웨이를 확인하거나 관리자가 제공한 주소를 입력합니다. 직원 계정으로 로그인해 프로젝트와 허용된 모델을 선택합니다. 로컬 앱 제어는 Windows에서 권한을 허용한 경우에만 사용할 수 있습니다. 화면과 입력 내용이 모델에 전달될 수 있습니다.
 
+설정의 모델 엔드포인트 메뉴에서 개인 서비스를 추가하세요. 터미널에서는 `/valimart`를 열고 `9`, `a`를 차례로 누르세요. 기본 URL, 프로토콜, 모델 ID와 필요한 경우 API 키를 입력한 뒤 `/models`에서 모델을 선택하세요. 직접 연결에는 직원 로그인이 필요 없습니다. 로그인하면 기존 메모리 권한이 적용됩니다. 대화, 도구 결과, 검색된 메모리가 전달되므로 신뢰하는 서비스만 사용하세요.
+
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
 ### 터미널 클라이언트 · 팀 작업 공간

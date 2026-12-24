@@ -184,7 +184,8 @@ h1 {
   font-size: clamp(51px, 5.4vw, 80px);
   letter-spacing: -0.062em;
   line-height: 1.2;
-  margin: 26px 0 24px;
+  margin: 26px 0 calc(24px - 0.08em);
+  padding-bottom: 0.08em;
   font-weight: 700;
 }
 h1 span {
@@ -498,7 +499,8 @@ h3 {
   background: #fff;
   border: 1px solid var(--rule);
   border-radius: 18px;
-  padding: clamp(21px, 2.3vw, 34px);
+  --card-inset: clamp(21px, 2.3vw, 34px);
+  padding: var(--card-inset) var(--card-inset) calc(var(--card-inset) - 9px);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -544,9 +546,6 @@ h3 {
 .distribution a:focus-visible {
   background: var(--green);
   color: white;
-}
-.distribution:last-child {
-  margin-bottom: -9px;
 }
 @media (max-width: 1040px) {
   .downloads {
@@ -657,7 +656,7 @@ footer .brand {
   }
   h1 {
     font-size: clamp(42px, 11.6vw, 64px);
-    margin: 22px 0 18px;
+    margin: 22px 0 calc(18px - 0.08em);
   }
   .actions {
     gap: 22px;
@@ -734,7 +733,7 @@ footer .brand {
     min-height: 40px;
   }
   .get article {
-    padding: 24px 20px;
+    padding: 24px 20px 15px;
   }
   footer {
     font-size: 13px;
