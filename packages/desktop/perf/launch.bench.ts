@@ -83,8 +83,12 @@ async function settle(exe: string, env: Record<string, string>, from: string, ho
 /** The profile a later launch starts from: made by `exe` itself (its own schema), one launch that
  *  opens the session and one that settles its caches. Kept per exe (path, size, time) and size. */
 async function template(exe: string, env: Record<string, string>, from: string, shape: Shape) {
-  const st = statSync(exe)
-  const dir = join(SCRATCH, "profiles", `${basename(dirname(exe))}-${st.size}-${Math.round(st.mtimeMs)}-${shape}-noengine`)
+  // 增量构建可能只更新主程序 DLL。只看启动器会把上次构建的预热缓存带进本次测量。
+  const stamp = images(exe).map((file) => {
+    const st = statSync(file)
+    return `${st.size}-${Math.round(st.mtimeMs)}`
+  }).join("-")
+  const dir = join(SCRATCH, "profiles", `${basename(dirname(exe))}-${stamp}-${shape}-noengine`)
   if (existsSync(join(dir, "ready"))) return dir
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
@@ -216,6 +220,11 @@ async function before(ctx: Before) {
     const tpl = await template(by, ctx.env, ctx.home, shape)
     // A new build finds the profile and none of what the last exe kept for itself (its page list, compiled shaders).
     for (const name of readdirSync(tpl)) if (name !== "ready" && name !== "home" && name !== "tmp" && !(ctx.case === "first-new-build" && name === "cache")) cpSync(join(tpl, name), join(ctx.home, name), { recursive: true })
+    // Strobe 只接管驱动缓存。跳过整个 home 会丢掉 Rune 的 DX12 管线，热启动也会重新编译。
+    if (process.platform === "win32" && ctx.case === "warm") {
+      const cache = join("home", "AppData", "Local", "rune", "pipeline-cache")
+      if (existsSync(join(tpl, cache))) cpSync(join(tpl, cache), join(ctx.home, cache), { recursive: true })
+    }
   }
   if (ctx.case === "cold" || ctx.case === "first-new-build") {
     images(ctx.exe).forEach(coldExe)

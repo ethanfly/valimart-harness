@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
 import { summarizeFrameLog } from "./frame-log"
-import { buildIsolatedEnv, killPidTree, resolveAppExecutable, rmWithRetry } from "./variant"
+import { buildIsolatedEnv, killPidTree, releasePrivateConsole, resolveAppExecutable, rmWithRetry } from "./variant"
 
 function flagValue(name: string, fallback?: string): string {
   const idx = process.argv.indexOf(name)
@@ -16,6 +16,7 @@ function flagValue(name: string, fallback?: string): string {
 }
 
 async function main(): Promise<void> {
+  releasePrivateConsole()
   const exe = resolveAppExecutable(flagValue("--exe")).exe
   const script = resolve(flagValue("--script"))
   const fixture = resolve(flagValue("--fixture"))
@@ -78,8 +79,8 @@ async function main(): Promise<void> {
     const exitCode = await spawned.exited
     clearTimeout(timer)
     child = null
-    // Reap any lingering grandchildren before awaiting stderr so an inherited pipe cannot hang.
-    killPidTree(spawned.pid)
+    // Windows 已确认进程结束，再用 taskkill 查旧 PID 会引入额外子进程，且可能遇到被复用的 PID。
+    if (process.platform !== "win32") killPidTree(spawned.pid)
     const stderrText = await stderrPromise
 
     if (timedOut) {

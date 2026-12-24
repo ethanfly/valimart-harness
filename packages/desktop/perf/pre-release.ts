@@ -250,7 +250,7 @@ export type CombinedReport = {
   summary: Summary
 }
 
-type ExecOutput = { exitCode: number; stdout: string; stderr: string; signal?: string | null }
+type ExecOutput = { exitCode: number; stdout: string; stderr: string; signal?: string | number | null }
 type ScrubContext = { home: string; extra: Array<{ from: string; to: string }> }
 type VariantPair = { baseArg: string; headArg: string; env?: Record<string, string> }
 type RemotePlanOptions = { shell?: RemoteShell; repoDir?: string }
@@ -1574,15 +1574,24 @@ export function noworseArgForSuite(suite: string, baseMargin: string): string {
   return suite === "update-restart" ? `${baseMargin},metric.update.full_dll_hashes=0%` : baseMargin
 }
 
+function benchCommand(strobeCmd: string[], suite: string): string[] {
+  const args = [...strobeCmd, "bench", `perf/${suite}.bench.ts`]
+  const pin = process.env.OPENCODE_PERF_PIN?.trim()
+  if (!pin) return args
+  // 后台进程占用部分核心时，两版所有测量阶段都要使用同一组核心，避免负载差异干扰判定。
+  if (!/^(?:auto|ccd[0-9]+|[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*)$/.test(pin)) {
+    throw new Error("OPENCODE_PERF_PIN must be auto, a CCD such as ccd2, or a CPU list such as 8-11,14-15")
+  }
+  return [...args, "--pin", pin]
+}
+
 function buildCheckArgs(strobeCmd: string[], suite: string, variants: VariantPair): string[] {
-  return [...strobeCmd, "bench", `perf/${suite}.bench.ts`, "--base", variants.baseArg, "--head", variants.headArg, "--check", "--json", "--progress", "stderr"]
+  return [...benchCommand(strobeCmd, suite), "--base", variants.baseArg, "--head", variants.headArg, "--check", "--json", "--progress", "stderr"]
 }
 
 function buildCompareArgs(strobeCmd: string[], suite: string, variants: VariantPair, options: Options): string[] {
   const args = [
-    ...strobeCmd,
-    "bench",
-    `perf/${suite}.bench.ts`,
+    ...benchCommand(strobeCmd, suite),
     "--base",
     variants.baseArg,
     "--head",
@@ -1603,21 +1612,23 @@ function buildCompareArgs(strobeCmd: string[], suite: string, variants: VariantP
 }
 
 function buildWhyArgs(strobeCmd: string[], suite: string, caseName: string, target: string | null, variants: VariantPair): string[] {
-  const args = [...strobeCmd, "bench", `perf/${suite}.bench.ts`, "--filter", caseName]
+  const args = [...benchCommand(strobeCmd, suite), "--filter", caseName]
   if (target) args.push("--target", target)
   args.push("--base", variants.baseArg, "--head", variants.headArg, "--check", "--why", "always", "--json", "--progress", "stderr")
   return args
 }
 
 function buildMemoryProbeArgs(strobeCmd: string[], suite: string, filter: string | undefined, headArg: string): string[] {
-  const args = [...strobeCmd, "bench", `perf/${suite}.bench.ts`]
+  const args = [...benchCommand(strobeCmd, suite)]
   if (filter) args.push("--filter", filter)
-  args.push("--head", headArg, "--probes", "memory", "--repeat", "10", "--json", "--progress", "stderr")
+  const repeat = Number(process.env.OPENCODE_PERF_MEMORY_REPEAT ?? 24)
+  if (!Number.isSafeInteger(repeat) || repeat < 24) throw new Error("OPENCODE_PERF_MEMORY_REPEAT must be an integer of at least 24")
+  args.push("--head", headArg, "--probes", "memory", "--repeat", String(repeat), "--json", "--progress", "stderr")
   return args
 }
 
 function buildAaArgs(strobeCmd: string[], suite: string, headArg: string, options: Options): string[] {
-  return [...strobeCmd, "bench", `perf/${suite}.bench.ts`, "--aa", "--head", headArg, "--pairs", String(options.pairs), "--unit", "ms", "--json", "--progress", "stderr"]
+  return [...benchCommand(strobeCmd, suite), "--aa", "--head", headArg, "--pairs", String(options.pairs), "--unit", "ms", "--json", "--progress", "stderr"]
 }
 
 async function captureHotspots(

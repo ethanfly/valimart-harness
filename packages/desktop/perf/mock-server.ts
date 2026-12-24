@@ -97,6 +97,7 @@ let sessions = structuredClone(initialSessions)
 let messagesBySession: Record<string, Array<Record<string, unknown>>> = structuredClone(fixture.messages)
 let activeIds = new Set<string>()
 const firstStreamedBySession = new Map<string, string>()
+let connectionSeq = 0
 let streamSeq = 0
 let streamsCompleted = 0
 let activeStreamAbort: AbortController | null = null
@@ -167,7 +168,10 @@ function* chunkUtf8ByBytes(text: string, chunkBytes: number): Generator<string> 
 }
 
 function broadcast(event: { type: string; data: Record<string, unknown> }): void {
-  const frame = encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+  sendToClients(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+}
+
+function sendToClients(frame: Uint8Array): void {
   for (const client of sseClients) {
     try {
       client.enqueue(frame)
@@ -460,7 +464,10 @@ const server = Bun.serve({
         start(ctrl) {
           clientCtrl = ctrl
           sseClients.add(ctrl)
-          ctrl.enqueue(encoder.encode('data: {"type":"server.heartbeat","data":{}}\n\n'))
+          // 客户端在收到 server.connected 前拒绝业务事件，只发心跳会把断线空转误算为流式渲染。
+          const id = `evt_bench_${++connectionSeq}`
+          const handshake = { id, type: "server.connected", data: { stream: id } }
+          ctrl.enqueue(encoder.encode(`data: ${JSON.stringify(handshake)}\n\n`))
           if (autostart && !autostartTriggered) {
             autostartTriggered = true
             queueMicrotask(() => {
@@ -498,7 +505,7 @@ const server = Bun.serve({
 })
 
 const heartbeat = setInterval(() => {
-  if (sseClients.size > 0) broadcast({ type: "server.heartbeat", data: {} })
+  sendToClients(encoder.encode(": heartbeat\n\n"))
 }, 15_000)
 
 function shutdown(): void {

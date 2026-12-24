@@ -3,7 +3,7 @@
 import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 
-import { findCompanionDll, resolveAppExecutable } from "./variant"
+import { findCompanionDll, releasePrivateConsole, resolveAppExecutable } from "./variant"
 
 export interface BinarySizeReport {
   exePath: string
@@ -231,6 +231,7 @@ function firstExisting(paths: string[]): string | null {
 }
 
 if (import.meta.main) {
+  releasePrivateConsole()
   const idx = process.argv.indexOf("--target")
   const target = idx >= 0 ? process.argv[idx + 1] : process.argv[2]
   if (!target) {

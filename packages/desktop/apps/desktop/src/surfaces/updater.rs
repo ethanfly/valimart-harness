@@ -536,8 +536,12 @@ pub mod apply {
         super::init();
         #[cfg(windows)]
         {
-            // Leave standby image warming to `rune-update`'s supervisor; premature unchunked
-            // `PrefetchVirtualMemory` here stalls helper entry / exit wait by ~150-207 ms on Windows.
+            // 原进程已退出时，更新监督器会立即取消预读。Rune 分块预读本进程映射的主库，监督器按基址去重。
+            if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--apply-update"))
+                && !std::env::var_os("RUNE_UPDATE_IMAGE_PAGES").is_some_and(|mode| mode == "off" || mode == "helper-off")
+            {
+                rune::handoff::warm_image_pages();
+            }
             opencode_feature_updater::apply::run_if_asked_with(crate::dirs::data, crate::launch::product);
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]

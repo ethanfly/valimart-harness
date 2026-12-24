@@ -10,8 +10,10 @@
 import { bench, fixture, native } from "@hona/strobe"
 
 import { BUSY_ACTIVE_SESSION_ID } from "./busy-fixture"
+import { desktopAdapter } from "./helpers/variant"
 
 const BENCH_PASSWORD = "parity-harness"
+const REPLY_BYTES = 51_200
 const AUTH_HEADER = `Basic ${Buffer.from(`opencode:${BENCH_PASSWORD}`).toString("base64")}`
 
 async function waitForSseClient(baseUrl: string, timeoutMs: number): Promise<void> {
@@ -46,6 +48,7 @@ export default bench({
       viewport: { width: 1280, height: 820 },
       args: ["--server", "{fixture.url}", "--session", BUSY_ACTIVE_SESSION_ID],
       env: {
+        ...desktopAdapter(),
         OPENCODE_SERVER_PASSWORD: BENCH_PASSWORD,
         OPENCODE_RUNE_HOLD_UPDATER_DORMANT: "1",
         RUNE_PERF_WARN: "0",
@@ -60,6 +63,7 @@ export default bench({
       timeout: 30_000,
     })
     await waitForSseClient(ctx.fixture.url, 15_000)
+    if (process.platform === "win32") await ctx.page.wait(7000)
     await ctx.page.idle()
   },
   cases: {
@@ -78,13 +82,15 @@ export default bench({
           },
           body: JSON.stringify({
             sessionID: BUSY_ACTIVE_SESSION_ID,
-            bytes: 51_200,
+            bytes: REPLY_BYTES,
             chunkBytes: 128,
             intervalMs: 8,
             wait: true,
           }),
         })
         if (!res.ok) throw new Error(`mock-server /__bench/stream failed (${res.status})`)
+        const result = (await res.json()) as { bytes?: number }
+        if (result.bytes !== REPLY_BYTES) throw new Error(`Incomplete reply: expected ${REPLY_BYTES} bytes, received ${result.bytes}`)
         await ctx.page.wait(150)
       },
       reset: async (ctx) => {
@@ -96,6 +102,8 @@ export default bench({
           headers: { authorization: AUTH_HEADER },
         })
         if (!res.ok) throw new Error(`mock-server /__bench/reset failed (${res.status})`)
+        const result = (await res.json()) as { reverted?: number }
+        if (result.reverted !== 1) throw new Error(`Expected to reset one streamed reply, reset ${result.reverted}`)
         await ctx.page.wait(150)
         await ctx.page.idle()
       },

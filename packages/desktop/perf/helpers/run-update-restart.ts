@@ -30,6 +30,7 @@ import {
   findLaunchMarksLog,
   killPidTree,
   parseLaunchMarks,
+  releasePrivateConsole,
   resolveAppExecutable,
   rmWithRetry,
   sweepWindowsRunProcesses,
@@ -128,6 +129,7 @@ async function waitForMarks(args: {
 }
 
 async function main(): Promise<void> {
+  releasePrivateConsole()
   if (process.platform !== "win32" && process.platform !== "darwin") {
     throw new Error(`update-restart benchmark supports Windows and macOS only (got ${process.platform})`)
   }

@@ -3,6 +3,30 @@
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
 
+export function desktopAdapter(): Record<string, string> {
+  const name = process.env.OPENCODE_PERF_ADAPTER?.trim()
+  return process.platform === "win32" && name ? { WGPU_ADAPTER_NAME: name } : {}
+}
+
+export function releasePrivateConsole(): void {
+  if (process.platform !== "win32" || process.stdin.isTTY || process.stdout.isTTY || process.stderr.isTTY) return
+  // Strobe 通过管道读写，Windows 给每次命令另建的无窗口控制台可能比命令晚退出。只释放本进程独占的控制台。
+  const { dlopen, FFIType, ptr } = require("bun:ffi")
+  const kernel = dlopen("kernel32.dll", {
+    GetConsoleWindow: { args: [], returns: FFIType.u64 },
+    GetConsoleProcessList: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.u32 },
+    FreeConsole: { args: [], returns: FFIType.i32 },
+  })
+  try {
+    const pids = new Uint32Array(2)
+    if (!kernel.symbols.GetConsoleWindow() && kernel.symbols.GetConsoleProcessList(ptr(pids), pids.length) === 1 && pids[0] === process.pid) {
+      kernel.symbols.FreeConsole()
+    }
+  } finally {
+    kernel.close()
+  }
+}
+
 export interface VariantContext {
   exe: string | null
   root: string
