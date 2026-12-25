@@ -152,7 +152,7 @@
   "common.viewAll": "Вижте всички",
   "desktop.cli.failed.message": "CLI не можа да бъде инсталиран: {{error}}",
   "desktop.cli.failed.title": "Неуспешна инсталация",
-  "desktop.cli.installed.message": "CLI е инсталиран в {{path}}\n\nРестартирайте терминала, за да използвате командата 'opencode2'.",
+  "desktop.cli.installed.message": "CLI е инсталиран в {{path}}\n\nРестартирайте терминала, за да използвате командата 'valimart'.",
   "desktop.cli.installed.title": "CLI е инсталиран",
   "desktop.contextMenu.spellcheck": "Проверка на правописа",
   "desktop.contextMenu.spellcheckLanguages": "Езици за проверка на правописа",

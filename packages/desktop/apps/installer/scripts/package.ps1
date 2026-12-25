@@ -242,6 +242,19 @@ if ($Payload) {
         & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
         if ($LASTEXITCODE -ne 0) { throw 'fetching bundled opencode-cli failed' }
     }
+    if ($channel -eq 'stable' -and $env:OPENCODE_RUNE_BUNDLE_ID -eq 'net.valimart.harness') {
+        if (-not (Test-Path -LiteralPath (Join-Path $stage 'opencode-cli.exe') -PathType Leaf)) { throw 'Missing bundled Valimart CLI' }
+        if (-not $thin) {
+            Invoke-Cargo (@('build', '-p', 'opencode-desktop-thin', '--bin', 'valimart') + $flags)
+        }
+        $launcher = Join-Path (New-Item -ItemType Directory -Path (Join-Path $stage 'bin')).FullName 'valimart.exe'
+        $launcherDir = if ($thin) { $appBin } else { $bin }
+        Copy-Item -LiteralPath (Join-Path $launcherDir 'valimart.exe') -Destination $launcher
+        if (-not $cross) {
+            $reported = (& $launcher --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $reported -ne "valimart v$version") { throw "Unexpected bundled TUI version $reported" }
+        }
+    }
     $toastIcon = if ($channel -eq 'stable') { 'apps/desktop/assets/icon-prod/art-512.png' } else { 'apps/desktop/assets/icon-dev/art-512.png' }
     Copy-Item (Join-Path $root $toastIcon) (Join-Path $stage 'notification-icon.png')
     Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE')

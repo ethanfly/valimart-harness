@@ -27,11 +27,7 @@ pub mod knobs;
 pub mod manage;
 pub const GATEWAY_PROVIDER: &str = "valimart";
 
-pub fn personal_provider(id: &str) -> bool {
-    id.strip_prefix("valimart-custom-").is_some_and(|suffix| {
-        suffix.len() == 26 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
-    })
-}
+pub use opencode_kit::model::personal_provider;
 
 pub fn supported_provider(id: &str) -> bool {
     id == GATEWAY_PROVIDER || personal_provider(id)

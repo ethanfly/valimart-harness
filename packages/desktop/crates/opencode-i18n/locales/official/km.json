@@ -152,7 +152,7 @@
   "common.viewAll": "មើលទាំងអស់",
   "desktop.cli.failed.message": "មិនអាចដំឡើង CLI បានទេ៖ {{error}}",
   "desktop.cli.failed.title": "ការដំឡើងបានបរាជ័យ",
-  "desktop.cli.installed.message": "បានដំឡើង CLI ទៅ {{path}}\n\nចាប់ផ្ដើមស្ថានីយរបស់អ្នកឡើងវិញ ដើម្បីប្រើពាក្យបញ្ជា 'opencode2'។",
+  "desktop.cli.installed.message": "បានដំឡើង CLI ទៅ {{path}}\n\nចាប់ផ្ដើមស្ថានីយរបស់អ្នកឡើងវិញ ដើម្បីប្រើពាក្យបញ្ជា 'valimart'។",
   "desktop.cli.installed.title": "បានដំឡើង CLI",
   "desktop.contextMenu.spellcheck": "ពិនិត្យអក្ខរាវិរុទ្ធ",
   "desktop.contextMenu.spellcheckLanguages": "ភាសាពិនិត្យអក្ខរាវិរុទ្ធ",

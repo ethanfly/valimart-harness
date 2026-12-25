@@ -153,7 +153,7 @@
   "desktop.cameraUsage": "Skrá",
   "desktop.cli.failed.message": "Ekki tókst að setja upp CLI: {{error}}",
   "desktop.cli.failed.title": "Uppsetning mistókst",
-  "desktop.cli.installed.message": "CLI var sett upp í {{path}}\n\nEndurræstu skjáherminn til að nota 'opencode2' skipunina.",
+  "desktop.cli.installed.message": "CLI var sett upp í {{path}}\n\nEndurræstu skjáherminn til að nota 'valimart' skipunina.",
   "desktop.cli.installed.title": "CLI uppsett",
   "desktop.contextMenu.spellcheck": "Stafsetningarleiðrétting",
   "desktop.contextMenu.spellcheckLanguages": "Tungumál stafsetningarleiðréttingar",

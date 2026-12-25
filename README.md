@@ -49,10 +49,10 @@ Windows 首次安装优先使用 `D:\Valimart Harness`，其次尝试其他可�
 
 ### 在终端使用 valimart
 
-1. 下载对应平台的 TUI 压缩包。Windows 解压后将 `valimart.exe` 所在目录加入用户 `PATH`。Linux 和 macOS 解压后可用 `mkdir -p ~/.local/bin` 和 `install -m 755 ./valimart ~/.local/bin/valimart` 安装，确保 `~/.local/bin` 已在 `PATH` 中。
+1. **Windows 桌面安装版**随附 TUI。安装或升级会把安装目录下的 `bin` 加入当前用户 `PATH`，终端版跟随桌面更新。独立安装时，解压对应平台的 TUI 包，把 `valimart.exe` 或 `valimart` 所在目录加入 `PATH`。Linux 和 macOS 也可用 `mkdir -p ~/.local/bin` 和 `install -m 755 ./valimart ~/.local/bin/valimart` 安装。
 2. 重新打开终端，运行 `valimart --version` 检查版本。在项目目录执行 `valimart` 即可启动。也可以执行 `valimart <项目路径>`。
 3. 输入 `/valimart` 打开公司工作台。在概览按 `l` 登录，按 `r` 刷新。网关连接失败时可按 `g` 填写其他地址。可以查看公司模型、记忆、任务、通知、共享内容与用量。Windows 原生电脑操作需要桌面客户端。
-4. 终端版会提示网关提供的新版本。输入 `/update` 检查并确认安装，退出后重新运行 `valimart`。安装目录不可写或缺少系统 tar 时，下载对应平台的 TUI 包，核对校验值后手动替换原文件。
+4. 独立安装的终端版可输入 `/update` 检查并确认安装，退出后重新运行 `valimart`。Windows 已安装多个版本时，可用 `where.exe valimart` 查看实际命令顺序。安装程序会保留已有命令的优先级。
 
 ### 员工首次使用
 
@@ -72,6 +72,7 @@ Windows 首次安装优先使用 `D:\Valimart Harness`，其次尝试其他可�
 - 终端输入 `/valimart` 后按 `9`，再按 `a` 添加，按 `e` 编辑或删除。桌面与终端共用已保存的配置。
 - 支持 OpenAI Chat Completions、Responses 和 Anthropic Messages。只填主机地址时默认使用 `/v1`，也可粘贴完整请求地址。本地服务允许留空密钥。
 - 保存后在会话底部切换模型，终端使用 `/models`。个人端点可在未登录时使用，公司网关仍是默认来源。个人直连用量不计入网关账本。
+- 个人模型可在会话中选择思考强度。默认跟随供应商，也可选择关闭、低、中、高、超高或最高。已保存的模型无需重新添加。可用范围取决于模型和协议，供应商不支持所选档位时可切回默认。
 - 个人密钥保存在本机客户端数据库中，编辑时不会回显。换址时请重新输入或清除原密钥。优先使用 HTTPS 并保护本地数据目录。
 - 登录公司网关后，两类模型共用员工账号已有的记忆权限。模型服务会收到会话内容、工具结果和已召回的记忆，请只添加可信服务。
 

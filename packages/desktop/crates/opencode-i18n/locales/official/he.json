@@ -152,7 +152,7 @@
   "common.viewAll": "הצג הכל",
   "desktop.cli.failed.message": "התקנת CLI נכשלה: ⁨{{error}}⁩",
   "desktop.cli.failed.title": "ההתקנה נכשלה",
-  "desktop.cli.installed.message": "CLI הותקן ב-⁨{{path}}⁩\n\nיש להפעיל מחדש את המסוף כדי להשתמש בפקודה 'opencode2'.",
+  "desktop.cli.installed.message": "CLI הותקן ב-⁨{{path}}⁩\n\nיש להפעיל מחדש את המסוף כדי להשתמש בפקודה 'valimart'.",
   "desktop.cli.installed.title": "CLI הותקן",
   "desktop.contextMenu.spellcheck": "בדיקת איות",
   "desktop.contextMenu.spellcheckLanguages": "שפות לבדיקת איות",

@@ -152,7 +152,7 @@
   "common.viewAll": "查看全部",
   "desktop.cli.failed.message": "安装 CLI 失败：{{error}}",
   "desktop.cli.failed.title": "安装失败",
-  "desktop.cli.installed.message": "CLI 已安装到 {{path}}\n\n请重启终端以使用“opencode2”命令。",
+  "desktop.cli.installed.message": "CLI 已安装到 {{path}}\n\n请重启终端以使用“valimart”命令。",
   "desktop.cli.installed.title": "CLI 已安装",
   "desktop.contextMenu.spellcheck": "拼写检查",
   "desktop.contextMenu.spellcheckLanguages": "拼写检查语言",

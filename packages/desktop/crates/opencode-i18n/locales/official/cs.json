@@ -152,7 +152,7 @@
   "common.viewAll": "Zobrazit vše",
   "desktop.cli.failed.message": "CLI se nepodařilo nainstalovat: {{error}}",
   "desktop.cli.failed.title": "Instalace se nezdařila",
-  "desktop.cli.installed.message": "CLI bylo nainstalováno do {{path}}\n\nChcete-li používat příkaz 'opencode2', restartujte terminál.",
+  "desktop.cli.installed.message": "CLI bylo nainstalováno do {{path}}\n\nChcete-li používat příkaz 'valimart', restartujte terminál.",
   "desktop.cli.installed.title": "CLI nainstalováno",
   "desktop.contextMenu.spellcheck": "Kontrola pravopisu",
   "desktop.contextMenu.spellcheckLanguages": "Jazyky kontroly pravopisu",

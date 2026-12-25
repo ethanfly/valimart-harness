@@ -443,7 +443,7 @@
   "models.protocol.messages": "消息",
   "models.protocol.responses": "响应",
   "models.effort.default": "默认",
-  "models.effort.none": "无",
+  "models.effort.none": "关闭",
   "models.effort.minimal": "极低",
   "models.effort.low": "低",
   "models.effort.medium": "中",

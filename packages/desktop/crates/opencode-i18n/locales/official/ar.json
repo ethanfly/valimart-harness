@@ -152,7 +152,7 @@
   "common.viewAll": "عرض الكل",
   "desktop.cli.failed.message": "فشل تثبيت CLI: ⁨{{error}}⁩",
   "desktop.cli.failed.title": "فشل التثبيت",
-  "desktop.cli.installed.message": "تم تثبيت CLI في ⁨{{path}}⁩\n\nأعد تشغيل المحطة الطرفية لاستخدام الأمر 'opencode2'.",
+  "desktop.cli.installed.message": "تم تثبيت CLI في ⁨{{path}}⁩\n\nأعد تشغيل المحطة الطرفية لاستخدام الأمر 'valimart'.",
   "desktop.cli.installed.title": "تم تثبيت CLI",
   "desktop.contextMenu.spellcheck": "التدقيق الإملائي",
   "desktop.contextMenu.spellcheckLanguages": "لغات التدقيق الإملائي",

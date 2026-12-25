@@ -152,7 +152,7 @@
   "common.viewAll": "Դիտել բոլորը",
   "desktop.cli.failed.message": "Չհաջողվեց տեղադրել CLI-ն՝ {{error}}",
   "desktop.cli.failed.title": "Տեղադրումը ձախողվեց",
-  "desktop.cli.installed.message": "CLI-ն տեղադրվել է {{path}} ուղում\n\nՎերագործարկեք տերմինալը՝ 'opencode2' հրամանն օգտագործելու համար։",
+  "desktop.cli.installed.message": "CLI-ն տեղադրվել է {{path}} ուղում\n\nՎերագործարկեք տերմինալը՝ 'valimart' հրամանն օգտագործելու համար։",
   "desktop.cli.installed.title": "CLI-ն տեղադրված է",
   "desktop.contextMenu.spellcheck": "Ուղղագրության ստուգում",
   "desktop.contextMenu.spellcheckLanguages": "Ուղղագրության ստուգման լեզուներ",

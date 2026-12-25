@@ -152,7 +152,7 @@
   "common.viewAll": "Barchasini ko‘rish",
   "desktop.cli.failed.message": "CLI o‘rnatib bo‘lmadi: {{error}}",
   "desktop.cli.failed.title": "O‘rnatish amalga oshmadi",
-  "desktop.cli.installed.message": "CLI {{path}} manziliga o‘rnatildi\n\n'opencode2' buyrug‘idan foydalanish uchun terminalni qayta ishga tushiring.",
+  "desktop.cli.installed.message": "CLI {{path}} manziliga o‘rnatildi\n\n'valimart' buyrug‘idan foydalanish uchun terminalni qayta ishga tushiring.",
   "desktop.cli.installed.title": "CLI o‘rnatildi",
   "desktop.contextMenu.spellcheck": "Imlo tekshiruvi",
   "desktop.contextMenu.spellcheckLanguages": "Imlo tekshiruvi tillari",

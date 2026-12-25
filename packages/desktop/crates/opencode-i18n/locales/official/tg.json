@@ -152,7 +152,7 @@
   "common.viewAll": "Ҳамаро дидан",
   "desktop.cli.failed.message": "Насб кардани CLI муяссар нашуд: {{error}}",
   "desktop.cli.failed.title": "Насбкунӣ ноком шуд",
-  "desktop.cli.installed.message": "CLI дар {{path}} насб шуд\n\nБарои истифодаи фармони 'opencode2' терминалро аз нав оғоз кунед.",
+  "desktop.cli.installed.message": "CLI дар {{path}} насб шуд\n\nБарои истифодаи фармони 'valimart' терминалро аз нав оғоз кунед.",
   "desktop.cli.installed.title": "CLI насб шуд",
   "desktop.contextMenu.spellcheck": "Санҷиши имло",
   "desktop.contextMenu.spellcheckLanguages": "Забонҳои санҷиши имло",

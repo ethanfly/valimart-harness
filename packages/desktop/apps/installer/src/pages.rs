@@ -315,7 +315,11 @@ pub fn run(p: &Product, location: &InstallLocation, args: &Args) -> i32 {
             p,
             Text {
                 instruction: &format!("已安装 {name}"),
-                content: "可从开始菜单打开应用。",
+                content: if p.id() == "net.valimart.harness" {
+                    "可从开始菜单打开应用。重新打开终端，输入 valimart 即可启动终端版。"
+                } else {
+                    "可从开始菜单打开应用。"
+                },
                 footer: "",
                 verification: &format!("启动 {name}"),
             },

@@ -394,7 +394,7 @@ pub trait PickerHost: Sized + 'static {
             Kind::Effort => {
                 let variants = pk.catalog.models.find_first_ref(&selection.model.provider, &selection.model.id);
                 if self.picker_uses_presets() {
-                    let levels = variants.into_iter().flat_map(|m| m.effort_levels());
+                    let levels = variants.into_iter().flat_map(|m| m.preset_efforts());
                     return PickerItems::from_vec(levels.map(|v| Item::new(v.to_owned(), effort_label(v))).collect());
                 }
                 PickerItems::from_vec(

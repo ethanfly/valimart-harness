@@ -152,7 +152,7 @@
   "common.viewAll": "모두 보기",
   "desktop.cli.failed.message": "CLI 설치 실패: {{error}}",
   "desktop.cli.failed.title": "설치 실패",
-  "desktop.cli.installed.message": "CLI가 {{path}}에 설치되었습니다\n\n'opencode2' 명령을 사용하려면 터미널을 다시 시작하세요.",
+  "desktop.cli.installed.message": "CLI가 {{path}}에 설치되었습니다\n\n'valimart' 명령을 사용하려면 터미널을 다시 시작하세요.",
   "desktop.cli.installed.title": "CLI 설치됨",
   "desktop.contextMenu.spellcheck": "맞춤법 검사",
   "desktop.contextMenu.spellcheckLanguages": "맞춤법 검사 언어",

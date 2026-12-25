@@ -10,8 +10,9 @@ import {
 } from "../src/feature-plugins/valimart/presentation"
 
 test("模型、置信度与记忆范围仅转换已知标识", () => {
-  expect(["default", "minimal", "medium", "xhigh", "custom"].map(effortLabel)).toEqual([
+  expect(["default", "none", "minimal", "medium", "xhigh", "custom"].map(effortLabel)).toEqual([
     "默认",
+    "关闭",
     "极低",
     "中",
     "超高",

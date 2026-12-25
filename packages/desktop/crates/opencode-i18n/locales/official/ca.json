@@ -152,7 +152,7 @@
   "common.viewAll": "Mostra-ho tot",
   "desktop.cli.failed.message": "No s'ha pogut instal·lar la CLI: {{error}}",
   "desktop.cli.failed.title": "La instal·lació ha fallat",
-  "desktop.cli.installed.message": "La CLI s'ha instal·lat a {{path}}\n\nReinicieu el terminal per utilitzar l'ordre 'opencode2'.",
+  "desktop.cli.installed.message": "La CLI s'ha instal·lat a {{path}}\n\nReinicieu el terminal per utilitzar l'ordre 'valimart'.",
   "desktop.cli.installed.title": "CLI instal·lada",
   "desktop.contextMenu.spellcheck": "Correcció ortogràfica",
   "desktop.contextMenu.spellcheckLanguages": "Idiomes de la correcció ortogràfica",

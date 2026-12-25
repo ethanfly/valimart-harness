@@ -152,7 +152,7 @@
   "common.viewAll": "Vís øll",
   "desktop.cli.failed.message": "Tað eydnaðist ikki at seta CLI upp: {{error}}",
   "desktop.cli.failed.title": "Uppsetingin miseydnaðist",
-  "desktop.cli.installed.message": "CLI varð sett upp í {{path}}\n\nEndurbyrja terminalin fyri at brúka 'opencode2'-stýriboðið.",
+  "desktop.cli.installed.message": "CLI varð sett upp í {{path}}\n\nEndurbyrja terminalin fyri at brúka 'valimart'-stýriboðið.",
   "desktop.cli.installed.title": "CLI er sett upp",
   "desktop.contextMenu.spellcheck": "Stavikanning",
   "desktop.contextMenu.spellcheckLanguages": "Mál til stavikanning",

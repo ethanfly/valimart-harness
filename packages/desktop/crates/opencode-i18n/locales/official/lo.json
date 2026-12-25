@@ -152,7 +152,7 @@
   "common.viewAll": "ເບິ່ງທັງໝົດ",
   "desktop.cli.failed.message": "ຕິດຕັ້ງ CLI ບໍ່ສຳເລັດ: {{error}}",
   "desktop.cli.failed.title": "ການຕິດຕັ້ງລົ້ມເຫລວ",
-  "desktop.cli.installed.message": "ຕິດຕັ້ງ CLI ໄປທີ່ {{path}} ແລ້ວ\n\nເລີ່ມສະຖານີຂອງທ່ານໃໝ່ເພື່ອໃຊ້ຄຳສັ່ງ 'opencode2'.",
+  "desktop.cli.installed.message": "ຕິດຕັ້ງ CLI ໄປທີ່ {{path}} ແລ້ວ\n\nເລີ່ມສະຖານີຂອງທ່ານໃໝ່ເພື່ອໃຊ້ຄຳສັ່ງ 'valimart'.",
   "desktop.cli.installed.title": "ຕິດຕັ້ງ CLI ແລ້ວ",
   "desktop.contextMenu.spellcheck": "ກວດການສະກົດຄຳ",
   "desktop.contextMenu.spellcheckLanguages": "ພາສາກວດການສະກົດຄຳ",

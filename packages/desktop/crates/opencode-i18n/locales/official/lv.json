@@ -152,7 +152,7 @@
   "common.viewAll": "Rādīt visu",
   "desktop.cli.failed.message": "Neizdevās instalēt CLI: {{error}}",
   "desktop.cli.failed.title": "Instalēšana neizdevās",
-  "desktop.cli.installed.message": "CLI ir instalēta vietā {{path}}\n\nRestartējiet termināli, lai izmantotu komandu 'opencode2'.",
+  "desktop.cli.installed.message": "CLI ir instalēta vietā {{path}}\n\nRestartējiet termināli, lai izmantotu komandu 'valimart'.",
   "desktop.cli.installed.title": "CLI ir instalēta",
   "desktop.contextMenu.spellcheck": "Pareizrakstības pārbaude",
   "desktop.contextMenu.spellcheckLanguages": "Pareizrakstības pārbaudes valodas",

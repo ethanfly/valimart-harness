@@ -291,8 +291,8 @@ fn handle_ops(s: &mut dyn ops::PresetOps, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         KeyAction::StepEffort(delta) => {
             let stepped = ops::active_row(s).and_then(|row| {
-                let scale = effort_scale(row.model.effort_levels());
-                let current = row.preset.variant.as_deref();
+                let scale = effort_scale(row.model.preset_efforts());
+                let current = Some(row.preset.variant.as_deref().unwrap_or("default"));
                 step_effort(&scale, current, delta).filter(|v| Some(v.as_str()) != current)
             });
             if let Some(next) = stepped {

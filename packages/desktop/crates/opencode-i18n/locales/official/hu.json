@@ -153,7 +153,7 @@
   "desktop.cameraUsage": "Fájl",
   "desktop.cli.failed.message": "Nem sikerült telepíteni a CLI-t: {{error}}",
   "desktop.cli.failed.title": "A telepítés nem sikerült",
-  "desktop.cli.installed.message": "A CLI telepítve ide: {{path}}\n\nIndítsa újra a terminált az 'opencode2' parancs használatához.",
+  "desktop.cli.installed.message": "A CLI telepítve ide: {{path}}\n\nIndítsa újra a terminált az 'valimart' parancs használatához.",
   "desktop.cli.installed.title": "CLI telepítve",
   "desktop.contextMenu.spellcheck": "Helyesírás-ellenőrzés",
   "desktop.contextMenu.spellcheckLanguages": "Helyesírás-ellenőrzés nyelvei",

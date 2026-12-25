@@ -247,14 +247,14 @@ pub(super) fn adjust_row(
 #[inline(never)]
 pub(in super::super) fn set_effort(s: &mut dyn PresetOps, variant: String, apply_now: bool) {
     let info = active_row(s).and_then(|row| {
-        if !row.model.effort_levels().any(|v| v == variant) {
+        if !row.model.preset_efforts().any(|v| v == variant) {
             return None;
         }
         Some((row.id, row.kind, row.preset))
     });
     let Some((id, kind, cur)) = info else { return };
     let next = Preset {
-        variant: Some(variant),
+        variant: (variant != "default").then_some(variant),
         ..cur.clone()
     };
     adjust_row(s, &id, kind, &cur, next, apply_now);

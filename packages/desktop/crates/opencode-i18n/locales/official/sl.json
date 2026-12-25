@@ -152,7 +152,7 @@
   "common.viewAll": "Prikaži vse",
   "desktop.cli.failed.message": "CLI-ja ni bilo mogoče namestiti: {{error}}",
   "desktop.cli.failed.title": "Namestitev ni uspela",
-  "desktop.cli.installed.message": "CLI je nameščen v {{path}}\n\nZa uporabo ukaza 'opencode2' znova zaženite terminal.",
+  "desktop.cli.installed.message": "CLI je nameščen v {{path}}\n\nZa uporabo ukaza 'valimart' znova zaženite terminal.",
   "desktop.cli.installed.title": "CLI je nameščen",
   "desktop.contextMenu.spellcheck": "Črkovalnik",
   "desktop.contextMenu.spellcheckLanguages": "Jeziki črkovalnika",

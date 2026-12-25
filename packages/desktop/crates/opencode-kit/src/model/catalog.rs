@@ -486,6 +486,11 @@ impl Model {
         self.variants.iter().map(String::as_str).filter(|v| !super::is_default_effort(v))
     }
 
+    pub fn preset_efforts(&self) -> impl Iterator<Item = &str> {
+        let reset = !self.variants.is_empty() && super::personal_provider(self.provider());
+        reset.then_some("default").into_iter().chain(self.effort_levels())
+    }
+
     /// Resolve a saved choice against the levels the provider still offers.
     pub fn resolve_effort(&self, selected: Option<&str>) -> Option<&str> {
         selected.and_then(|id| self.effort_levels().find(|v| *v == id))
@@ -494,6 +499,10 @@ impl Model {
 
     /// Never invent a level for a model with no known default and no Medium.
     pub fn starting_effort(&self) -> Option<&str> {
+        // 个人模型的档位由客户端补充，不能从列表推断供应商支持或默认使用 medium。
+        if super::personal_provider(self.provider()) {
+            return self.default_variant();
+        }
         self.default_variant().or_else(|| self.variants.iter().any(|v| v == "medium").then_some("medium"))
     }
 

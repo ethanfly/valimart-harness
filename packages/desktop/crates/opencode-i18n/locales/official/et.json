@@ -152,7 +152,7 @@
   "common.viewAll": "Kuva kõik",
   "desktop.cli.failed.message": "CLI paigaldamine ebaõnnestus: {{error}}",
   "desktop.cli.failed.title": "Paigaldamine ebaõnnestus",
-  "desktop.cli.installed.message": "CLI paigaldati asukohta {{path}}\n\nKäsu 'opencode2' kasutamiseks taaskäivita terminal.",
+  "desktop.cli.installed.message": "CLI paigaldati asukohta {{path}}\n\nKäsu 'valimart' kasutamiseks taaskäivita terminal.",
   "desktop.cli.installed.title": "CLI on paigaldatud",
   "desktop.contextMenu.spellcheck": "Õigekirjakontroll",
   "desktop.contextMenu.spellcheckLanguages": "Õigekirjakontrolli keeled",

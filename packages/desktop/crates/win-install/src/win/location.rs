@@ -186,6 +186,7 @@ fn validate_location(
     mode: &InstallMode,
 ) -> Result<(), String> {
     if p.id() == "net.valimart.harness" {
+        super::tui::path_entry(&root.join("bin"))?;
         valimart::validate(p, root)?;
     }
     if root.ancestors().any(electron::is_shared) {

@@ -152,7 +152,7 @@
   "common.viewAll": "Afișează tot",
   "desktop.cli.failed.message": "CLI nu a putut fi instalat: {{error}}",
   "desktop.cli.failed.title": "Instalarea a eșuat",
-  "desktop.cli.installed.message": "CLI a fost instalat în {{path}}\n\nReporniți terminalul pentru a utiliza comanda 'opencode2'.",
+  "desktop.cli.installed.message": "CLI a fost instalat în {{path}}\n\nReporniți terminalul pentru a utiliza comanda 'valimart'.",
   "desktop.cli.installed.title": "CLI instalat",
   "desktop.contextMenu.spellcheck": "Verificare ortografică",
   "desktop.contextMenu.spellcheckLanguages": "Limbi pentru verificarea ortografică",

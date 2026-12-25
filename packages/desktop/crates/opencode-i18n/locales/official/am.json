@@ -152,7 +152,7 @@
   "common.viewAll": "ሁሉንም ይመልከቱ",
   "desktop.cli.failed.message": "CLIን መጫን አልተሳካም፦ {{error}}",
   "desktop.cli.failed.title": "መጫን አልተሳካም",
-  "desktop.cli.installed.message": "CLI በ{{path}} ላይ ተጭኗል\n\nየ'opencode2' ትዕዛዝን ለመጠቀም ተርሚናልዎን ዳግም ያስጀምሩ።",
+  "desktop.cli.installed.message": "CLI በ{{path}} ላይ ተጭኗል\n\nየ'valimart' ትዕዛዝን ለመጠቀም ተርሚናልዎን ዳግም ያስጀምሩ።",
   "desktop.cli.installed.title": "CLI ተጭኗል",
   "desktop.contextMenu.spellcheck": "የፊደል ማረሚያ",
   "desktop.contextMenu.spellcheckLanguages": "የፊደል ማረሚያ ቋንቋዎች",

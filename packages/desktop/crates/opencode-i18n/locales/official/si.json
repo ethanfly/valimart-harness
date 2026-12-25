@@ -152,7 +152,7 @@
   "common.viewAll": "සියල්ල බලන්න",
   "desktop.cli.failed.message": "CLI ස්ථාපනය කිරීමට අසමත් විය: {{error}}",
   "desktop.cli.failed.title": "ස්ථාපනය අසාර්ථක විය",
-  "desktop.cli.installed.message": "CLI {{path}} වෙත ස්ථාපනය කරන ලදී\n\n'opencode2' විධානය භාවිත කිරීමට ටර්මිනලය නැවත අරඹන්න.",
+  "desktop.cli.installed.message": "CLI {{path}} වෙත ස්ථාපනය කරන ලදී\n\n'valimart' විධානය භාවිත කිරීමට ටර්මිනලය නැවත අරඹන්න.",
   "desktop.cli.installed.title": "CLI ස්ථාපනය කරන ලදී",
   "desktop.contextMenu.spellcheck": "අක්ෂර වින්‍යාස පරීක්ෂාව",
   "desktop.contextMenu.spellcheckLanguages": "අක්ෂර වින්‍යාස පරීක්ෂා භාෂා",

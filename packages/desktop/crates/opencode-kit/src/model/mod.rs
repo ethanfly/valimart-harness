@@ -224,6 +224,12 @@ pub fn capitalize(s: &str) -> String {
     c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
+pub fn personal_provider(id: &str) -> bool {
+    id.strip_prefix("valimart-custom-").is_some_and(|suffix| {
+        suffix.len() == 26 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
+}
+
 /// Whether a model effort/variant ID represents the default (unset) effort.
 pub fn is_default_effort(s: &str) -> bool { s.is_empty() || s == "default" }
 

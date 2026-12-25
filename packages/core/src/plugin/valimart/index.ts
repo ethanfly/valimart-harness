@@ -40,6 +40,8 @@ const PROVIDER_ID = "valimart"
 const INTEGRATION_ID = Integration.ID.make("valimart.harness")
 const ORIGIN_KEY = "valimart.gateway-origin"
 const CHAT_PROTOCOLS = new Set(["chat-completions", "responses", "messages"])
+// 个人端点只保存模型 ID，注册时统一补齐档位，让已保存的模型也能直接切换思考强度。
+const PERSONAL_REASONING_LEVELS = ["none", "low", "medium", "high", "xhigh", "max"] as const
 const PROVIDER_PACKAGE = "@opencode/ai/providers/openai-compatible"
 const RESPONSES_PACKAGE = "@opencode/ai/providers/openai-compatible/responses"
 const MESSAGES_PACKAGE = "@opencode/ai/providers/anthropic-compatible"
@@ -827,7 +829,13 @@ export const Plugin = define({
             settings: { baseURL, provider: providerID, apiKey: key || false },
           },
           models: endpoint.models.map((id) =>
-            modelInfo(providerID, { id, name: id, protocol: endpoint.protocol, protocols: [endpoint.protocol] }),
+            modelInfo(providerID, {
+              id,
+              name: id,
+              protocol: endpoint.protocol,
+              protocols: [endpoint.protocol],
+              reasoningLevels: PERSONAL_REASONING_LEVELS,
+            }),
           ),
         })
       }

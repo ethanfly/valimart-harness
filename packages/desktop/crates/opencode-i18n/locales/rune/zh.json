@@ -978,7 +978,7 @@
   "rune.genui.usedTools": "已使用 {{tools}}",
   "rune.genui.from": "来自",
   "rune.effort.off": "关闭",
-  "rune.effort.none": "无",
+  "rune.effort.none": "关闭",
   "rune.effort.thinking": "思考",
   "rune.effort.minimal": "极低",
   "rune.effort.low": "低",

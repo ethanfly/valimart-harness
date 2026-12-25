@@ -152,7 +152,7 @@
   "common.viewAll": "مشاهده همه",
   "desktop.cli.failed.message": "نصب CLI ناموفق بود: ⁨{{error}}⁩",
   "desktop.cli.failed.title": "نصب ناموفق بود",
-  "desktop.cli.installed.message": "CLI در ⁨{{path}}⁩ نصب شد\n\nبرای استفاده از دستور 'opencode2'، ترمینال را دوباره راه‌اندازی کنید.",
+  "desktop.cli.installed.message": "CLI در ⁨{{path}}⁩ نصب شد\n\nبرای استفاده از دستور 'valimart'، ترمینال را دوباره راه‌اندازی کنید.",
   "desktop.cli.installed.title": "CLI نصب شد",
   "desktop.contextMenu.spellcheck": "غلط‌یابی",
   "desktop.contextMenu.spellcheckLanguages": "زبان‌های غلط‌یابی",

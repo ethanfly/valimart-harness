@@ -15,6 +15,7 @@ use crate::{DEV_ID, DLL, EXE, LOCAL_ID, OPENCODE_SCHEME, Product, STABLE_ID};
 
 mod electron;
 mod location;
+mod tui;
 
 pub use location::InstallLocation;
 pub use ru::folders::{documents, downloads, local_app_data, protected_folders, roaming_app_data};
@@ -195,6 +196,7 @@ fn hand_back_legacy_scheme(p: &Product) -> Option<String> {
 pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<String>, String> {
     let spec = p.to_spec();
     ru::register(&spec, root, desktop_shortcut)?;
+    tui::register(p, root)?;
     let done: Vec<String> = hand_back_legacy_scheme(p).into_iter().collect();
     if !done.is_empty() {
         ru::folders::associations_changed();
@@ -268,6 +270,9 @@ pub(super) fn retire_legacy_rune(p: &Product, root: &Path) -> Vec<String> {
 
 fn refresh_registered(p: &Product, root: &Path) -> Result<Vec<String>, String> {
     let refreshed = ru::refresh(&p.to_spec(), root)?;
+    if refreshed {
+        tui::register(p, root)?;
+    }
     let done: Vec<String> = if refreshed {
         hand_back_legacy_scheme(p).into_iter().collect()
     } else {
@@ -310,7 +315,8 @@ pub fn repair_scheme(p: &Product, root: &Path) -> Option<String> {
 }
 
 pub fn unregister(p: &Product, root: &Path) -> Vec<String> {
-    let mut done = ru::unregister(&p.to_spec(), root);
+    let mut done = tui::unregister(p, root);
+    done.extend(ru::unregister(&p.to_spec(), root));
     let scheme_path = format!(r"Software\Classes\{}", p.scheme());
     if p.scheme().eq_ignore_ascii_case(OPENCODE_SCHEME)
         && done.iter().any(|line| line.contains(&scheme_path))

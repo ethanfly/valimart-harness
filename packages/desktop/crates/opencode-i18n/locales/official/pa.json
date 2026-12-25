@@ -152,7 +152,7 @@
   "common.viewAll": "سارے ویکھو",
   "desktop.cli.failed.message": "CLI انسٹال نئیں ہو سکی: ⁨{{error}}⁩",
   "desktop.cli.failed.title": "انسٹالیشن ناکام ہو گئی",
-  "desktop.cli.installed.message": "CLI ⁨{{path}}⁩ تے انسٹال ہو گئی\n\n'opencode2' کمانڈ ورتن لئی اپنا ٹرمینل دوبارہ شروع کرو۔",
+  "desktop.cli.installed.message": "CLI ⁨{{path}}⁩ تے انسٹال ہو گئی\n\n'valimart' کمانڈ ورتن لئی اپنا ٹرمینل دوبارہ شروع کرو۔",
   "desktop.cli.installed.title": "CLI انسٹال ہو گئی",
   "desktop.contextMenu.spellcheck": "ہجے دی جانچ",
   "desktop.contextMenu.spellcheckLanguages": "ہجے دی جانچ دیاں بولیاں",

@@ -124,19 +124,38 @@ it.live(
         },
       })
       yield* Effect.addFinalizer(() => Effect.promise(() => gateway.stop(true)))
-      const calls: { route: string; auth: boolean; isolated: boolean; model: string; recalled: boolean }[] = []
+      const calls: {
+        route: string
+        auth: boolean
+        isolated: boolean
+        model: string
+        recalled: boolean
+        effort: { chat?: string; responses?: string; thinking?: string; output?: string }
+      }[] = []
       const endpoint = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
         async fetch(request) {
           const route = new URL(request.url).pathname
           const payload = await request.text()
-          const body = JSON.parse(payload) as { model: string }
+          const body = JSON.parse(payload) as {
+            model: string
+            reasoning_effort?: string
+            reasoning?: { effort?: string }
+            thinking?: { type?: string }
+            output_config?: { effort?: string }
+          }
           const auth = request.headers.get("authorization")
           const anthropic = request.headers.get("x-api-key")
           calls.push({
             route,
             model: body.model,
+            effort: {
+              chat: body.reasoning_effort,
+              responses: body.reasoning?.effort,
+              thinking: body.thinking?.type,
+              output: body.output_config?.effort,
+            },
             auth:
               body.model === "anonymous"
                 ? !auth && !anthropic
@@ -231,12 +250,14 @@ it.live(
         const catalog = yield* call(path)
         expect(catalog.includes(companyToken)).toBe(false)
       }
-      for (const [model, protocol, route] of [
-        ["direct", "chat-completions", "/v1/chat/completions"],
-        ["responses", "responses", "/v1/responses"],
-        ["messages", "messages", "/v1/messages"],
-        ["anonymous", "chat-completions", "/v1/chat/completions"],
-        ["bare", "chat-completions", "/chat/completions"],
+      for (const [model, protocol, route, variant, effort] of [
+        ["direct", "chat-completions", "/v1/chat/completions", "low", { chat: "low" }],
+        ["responses", "responses", "/v1/responses", "max", { responses: "max" }],
+        ["messages", "messages", "/v1/messages", "xhigh", { thinking: "adaptive", output: "xhigh" }],
+        ["anonymous", "chat-completions", "/v1/chat/completions", undefined, {}],
+        ["bare", "chat-completions", "/chat/completions", "none", { chat: "none" }],
+        ["responses-off", "responses", "/v1/responses", "none", { responses: "none" }],
+        ["messages-off", "messages", "/v1/messages", "none", { thinking: "disabled" }],
       ] as const) {
         const saved = yield* call("/api/rpc/valimart.harness/endpoints", {
           input: {
@@ -255,7 +276,7 @@ it.live(
         const created = yield* call("/api/session", {
           title: "Endpoint check",
           location: { directory: home.path },
-          model: { providerID, id: model },
+          model: { providerID, id: model, variant },
         })
         const { data } = Schema.decodeUnknownSync(
           Schema.fromJsonString(Schema.Struct({ data: Schema.Struct({ id: Schema.String }) })),
@@ -270,6 +291,7 @@ it.live(
         expect(calls.find((item) => item.model === model)).toEqual({
           route,
           model,
+          effort,
           auth: true,
           isolated: true,
           recalled: model !== "bare",
@@ -278,10 +300,10 @@ it.live(
       }
       yield* eventually(
         Effect.sync(() => memory.seals),
-        (count) => count >= 4,
+        (count) => count >= 6,
       )
-      expect(memory.queries).toHaveLength(4)
-      expect(memory.turns.filter((turn) => turn.includes("endpoint-answer"))).toHaveLength(4)
+      expect(memory.queries).toHaveLength(6)
+      expect(memory.turns.filter((turn) => turn.includes("endpoint-answer"))).toHaveLength(6)
       expect(memory.turns.filter((turn) => turn.includes("#不记"))).toHaveLength(1)
       expect(JSON.stringify(memory)).not.toContain("private-prompt")
       expect(JSON.stringify(memory).includes(key)).toBe(false)

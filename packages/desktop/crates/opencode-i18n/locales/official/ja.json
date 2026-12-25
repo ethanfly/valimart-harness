@@ -152,7 +152,7 @@
   "common.viewAll": "すべて表示",
   "desktop.cli.failed.message": "CLI をインストールできませんでした: {{error}}",
   "desktop.cli.failed.title": "インストールに失敗しました",
-  "desktop.cli.installed.message": "CLI を {{path}} にインストールしました\n\n「opencode2」コマンドを使用するには、ターミナルを再起動してください。",
+  "desktop.cli.installed.message": "CLI を {{path}} にインストールしました\n\n「valimart」コマンドを使用するには、ターミナルを再起動してください。",
   "desktop.cli.installed.title": "CLI をインストールしました",
   "desktop.contextMenu.spellcheck": "スペルチェック",
   "desktop.contextMenu.spellcheckLanguages": "スペルチェックの言語",

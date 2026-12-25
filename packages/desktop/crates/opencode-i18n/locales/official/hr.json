@@ -153,7 +153,7 @@
   "desktop.cameraUsage": "Datoteka",
   "desktop.cli.failed.message": "Instalacija CLI-ja nije uspjela: {{error}}",
   "desktop.cli.failed.title": "Instalacija nije uspjela",
-  "desktop.cli.installed.message": "CLI je instaliran u {{path}}\n\nPonovno pokrenite terminal kako biste mogli koristiti naredbu 'opencode2'.",
+  "desktop.cli.installed.message": "CLI je instaliran u {{path}}\n\nPonovno pokrenite terminal kako biste mogli koristiti naredbu 'valimart'.",
   "desktop.cli.installed.title": "CLI je instaliran",
   "desktop.contextMenu.spellcheck": "Provjera pravopisa",
   "desktop.contextMenu.spellcheckLanguages": "Jezici provjere pravopisa",

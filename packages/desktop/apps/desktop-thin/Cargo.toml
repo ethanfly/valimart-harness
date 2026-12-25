@@ -1,6 +1,7 @@
 [package]
 name = "opencode-desktop-thin"
 version = "0.0.1"
+default-run = "opencode-desktop-thin"
 description = "The exe of a packaged Windows build of OpenCode (Rune): it loads the app, a library beside it, and runs it"
 edition.workspace = true
 license.workspace = true
@@ -8,6 +9,11 @@ license.workspace = true
 [[bin]]
 name = "opencode-desktop-thin"
 path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "valimart"
+path = "src/valimart.rs"
 test = false
 
 [build-dependencies]

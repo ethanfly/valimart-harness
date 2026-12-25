@@ -152,7 +152,7 @@
   "common.viewAll": "Shfaq të gjitha",
   "desktop.cli.failed.message": "Instalimi i CLI-së dështoi: {{error}}",
   "desktop.cli.failed.title": "Instalimi dështoi",
-  "desktop.cli.installed.message": "CLI-ja u instalua te {{path}}\n\nRinisni terminalin për të përdorur komandën 'opencode2'.",
+  "desktop.cli.installed.message": "CLI-ja u instalua te {{path}}\n\nRinisni terminalin për të përdorur komandën 'valimart'.",
   "desktop.cli.installed.title": "CLI-ja u instalua",
   "desktop.contextMenu.spellcheck": "Kontrolli drejtshkrimor",
   "desktop.contextMenu.spellcheckLanguages": "Gjuhët e kontrollit drejtshkrimor",

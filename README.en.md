@@ -38,7 +38,9 @@ Open **Settings → Models → Add provider**. Enter the provider name, API form
 
 ### Terminal client · Team workspace
 
-Extract the TUI package and put `valimart` or `valimart.exe` on your `PATH`. Start it in a project directory. Type `/valimart` to open the workspace. In the overview, press `g` to set the gateway, `l` to sign in and `r` to refresh. You can review models, tasks, notifications and usage.
+The Windows desktop installer adds the bundled TUI to your user `PATH`. Reopen your terminal and run `valimart` in a project directory. For a standalone installation, extract the TUI package and add its directory to `PATH`. Type `/valimart` to open the workspace. In the overview, press `g` to set the gateway, `l` to sign in and `r` to refresh. You can review models, tasks, notifications and usage.
+
+Personal models offer the provider default, off, low, medium, high, xhigh and max reasoning effort. Support varies by model and protocol.
 
 ~~~sh
 valimart --version

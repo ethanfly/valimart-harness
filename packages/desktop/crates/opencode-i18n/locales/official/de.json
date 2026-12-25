@@ -152,7 +152,7 @@
   "common.viewAll": "Alle anzeigen",
   "desktop.cli.failed.message": "CLI konnte nicht installiert werden: {{error}}",
   "desktop.cli.failed.title": "Installation fehlgeschlagen",
-  "desktop.cli.installed.message": "CLI wurde unter {{path}} installiert.\n\nStarten Sie Ihr Terminal neu, um den Befehl 'opencode2' zu verwenden.",
+  "desktop.cli.installed.message": "CLI wurde unter {{path}} installiert.\n\nStarten Sie Ihr Terminal neu, um den Befehl 'valimart' zu verwenden.",
   "desktop.cli.installed.title": "CLI installiert",
   "desktop.contextMenu.spellcheck": "Rechtschreibprüfung",
   "desktop.contextMenu.spellcheckLanguages": "Sprachen der Rechtschreibprüfung",

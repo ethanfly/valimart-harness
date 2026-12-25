@@ -152,7 +152,7 @@
   "common.viewAll": "檢視全部",
   "desktop.cli.failed.message": "無法安裝 CLI：{{error}}",
   "desktop.cli.failed.title": "安裝失敗",
-  "desktop.cli.installed.message": "CLI 已安裝至 {{path}}\n\n請重新啟動終端機，以使用「opencode2」命令。",
+  "desktop.cli.installed.message": "CLI 已安裝至 {{path}}\n\n請重新啟動終端機，以使用「valimart」命令。",
   "desktop.cli.installed.title": "CLI 已安裝",
   "desktop.contextMenu.spellcheck": "拼字檢查",
   "desktop.contextMenu.spellcheckLanguages": "拼字檢查語言",

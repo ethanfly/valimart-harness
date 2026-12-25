@@ -95,11 +95,11 @@ fn tune_bar_frame(p: &Pal, buttons: Vec<El>, speed: Option<El>) -> El {
 }
 
 pub(super) fn tune_bar<S: PickerHost>(s: &S, p: &Pal, row_item: &Row<'_>, offered: &[Speed], menu_w: f32) -> El {
-    let levels = effort_scale(row_item.model.effort_levels());
+    let levels = effort_scale(row_item.model.preset_efforts());
     let crowded = levels.len() > 6 || (menu_w < 350.0 && levels.len() > 4);
     let mut buttons = Vec::with_capacity(levels.len());
     for level in levels {
-        let on = row_item.preset.variant.as_deref() == Some(level.as_str());
+        let on = row_item.preset.variant.as_deref().unwrap_or("default") == level;
         let face = level_button_face(p, &level, on, crowded);
         buttons.push(face.on_press(move |s: &mut S, tx: &mut Tx| {
             tx.instant();

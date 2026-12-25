@@ -152,7 +152,7 @@
   "common.viewAll": "Bekijk alles",
   "desktop.cli.failed.message": "Kan CLI niet installeren: {{error}}",
   "desktop.cli.failed.title": "Installatie mislukt",
-  "desktop.cli.installed.message": "CLI is geïnstalleerd in {{path}}.\n\nStart de terminal opnieuw om de opdracht 'opencode2' te gebruiken.",
+  "desktop.cli.installed.message": "CLI is geïnstalleerd in {{path}}.\n\nStart de terminal opnieuw om de opdracht 'valimart' te gebruiken.",
   "desktop.cli.installed.title": "CLI geïnstalleerd",
   "desktop.contextMenu.spellcheck": "Spellingcontrole",
   "desktop.contextMenu.spellcheckLanguages": "Talen voor spellingcontrole",

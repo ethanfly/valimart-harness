@@ -152,7 +152,7 @@
   "common.viewAll": "Pogledaj sve",
   "desktop.cli.failed.message": "Instalacija CLI-ja nije uspjela: {{error}}",
   "desktop.cli.failed.title": "Instalacija nije uspjela",
-  "desktop.cli.installed.message": "CLI je instaliran u {{path}}\n\nPonovo pokrenite terminal da biste koristili naredbu 'opencode2'.",
+  "desktop.cli.installed.message": "CLI je instaliran u {{path}}\n\nPonovo pokrenite terminal da biste koristili naredbu 'valimart'.",
   "desktop.cli.installed.title": "CLI je instaliran",
   "desktop.contextMenu.spellcheck": "Provjera pravopisa",
   "desktop.contextMenu.spellcheckLanguages": "Jezici za provjeru pravopisa",

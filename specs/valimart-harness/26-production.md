@@ -2,6 +2,8 @@
 
 ## 版本与发布
 
+- Windows 正式版在桌面 ZIP 和安装器中同时提供 `bin/valimart.exe` 与内置 CLI。打包时从该入口校验版本，安装与更新时登记用户 PATH。仓库继续发布单独的跨平台 TUI 供独立安装。
+
 主线推送涉及客户端、网关、锁文件或构建工具时，GitHub Actions 在 Windows x64、Linux x64 与 macOS arm64 构建生产包。Windows、Linux 与 macOS 客户端共享同一版本号，Linux 网关包使用主机 Python 3（网关运行环境要求 Node.js 24 和 Python 3.9+）。支持在 main 手动重建。仓库根 package.json 中的版本是生产系列基线，补丁号加上生产工作流的运行序号。重跑同一工作流沿用原版本，允许失败造成跳号。正式标签 vX.Y.Z 指向触发提交，已发布版本不能被覆盖。仅生成发行产物，不向主分支回写版本提交。
 
 ~~~text

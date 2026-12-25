@@ -152,7 +152,7 @@
   "common.viewAll": "Se alle",
   "desktop.cli.failed.message": "CLI kunne ikke installeres: {{error}}",
   "desktop.cli.failed.title": "Installationen mislykkedes",
-  "desktop.cli.installed.message": "CLI installeret i {{path}}\n\nGenstart terminalen for at bruge kommandoen 'opencode2'.",
+  "desktop.cli.installed.message": "CLI installeret i {{path}}\n\nGenstart terminalen for at bruge kommandoen 'valimart'.",
   "desktop.cli.installed.title": "CLI installeret",
   "desktop.contextMenu.spellcheck": "Stavekontrol",
   "desktop.contextMenu.spellcheckLanguages": "Sprog til stavekontrol",

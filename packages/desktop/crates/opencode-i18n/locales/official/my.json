@@ -152,7 +152,7 @@
   "common.viewAll": "အားလုံးကြည့်ရန်",
   "desktop.cli.failed.message": "CLI ကို ထည့်သွင်း၍ မရပါ: {{error}}",
   "desktop.cli.failed.title": "ထည့်သွင်းမှု မအောင်မြင်ပါ",
-  "desktop.cli.installed.message": "CLI ကို {{path}} တွင် ထည့်သွင်းပြီးပါပြီ\n\n'opencode2' အမိန့်ကို အသုံးပြုရန် Terminal ကို ပြန်လည်စတင်ပါ။",
+  "desktop.cli.installed.message": "CLI ကို {{path}} တွင် ထည့်သွင်းပြီးပါပြီ\n\n'valimart' အမိန့်ကို အသုံးပြုရန် Terminal ကို ပြန်လည်စတင်ပါ။",
   "desktop.cli.installed.title": "CLI ထည့်သွင်းပြီးပါပြီ",
   "desktop.contextMenu.spellcheck": "စာလုံးပေါင်း စစ်ဆေးခြင်း",
   "desktop.contextMenu.spellcheckLanguages": "စာလုံးပေါင်းစစ်ဆေးရန် ဘာသာစကားများ",

@@ -152,7 +152,7 @@
   "common.viewAll": "Hemmesini görüň",
   "desktop.cli.failed.message": "CLI gurup bolmady: {{error}}",
   "desktop.cli.failed.title": "Gurmak başa barmady",
-  "desktop.cli.installed.message": "CLI {{path}} ýoluna guruldy\n\n'opencode2' buýrugyny ulanmak üçin terminaly täzeden açyň.",
+  "desktop.cli.installed.message": "CLI {{path}} ýoluna guruldy\n\n'valimart' buýrugyny ulanmak üçin terminaly täzeden açyň.",
   "desktop.cli.installed.title": "CLI guruldy",
   "desktop.contextMenu.spellcheck": "Orfografiýa barlagy",
   "desktop.contextMenu.spellcheckLanguages": "Orfografiýa barlagynyň dilleri",

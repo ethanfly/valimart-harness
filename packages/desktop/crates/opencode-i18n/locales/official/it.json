@@ -152,7 +152,7 @@
   "common.viewAll": "Visualizza tutto",
   "desktop.cli.failed.message": "Impossibile installare la CLI: {{error}}",
   "desktop.cli.failed.title": "Installazione non riuscita",
-  "desktop.cli.installed.message": "La CLI è stata installata in {{path}}.\n\nRiavvia il terminale per usare il comando 'opencode2'.",
+  "desktop.cli.installed.message": "La CLI è stata installata in {{path}}.\n\nRiavvia il terminale per usare il comando 'valimart'.",
   "desktop.cli.installed.title": "CLI installata",
   "desktop.contextMenu.spellcheck": "Controllo ortografico",
   "desktop.contextMenu.spellcheckLanguages": "Lingue del controllo ortografico",

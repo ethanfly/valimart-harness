@@ -249,7 +249,7 @@
   "desktop.cameraUsage": "Valimart Harness lets websites you allow in the browser pane use your camera.",
   "desktop.cli.failed.message": "Failed to install CLI: {{error}}",
   "desktop.cli.failed.title": "Installation Failed",
-  "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
+  "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'valimart' command.",
   "desktop.cli.installed.title": "CLI Installed",
   "desktop.contextMenu.spellcheck": "Spellcheck",
   "desktop.contextMenu.spellcheckLanguages": "Spellcheck Languages",

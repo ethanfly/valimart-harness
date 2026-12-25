@@ -38,6 +38,8 @@ const employee = {
 const sessionToken = "session-token-7f3a9c2e"
 const integrationID = Integration.ID.make("valimart.harness")
 
+const levels = ["none", "low", "medium", "high", "xhigh", "max"]
+
 const catalog = {
   object: "list",
   data: [
@@ -405,9 +407,16 @@ it.live("publishes personal endpoints beside the gateway without sharing credent
         expect((yield* providers.get(personal))?.settings).toMatchObject({ baseURL: saved.baseURL, apiKey })
         expect((yield* models.default())?.providerID).toBe(personal)
         expect((yield* models.available()).map((model) => String(model.id))).toEqual([...endpoint.models])
+        for (const model of yield* models.available()) {
+          expect(model.variants.map((variant) => String(variant.id))).toEqual(levels)
+          expect(model.experimental?.defaultVariant).toBeUndefined()
+        }
         yield* client.login({ account: "alice", password: "right-password" })
         expect((yield* models.default())?.providerID).toBe(Provider.ID.make("valimart"))
         expect((yield* models.available()).filter((model) => model.id === "chat-1")).toHaveLength(2)
+        const company = yield* models.get(Provider.ID.make("valimart"), Model.ID.make("chat-1"))
+        expect(company?.variants.map((variant) => String(variant.id))).toEqual(["low", "high"])
+        expect(company?.experimental?.defaultVariant).toBe(Model.VariantID.make("high"))
         expect(JSON.stringify(yield* providers.get(personal))).not.toContain(sessionToken)
         expect(JSON.stringify(yield* providers.get(Provider.ID.make("valimart")))).not.toContain(apiKey)
         const altered = {
@@ -421,14 +430,19 @@ it.live("publishes personal endpoints beside the gateway without sharing credent
         expect(updated.items[0]).toMatchObject({ id: personal, name: altered.name, hasKey: true })
         expect((yield* providers.get(personal))?.settings?.apiKey).toBe(apiKey)
         expect(yield* models.get(personal, Model.ID.make("chat-1"))).toBeUndefined()
-        expect((yield* models.get(personal, Model.ID.make("revised")))?.package).toEndWith("/responses")
+        const responses = yield* models.get(personal, Model.ID.make("revised"))
+        expect(responses?.package).toEndWith("/responses")
+        expect(responses?.variants.map((variant) => String(variant.id))).toEqual(levels)
+        expect(responses?.variants.map((variant) => variant.settings?.reasoningEffort)).toEqual(levels)
         const moved = { ...altered, baseURL: "http://127.0.0.1:11434", protocol: "messages" } as const
         expect((yield* client.endpoints(moved)).ok).toBe(false)
         expect((yield* client.endpoints({ action: "list" })).items).toEqual(updated.items)
         const replaced = yield* client.endpoints({ ...moved, clearKey: true })
         expect(replaced.items[0]).toMatchObject({ baseURL: moved.baseURL + "/v1", hasKey: false })
         expect((yield* providers.get(personal))?.settings?.apiKey).toBe(false)
-        expect((yield* models.get(personal, Model.ID.make("revised")))?.package).toEndWith("/anthropic-compatible")
+        const messages = yield* models.get(personal, Model.ID.make("revised"))
+        expect(messages?.package).toEndWith("/anthropic-compatible")
+        expect(messages?.variants.map((variant) => String(variant.id))).toEqual(levels)
         yield* client.logout({})
         expect((yield* providers.available()).map((provider) => provider.id)).toEqual([personal])
         expect((yield* models.default())?.id).toBe(Model.ID.make("revised"))
@@ -504,6 +518,9 @@ it.live("discovers personal models without publishing, follows the provider prot
           [providerID, Model.ID.make("org/b")],
         ])
         const again = yield* client.endpoints({ ...query, baseURL: baseURL + "/v1/responses", id })
+        for (const model of yield* models.available()) {
+          expect(model.variants.map((variant) => String(variant.id))).toEqual(levels)
+        }
         expect(again.discovered).toEqual(found.discovered)
         expect(JSON.stringify(again)).not.toContain(key)
         const before = calls.length

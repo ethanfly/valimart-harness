@@ -44,7 +44,7 @@ export function themeLabel(name: string) {
 
 const efforts = new Map([
   ["default", "默认"],
-  ["none", "无"],
+  ["none", "关闭"],
   ["minimal", "极低"],
   ["low", "低"],
   ["medium", "中"],

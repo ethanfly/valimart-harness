@@ -152,7 +152,7 @@
   "common.viewAll": "सबै हेर्नुहोस्",
   "desktop.cli.failed.message": "CLI स्थापना गर्न असफल भयो: {{error}}",
   "desktop.cli.failed.title": "स्थापना असफल भयो",
-  "desktop.cli.installed.message": "CLI {{path}} मा स्थापना भयो\n\n'opencode2' आदेश प्रयोग गर्न आफ्नो टर्मिनल पुनः सुरु गर्नुहोस्।",
+  "desktop.cli.installed.message": "CLI {{path}} मा स्थापना भयो\n\n'valimart' आदेश प्रयोग गर्न आफ्नो टर्मिनल पुनः सुरु गर्नुहोस्।",
   "desktop.cli.installed.title": "CLI स्थापना भयो",
   "desktop.contextMenu.spellcheck": "हिज्जे जाँच",
   "desktop.contextMenu.spellcheckLanguages": "हिज्जे जाँचका भाषाहरू",
