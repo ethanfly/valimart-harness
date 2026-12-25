@@ -446,7 +446,12 @@ export function portalHandler({
       if (method === "GET" && pathname === "/desk/share-config") {
         const staffMember = principal();
         if (!staffMember) return send(401);
-        return json(200, directory.shareConfig() ?? { mcpServers: [], skills: [] });
+        const shared = directory.shareConfig() ?? { mcpServers: [], skills: [] };
+        // 5.0.14 会把缺失的请求头传成 undefined，导致工作台被停用。只补全下发格式，保留管理端原始配置。
+        return json(200, {
+          ...shared,
+          mcpServers: shared.mcpServers.map((server) => ({ ...server, headers: server.headers ?? {} })),
+        });
       }
       // 员工只读取自己的模型用量汇总；金额/Token 超出安全整数时按十进制字符串传输，
       // 避免 JSON.stringify 丢失精度。账本缺失或读取失败与真实的 0 明确区分。

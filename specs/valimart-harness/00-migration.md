@@ -151,8 +151,25 @@ company/gateway
   change, or gateway discovery so credentials never become stale.
 - Shared skills and MCP entries are projected into opencode only while signed in and only
   for names not already owned locally; local configuration always wins.
+- A shared MCP server may omit HTTP headers. The employee-only `GET /desk/share-config`
+  response supplies an empty object for missing headers to keep desktop 5.0.14 compatible.
+  Stored settings, admin exports and explicitly configured headers stay unchanged. The
+  client also accepts older gateways with no headers and omits that key when registering
+  the remote server. An empty header set must leave the workbench and model RPCs active.
 - Desktop and TUI never receive the token. They read sanitized status and data through
   `valimart.harness` RPC methods and re-read after mutation events.
+
+```mermaid
+sequenceDiagram
+    participant G as Gateway
+    participant C as Local service
+    participant M as MCP registry
+    participant D as Desktop
+    G-->>C: Validated shared servers, missing headers serialized as {}
+    C->>M: Register remote server with optional headers
+    D->>C: Read valimart.harness status and models
+    C-->>D: Current employee status and authorized models
+```
 
 ### Legacy 4.0 gateway compatibility
 

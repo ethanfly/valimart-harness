@@ -922,7 +922,8 @@ export const Plugin = define({
         editor.set(item.name, {
           type: "remote",
           url: item.url,
-          headers: item.headers,
+          // 旧网关可能省略请求头。显式传 undefined 会触发 MCP 校验失败并停用整个工作台插件。
+          ...(item.headers === undefined ? {} : { headers: item.headers }),
           protocol: item.type === "sse" ? "legacy" : "auto",
         })
         addedMcp.add(item.name)

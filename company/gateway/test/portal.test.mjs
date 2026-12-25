@@ -92,6 +92,33 @@ async function handlerFixture(t, options) {
     });
 }
 
+test("shared MCP responses provide header maps for 5.0.14 without changing admin settings", async (t) => {
+  const directory = employeeDirectory(":memory:", "shared-mcp");
+  t.after(() => directory.close());
+  const credentials = { account: "worker", password: crypto.randomUUID() };
+  await directory.provision({ employeeId: credentials.account, displayName: "Worker", roleId: "staff", password: credentials.password });
+  const request = await handlerFixture(t, { directory });
+  const shared = {
+    skills: [{ name: "test", content: "sample" }],
+    mcpServers: [
+      { name: "remote", type: "http", url: "https://example.test/mcp" },
+      { name: "stream", type: "sse", url: "https://example.test/sse", headers: { "X-Mode": "test" } },
+    ],
+  };
+  directory.saveShareConfig(shared);
+  assert.equal((await request("/desk/share-config")).status, 401);
+  const login = await request("/desk/login", credentials);
+  assert.equal(login.status, 303);
+  const cookie = login.headers.get("set-cookie").split(";", 1)[0];
+  const response = await request("/desk/share-config", undefined, { cookie });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    skills: shared.skills,
+    mcpServers: [{ ...shared.mcpServers[0], headers: {} }, shared.mcpServers[1]],
+  });
+  assert.deepEqual(directory.shareConfig(), shared);
+});
+
 test("employee activity renews the same cookie while polling and expired sessions do not", async (t) => {
   const hour = 3600_000;
   let now = Math.floor(Date.now() / 1000) * 1000;

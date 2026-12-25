@@ -93,7 +93,11 @@ it.live(
           if (request.headers.get("x-valimart-session") !== companyToken) return Response.json({}, { status: 401 })
           if (route === "/desk/api/session") return Response.json({ employee, expiresAt: Date.now() + 60000 })
           if (route === "/desk/notices") return Response.json({ notices: [], total: 0 })
-          if (route === "/desk/share-config") return Response.json({ skills: [], mcpServers: [] })
+          if (route === "/desk/share-config")
+            return Response.json({
+              skills: [],
+              mcpServers: [{ name: "shared-without-headers", type: "http", url: new URL("/mcp", request.url).href }],
+            })
           if (route === "/desk/model-api/v1/models")
             return Response.json({
               object: "list",
@@ -215,6 +219,8 @@ it.live(
         input: { account: "test", password: crypto.randomUUID(), expectedOrigin: origin },
       })
       expect(signedIn).toContain('"phase":"ready"')
+      expect(yield* call("/api/mcp")).toContain("shared-without-headers")
+      expect(yield* call(rpc + "status", { input: {} })).toContain('"phase":"ready"')
       for (const path of [
         "/api/provider",
         "/api/provider/valimart",
