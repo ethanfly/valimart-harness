@@ -32,7 +32,7 @@ Confronta il file con `SHA256SUMS.txt` della stessa versione. Il programma di in
 
 Conferma il gateway rilevato o inserisci l’indirizzo fornito dall’amministratore. Accedi con il tuo account aziendale e scegli progetto e modello. Il controllo delle app locali richiede l’autorizzazione su Windows. Le schermate e i dati digitati possono essere inviati al modello.
 
-Aggiungi un servizio personale dagli endpoint dei modelli nelle impostazioni oppure digita `/valimart` nel terminale e premi `9` e poi `a`. Inserisci URL di base, protocollo, ID dei modelli e, se necessaria, la chiave API. Scegli il modello con `/models`. La connessione diretta funziona senza accesso. Dopo l’accesso restano valide le autorizzazioni per la memoria. Usa solo servizi affidabili perché ricevono la conversazione, i risultati degli strumenti e i ricordi recuperati.
+In Impostazioni → Modelli, aggiungi un fornitore, carica l’elenco e seleziona i modelli che useranno la stessa chiave API. In alternativa, digita `/valimart` nel terminale e premi `9` e poi `a`. Inserisci URL di base, protocollo, ID dei modelli e, se necessaria, la chiave API. Scegli il modello con `/models`. La connessione diretta funziona senza accesso. Dopo l’accesso restano valide le autorizzazioni per la memoria. Usa solo servizi affidabili perché ricevono la conversazione, i risultati degli strumenti e i ricordi recuperati.
 
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 

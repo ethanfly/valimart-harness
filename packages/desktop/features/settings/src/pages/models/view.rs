@@ -25,7 +25,7 @@ use rune_theme_opencode::icons as ic;
 #[cfg(target_arch = "wasm32")]
 use super::split_bridge;
 use super::{CONSOLE_GROUP_KEY, ConsoleIds, Folds, console_ids_resolved, group_models_resolved, model_row_frame};
-use crate::host::SettingsHost;
+use crate::host::{ModelProviderAction, SettingsHost};
 use crate::pages::{self, NAME, NAME_REGULAR, catalog, header_with, page, tab_no_results};
 
 // Associated functions only (no `self` receiver): the `wasm32` blanket impl covers every
@@ -325,6 +325,9 @@ fn console_provider_name(provider: &str, models: &[&Model]) -> String {
 #[inline(never)]
 fn apply_provider_visibility_pick(s: &mut dyn SettingsHost, pid: &str, free: bool, picked: Option<&str>, tx: &mut Tx) {
     match picked {
+        Some("edit") => s.manage_model_provider(ModelProviderAction::Edit(pid), tx),
+        Some("select") => s.manage_model_provider(ModelProviderAction::Select(pid), tx),
+        Some("remove") => s.manage_model_provider(ModelProviderAction::Remove(pid), tx),
         Some("enable") => set_provider_visibility(s, pid, true, free, tx),
         Some("disable") => set_provider_visibility(s, pid, false, free, tx),
         _ => {}
@@ -370,12 +373,27 @@ fn view_inner<H: ModelsHost>(s: &H, p: &Pal) -> El {
         }
     }
     let filter = <H as ModelsHost>::search_filter(p, &host.settings_pages().search);
-    models_page_frame(p, <H as ModelsHost>::switcher(s, p), filter, sections)
+    let controls = if host.can_manage_model_provider(None) {
+        let add = widgets::button(t!("settings.models.addProvider"), rune_kit::ButtonVariant::Contrast)
+            .icon(&ic::PLUS)
+            .on_press(|s: &mut H, tx: &mut Tx| <H as ModelsHost>::with_host_mut(s, |h| h.manage_model_provider(ModelProviderAction::Add, tx)))
+            .build(&kit(p))
+            .key("settings-models-add-provider");
+        if crate::rows_wrap() {
+            col().w_full().gap(10.0).child(filter).child(add)
+        } else {
+            row().w_full().gap(12.0).center_y().child(col().grow(1.0).shrink().min_w(0.0).child(filter)).child(add)
+        }
+    } else {
+        filter
+    };
+    models_page_frame(p, <H as ModelsHost>::switcher(s, p), controls, sections)
 }
 
 #[inline(never)]
 fn section_header_trigger_face(p: &Pal, key: &str, icon_el: El, title: &str, badge_text: Option<&str>, open: bool) -> El {
-    let mut label = row().gap(8.0).center_y().child(icon_el).child(text(title.to_owned()).font(NAME).color(p.text));
+    let mut label = row().gap(8.0).center_y().shrink().min_w(0.0).child(icon_el)
+        .child(text(title.to_owned()).font(NAME).color(p.text).shrink().min_w(0.0).truncate().help_when_truncated(title.to_owned()));
     if let Some(ws) = badge_text {
         label = label.child(badge(p, ws));
     }
@@ -534,10 +552,18 @@ fn console_provider_card_frame(p: &Pal, trigger: El, dots: El, menu_open: bool, 
 }
 
 #[inline(never)]
-fn build_provider_visibility_menu() -> Menu {
-    Menu::new(t!("common.moreOptions")).align(Align::End).gap(4.0)
-        .item(Item::new("enable", t!("settings.models.enableAll")))
-        .item(Item::new("disable", t!("settings.models.disableAll")))
+fn build_provider_visibility_menu(personal: bool) -> Menu {
+    let mut menu = Menu::new(t!("common.moreOptions")).align(Align::End).gap(4.0);
+    if personal {
+        menu = menu.item(Item::new("select", t!("settings.models.selectModels")))
+            .item(Item::new("edit", t!("settings.models.editProvider"))).separator();
+    }
+    menu = menu.item(Item::new("enable", t!("settings.models.enableAll")))
+        .item(Item::new("disable", t!("settings.models.disableAll")));
+    if personal {
+        menu = menu.separator().item(Item::new("remove", t!("settings.models.removeProvider")));
+    }
+    menu
 }
 
 #[inline(never)]
@@ -561,9 +587,10 @@ fn provider_visibility_menu<H: ModelsHost>(p: &Pal, anchor: String, provider: &s
     let (provider_for_menu, anchor_click) = (provider.to_owned(), anchor.clone());
     <H as ModelsHost>::dots_menu_button(p, anchor, t!("common.moreOptions"), 24.0, menu_open, move |s: &mut H, tx: &mut Tx| {
         let pid = provider_for_menu.clone();
+        let personal = !free && <H as ModelsHost>::as_settings_host(s).is_some_and(|host| host.can_manage_model_provider(Some(&pid)));
         <H as ModelsHost>::open_menu(
             s,
-            build_provider_visibility_menu(),
+            build_provider_visibility_menu(personal),
             anchor_click.clone(),
             tx,
             move |h: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut Tx| {

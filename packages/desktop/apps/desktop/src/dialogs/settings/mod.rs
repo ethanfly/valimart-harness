@@ -21,6 +21,7 @@ use opencode_servers::ServerConn;
 use opencode_servers::plugin_server::{PluginStage, PluginStatus};
 use opencode_kit::wire_error::WireError;
 use opencode_pickers::Model;
+use opencode_feature_settings::host::ModelProviderAction;
 use rune::{El, Tx};
 use session_view::palette::Pal;
 
@@ -271,6 +272,26 @@ impl SettingsHost for App {
             .iter()
             .map(|pi| ProviderRow { id: pi.id.clone(), name: pi.name.clone(), integration: pi.integration.clone() })
             .collect()
+    }
+
+    fn can_manage_model_provider(&self, provider: Option<&str>) -> bool {
+        self.can_write()
+            && self.settings_pages().server.key.is_sidecar()
+            && !self.local_server_disabled()
+            && !self.plugins.is_disabled("valimart")
+            && provider.is_none_or(opencode_pickers::personal_provider)
+    }
+
+    fn manage_model_provider(&mut self, action: ModelProviderAction<'_>, tx: &mut Tx) {
+        let (operation, provider) = match action {
+            ModelProviderAction::Add => ("add", None),
+            ModelProviderAction::Edit(id) => ("edit", Some(id)),
+            ModelProviderAction::Select(id) => ("models", Some(id)),
+            ModelProviderAction::Remove(id) => ("delete", Some(id)),
+        };
+        if !self.can_manage_model_provider(provider) { return; }
+        let input = provider.map(|id| format!("{operation}:{id}"));
+        crate::plugin_host::commands::run(self, "valimart.provider", input.as_deref(), tx);
     }
 
     fn model_visible(&self, model: &Model) -> bool {

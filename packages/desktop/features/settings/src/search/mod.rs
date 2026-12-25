@@ -294,6 +294,16 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
             "title name thread regenerate ai model automatic small",
         );
     }
+    if s.can_manage_model_provider(None) {
+        add(
+            Page::Models,
+            "settings-models-add-provider",
+            key!("settings.models.addProvider"),
+            None,
+            Some(key!("settings.models.description")),
+            "API URL OpenAI Anthropic provider personal endpoint 个人端点 模型端点 供应商 密钥 拉取模型",
+        );
+    }
     add(Page::General, "settings-navigation-mode", key!("navigation.setting.mode.title"), Some(key!("navigation.page.title")), Some(key!("navigation.setting.mode.description")), "tabs sessions navigation sidebar layout top side vertical horizontal");
     if cfg!(windows) {
         add(Page::General, "terminal-marks-pwsh", key!("rune.settings.general.row.terminalMarks.search"), None, None, "terminal shell integration prompt marks osc 133 powershell pwsh cmd git bash wsl");

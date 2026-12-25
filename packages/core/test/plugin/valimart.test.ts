@@ -441,6 +441,95 @@ it.live("publishes personal endpoints beside the gateway without sharing credent
   ),
 )
 
+it.live("discovers personal models without publishing, follows the provider protocol and saves one shared key", () =>
+  withGateway((origin) =>
+    withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
+      Effect.gen(function* () {
+        const client = yield* startPlugin
+        const providers = yield* Provider.Service
+        const models = yield* Model.Service
+        const key = crypto.randomUUID()
+        const calls: string[] = []
+        const endpoint = Bun.serve({
+          hostname: "127.0.0.1",
+          port: 0,
+          fetch(request) {
+            const url = new URL(request.url)
+            calls.push(url.pathname)
+            const headers = request.headers
+            if (request.method !== "GET" || headers.has("x-valimart-session") || headers.has("cookie"))
+              return new Response(null, { status: 400 })
+            if (
+              url.pathname === "/v1/models" &&
+              headers.get("authorization") === "Bearer " + key &&
+              !headers.has("x-api-key")
+            )
+              return Response.json({ data: [{ id: "alpha" }, { id: " alpha " }, {}, { id: "org/b" }, { id: "other" }] })
+            if (url.pathname === "/models" && !headers.has("authorization") && !headers.has("x-api-key"))
+              return Response.json({ models: ["local"] })
+            if (
+              url.pathname === "/proxy/models" &&
+              !headers.has("authorization") &&
+              headers.get("x-api-key") === key &&
+              headers.has("anthropic-version")
+            )
+              return Response.json(
+                url.searchParams.get("after_id") === "a"
+                  ? { data: [{ id: "b" }], has_more: false }
+                  : { data: [{ id: "a" }], has_more: true, last_id: "a" },
+              )
+            if (url.pathname === "/redirect/models") return Response.redirect(url.origin + "/v1/models")
+            if (url.pathname === "/error/models") return new Response(key, { status: 401 })
+            return Response.json({ error: key })
+          },
+        })
+        yield* Effect.addFinalizer(() => Effect.promise(() => endpoint.stop(true)))
+        const baseURL = endpoint.url.origin
+        const query = { action: "discover", baseURL, protocol: "responses" } as const
+        const found = yield* client.endpoints({ ...query, apiKey: key })
+        expect(found).toEqual({ ok: true, items: [], discovered: ["alpha", "org/b", "other"] })
+        expect(yield* models.available()).toEqual([])
+        const saved = yield* client.endpoints({
+          ...query,
+          action: "save",
+          apiKey: key,
+          name: "My provider",
+          models: ["alpha", "org/b"],
+        })
+        const id = saved.items[0]!.id
+        const providerID = Provider.ID.make(id)
+        expect((yield* providers.get(providerID))?.settings?.apiKey).toBe(key)
+        expect((yield* models.available()).map((item) => [item.providerID, item.id])).toEqual([
+          [providerID, Model.ID.make("alpha")],
+          [providerID, Model.ID.make("org/b")],
+        ])
+        const again = yield* client.endpoints({ ...query, baseURL: baseURL + "/v1/responses", id })
+        expect(again.discovered).toEqual(found.discovered)
+        expect(JSON.stringify(again)).not.toContain(key)
+        const before = calls.length
+        expect((yield* client.endpoints({ ...query, id, baseURL: baseURL + "/changed" })).ok).toBe(false)
+        expect(calls).toHaveLength(before)
+        const local = yield* client.endpoints({ ...query, id, clearKey: true, baseURL: baseURL + "/responses" })
+        expect(local.discovered).toEqual(["local"])
+        const anthropic = yield* client.endpoints({
+          ...query,
+          protocol: "messages",
+          baseURL: baseURL + "/proxy/messages",
+          apiKey: key,
+        })
+        expect(anthropic.discovered).toEqual(["a", "b"])
+        for (const path of ["/error", "/redirect", "/invalid"]) {
+          const response = yield* client.endpoints({ ...query, baseURL: baseURL + path, apiKey: key })
+          expect(response.ok).toBe(false)
+          expect(JSON.stringify(response)).not.toContain(key)
+        }
+        expect(calls.filter((path) => path === "/v1/models")).toHaveLength(2)
+        expect(yield* client.endpoints({ action: "list" })).toEqual(saved)
+      }),
+    ),
+  ),
+)
+
 it.live("rejects invalid endpoints without changing the model catalog or returning keys", () =>
   withGateway((origin) =>
     withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>

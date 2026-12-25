@@ -32,7 +32,7 @@ Valimart Harness tập hợp nhiệm vụ ZenTao, hội thoại dự án, kỹ n
 
 Xác nhận cổng được tìm thấy hoặc nhập địa chỉ do quản trị viên cung cấp. Đăng nhập bằng tài khoản nhân viên, chọn dự án và mô hình được cấp quyền. Điều khiển ứng dụng cục bộ trên Windows cần có sự cho phép. Ảnh chụp màn hình và nội dung nhập có thể được gửi đến mô hình.
 
-Thêm dịch vụ cá nhân trong phần cài đặt điểm cuối mô hình hoặc nhập `/valimart` trong terminal rồi nhấn `9`, sau đó nhấn `a`. Nhập URL cơ sở, giao thức, mã mô hình và khóa API nếu cần. Chọn mô hình bằng `/models`. Bạn có thể kết nối trực tiếp mà không cần đăng nhập. Sau khi đăng nhập, quyền truy cập bộ nhớ hiện tại vẫn có hiệu lực. Chỉ dùng dịch vụ đáng tin cậy vì dịch vụ sẽ nhận nội dung hội thoại, kết quả công cụ và dữ liệu truy xuất từ bộ nhớ.
+Trong Cài đặt → Mô hình, hãy thêm nhà cung cấp, tải danh sách và chọn các mô hình dùng chung một khóa API. Bạn cũng có thể nhập `/valimart` trong terminal rồi nhấn `9`, sau đó nhấn `a`. Nhập URL cơ sở, giao thức, mã mô hình và khóa API nếu cần. Chọn mô hình bằng `/models`. Bạn có thể kết nối trực tiếp mà không cần đăng nhập. Sau khi đăng nhập, quyền truy cập bộ nhớ hiện tại vẫn có hiệu lực. Chỉ dùng dịch vụ đáng tin cậy vì dịch vụ sẽ nhận nội dung hội thoại, kết quả công cụ và dữ liệu truy xuất từ bộ nhớ.
 
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 

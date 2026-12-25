@@ -16,6 +16,12 @@ test("endpoint commands distinguish public fields from write-only keys", () => {
   expect(encode({ ...save, apiKey: "test" })).toEqual({ ...save, apiKey: "test" })
   expect(Schema.is(Valimart.EndpointRequest)({ ...save, protocol: "other" })).toBe(false)
   expect(Schema.is(Valimart.EndpointRequest)({ action: "delete" })).toBe(false)
+  const lookup = { action: "discover", baseURL: definition.baseURL, protocol: definition.protocol } as const
+  expect(encode({ ...lookup, id: "first" })).toEqual({ ...lookup, id: "first" })
+  expect(Schema.is(Valimart.EndpointRequest)({ ...lookup, protocol: "unknown" })).toBe(false)
+  expect(
+    Schema.decodeUnknownSync(Valimart.EndpointResult)({ ok: true, items: [], discovered: ["a", "b"], apiKey: "test" }),
+  ).toEqual({ ok: true, items: [], discovered: ["a", "b"] })
   const result = { ok: true, items: [{ ...definition, id: "first", hasKey: true }] }
   expect(
     Schema.decodeUnknownSync(Valimart.EndpointResult)({

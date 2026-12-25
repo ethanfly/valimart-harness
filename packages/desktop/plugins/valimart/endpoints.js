@@ -1,69 +1,152 @@
 const machine = require("./machine")
 
+const limit = 128
+const unique = (values) => Array.from(new Set(values))
+
+function editing(item, compact) {
+    const selected = item ? item.models.slice() : []
+    return {
+        phase: "editing",
+        form: {
+            item, compact, protocol: item?.protocol || "chat-completions", clearKey: false,
+            selected, manual: selected, catalog: null, error: "",
+        },
+    }
+}
+
+function step(state, event) {
+    if (state.phase === "disposed") return state
+    if (event.type === "dispose") return { phase: "disposed" }
+    if (event.type === "close") return { phase: "closed" }
+    if (event.type === "open") return event.id ? { phase: "loading", id: event.id, action: event.action } : editing(null, false)
+    if (state.phase === "loading") {
+        if (event.type === "failed") return { ...state, phase: "failed", error: event.message }
+        if (event.type === "loaded") return state.action === "delete" ? { phase: "confirm", item: event.item } : editing(event.item, state.action === "models")
+    }
+    if (state.phase === "failed" && event.type === "retry") return { phase: "loading", id: state.id, action: state.action }
+    if (state.phase === "confirm" && event.type === "delete") return { phase: "deleting", item: state.item }
+    const form = state.form
+    if (!form) return state
+    const update = (patch) => ({ phase: "editing", form: { ...form, error: "", ...patch } })
+    if (event.type === "failed") return update({ error: event.message })
+    if (event.type === "discovered" && state.phase === "discovering") {
+        return update({ compact: form.compact || event.compact, catalog: event.ids, manual: unique(form.manual.concat(form.selected)) })
+    }
+    if (state.phase !== "editing") return state
+    switch (event.type) {
+        case "discover": return { phase: "discovering", form: { ...form, error: "" } }
+        case "save": return { phase: "saving", form: { ...form, error: "" } }
+        case "details": return update({ compact: event.compact })
+        case "connection": return update({ ...event.patch, catalog: null, manual: unique(form.manual.concat(form.selected)) })
+        case "select": {
+            const ids = new Set(event.ids)
+            const selected = event.checked ? unique(form.selected.concat(event.ids)) : form.selected.filter((id) => !ids.has(id))
+            if (selected.length > limit) return update({ error: event.limitMessage })
+            return update({
+                selected,
+                manual: event.manual ? unique(form.manual.concat(event.ids)) : form.manual,
+                compact: form.compact || event.compact,
+            })
+        }
+        default: return state
+    }
+}
+
 module.exports = (ctx, env, { Server, Dialog, Layout, Toast }) => {
     const { I18n, changed, actions } = env
     const title = (key, args) => I18n.T("endpoint." + key, args || {})
-    const id = "valimart-endpoints"
-    let disposed = false
-    let items = null
-    let busy = false
-    let error = ""
-    let draft = null
+    let state = { phase: "closed" }
     let editors = null
+    let notification = null
 
-    const close = () => {
-        draft = null
+    function send(event) {
+        const next = step(state, event)
+        if (next === state) return
+        state = next
+        if (event.type !== "dispose") changed.Fire()
+    }
+
+    function close() {
+        send({ type: "close" })
         if (editors) editors.key.SetText("")
-        changed.Fire()
     }
 
-    async function request(input, form) {
-        if (disposed || busy) return
-        busy = true
-        error = ""
-        if (form) form.error = ""
-        changed.Fire()
-        try {
-            const response = await Server.RpcAsync("valimart.harness", "endpoints", input, { server: "local", timeout: 20 })
-            if (disposed) return
-            const result = machine.unwrapRpc(response, title("unavailable"))
-            if (!Array.isArray(result?.items)) throw new Error(title("unavailable"))
-            items = result.items
-            if (!result.ok) {
-                const message = result.message || title("unavailable")
-                if (form && form === draft) form.error = message
-                else error = message
-                return
-            }
-            if (form && form === draft && Dialog.IsOpen("endpoint")) Dialog.Close()
-            if (input.action !== "list") Toast.Success(title(input.action === "delete" ? "deleted" : "saved"))
-        } catch {
-            if (disposed) return
-            if (form && form === draft) form.error = title("unavailable")
-            else error = title("unavailable")
-        } finally {
-            busy = false
-            if (!disposed) changed.Fire()
-        }
+    function cancel() {
+        if (Dialog.IsOpen("endpoint")) Dialog.Close()
+        close()
     }
 
-    function edit(item) {
-        if (busy || disposed) return
+    function select(ids, checked, manual = false) {
+        if (state.phase !== "editing") return
+        const compact = manual && Boolean(editors.name.Text().trim() && editors.url.Text().trim())
+        send({ type: "select", ids, checked, manual, compact, limitMessage: title("limit") })
+        if (manual && !state.form.error) editors.query.SetText("")
+    }
+
+    function addManual() {
+        if (state.phase !== "editing") return
+        const ids = editors.query.Text().split(/[,，\r\n]/).map((id) => id.trim()).filter(Boolean)
+        if (ids.length) select(ids, true, true)
+    }
+
+    function populate(item) {
         if (!editors) {
-            editors = { name: ctx.CreateEditor(""), url: ctx.CreateEditor(""), models: ctx.CreateEditor(""), key: ctx.CreateEditor("") }
-            for (const editor of Object.values(editors)) editor.Changed.Connect(() => changed.Fire())
+            editors = { name: ctx.CreateEditor(""), url: ctx.CreateEditor(""), key: ctx.CreateEditor(""), query: ctx.CreateEditor("") }
+            for (const editor of [editors.url, editors.key]) {
+                editor.Changed.Connect(() => send({ type: "connection" }))
+            }
+            editors.name.Changed.Connect(() => changed.Fire())
+            editors.query.Changed.Connect(() => changed.Fire())
+            editors.query.Submitted.Connect(addManual)
         }
         editors.name.SetText(item?.name || "")
         editors.url.SetText(item?.baseURL || "")
-        editors.models.SetText(item ? item.models.join(", ") : "")
         editors.key.SetText("")
-        draft = { item, protocol: item?.protocol || "chat-completions", clearKey: false, error: "" }
-        Dialog.Open("endpoint", {})
-        editors.name.Focus()
-        changed.Fire()
+        editors.query.SetText("")
+    }
+
+    async function request(input) {
+        const pending = state
+        function fail(message) {
+            if (state !== pending) return
+            if (pending.action === "delete" || pending.phase === "deleting") {
+                close()
+                Toast.Error(title("remove"), message)
+            } else send({ type: "failed", message })
+        }
+        try {
+            const response = await Server.RpcAsync("valimart.harness", "endpoints", input, { server: "local", timeout: 20 })
+            if (state !== pending) return
+            const result = machine.unwrapRpc(response, title("unavailable"))
+            if (!result?.ok || !Array.isArray(result.items)) return fail(result?.message || title("unavailable"))
+            if (input.action === "list") {
+                const item = result.items.find((entry) => entry.id === pending.id)
+                if (!item) return fail(title("missing"))
+                if (pending.action !== "delete") populate(item)
+                send({ type: "loaded", item })
+                if (state.phase === "confirm") return remove(item)
+                if (state.form.compact) editors.query.Focus()
+                return
+            }
+            if (input.action === "discover") {
+                if (!Array.isArray(result.discovered)) return fail(title("unavailable"))
+                const compact = result.discovered.length > 0 && Boolean(editors.name.Text().trim())
+                send({ type: "discovered", ids: result.discovered, compact })
+                if (result.discovered.length) editors.query.Focus()
+                return
+            }
+            if (input.action === "save") cancel()
+            else close()
+            if (!Layout.Narrow()) {
+                notification = Toast.Show({ title: title(input.action === "delete" ? "deleted" : "saved"), variant: "success", duration: 1.5 })
+            }
+        } catch {
+            fail(title("unavailable"))
+        }
     }
 
     async function remove(item) {
+        const pending = state
         const confirmed = await Dialog.ConfirmAsync({
             title: title("confirm", { name: item.name }),
             body: title("confirmBody"),
@@ -71,73 +154,66 @@ module.exports = (ctx, env, { Server, Dialog, Layout, Toast }) => {
             cancelLabel: I18n.T("action.cancel"),
             destructive: true,
         })
-        if (confirmed) await request({ action: "delete", id: item.id })
+        if (state !== pending) return
+        if (!confirmed) return close()
+        send({ type: "delete" })
+        await request({ action: "delete", id: item.id })
     }
 
-    function save() {
-        if (!draft || busy) return
+    function submit(action) {
+        if (state.phase !== "editing") return
+        const form = state.form
         const apiKey = editors.key.Text().trim()
-        void request({
-            action: "save",
-            ...(draft.item ? { id: draft.item.id } : {}),
-            name: editors.name.Text().trim(),
+        const input = {
+            action,
+            ...(form.item ? { id: form.item.id } : {}),
             baseURL: editors.url.Text().trim(),
-            protocol: draft.protocol,
-            models: editors.models.Text().split(/[,，]/).map((value) => value.trim()),
-            ...(draft.clearKey ? { clearKey: true } : apiKey ? { apiKey } : {}),
-        }, draft)
+            protocol: form.protocol,
+            ...(form.clearKey ? { clearKey: true } : apiKey ? { apiKey } : {}),
+            ...(action === "save" ? { name: editors.name.Text().trim(), models: form.selected } : {}),
+        }
+        send({ type: action })
+        void request(input)
     }
 
-    const refresh = () => request({ action: "list" })
-    const render = () => require("./endpoint-view")
-    actions.addEndpoint = () => edit(null)
-    ctx.AddSettingsPage({
-        id,
-        title: title("title"),
-        description: title("subtitle"),
-        icon: "server",
-        entries: [{ id: "valimart-endpoint-add", title: title("add"), description: title("subtitle"), keywords: "API URL OpenAI Anthropic provider 模型 密钥" }],
-        render: (view) => {
-            if (!items && !busy && !error) task.delay(0, refresh)
-            const narrow = Layout.Narrow()
-            return view.Memo("endpoint-list", env.version() + "|" + narrow, () => render().page({
-                title, I18n, items, error, busy, refresh, edit, remove, narrow,
-            }))
-        },
+    function open(input) {
+        if (state.phase !== "closed") return false
+        const [action, id] = (input || "add").split(":")
+        if (input && (!id || !["edit", "models", "delete"].includes(action))) return false
+        notification?.Dismiss()
+        notification = null
+        if (!id) populate(null)
+        send({ type: "open", action, id })
+        if (action !== "delete") Dialog.Open("endpoint", {})
+        if (id) void request({ action: "list" })
+        else editors.name.Focus()
+    }
+
+    actions.manageModels = () => Layout.OpenSettings("models")
+    ctx.AddCommand({
+        id: "provider", title: title("add"), group: I18n.T("command.group"), hidden: true, run: open,
     })
     ctx.AddDialog({
-        id: "endpoint",
-        title: title("title"),
-        size: "normal",
-        radius: 16,
+        id: "endpoint", title: title("title"), size: "large", radius: 14,
         onDismiss: close,
         render: (view) => {
-            if (!draft || !editors) return null
             const narrow = Layout.Narrow()
-            return view.Memo("endpoint-form", env.version(...Object.values(editors)) + "|" + narrow, () => render().form({
-                title, I18n, editors, draft, busy, narrow, save,
-                cancel: () => Dialog.Close(),
-                change: (patch) => {
-                    if (!draft || busy) return
-                    Object.assign(draft, patch)
-                    if (draft.clearKey) editors.key.SetText("")
-                    changed.Fire()
+            const version = env.version(...(editors ? Object.values(editors) : [])) + "|" + narrow
+            return view.Memo("endpoint-form", version, () => require("./endpoint-view").form({
+                title, I18n, state, editors, narrow, version, cancel, submit, select, addManual,
+                retry: () => {
+                    if (state.phase !== "failed") return
+                    send({ type: "retry" })
+                    void request({ action: "list" })
                 },
+                change: (patch) => {
+                    if (state.phase !== "editing") return
+                    if (patch.clearKey) editors.key.SetText("")
+                    send({ type: "connection", patch })
+                },
+                details: (compact) => send({ type: "details", compact }),
             }))
         },
     })
-    Server.OnEvent("model.updated", { server: "local" }).Connect(() => {
-        if (items && !busy) void refresh()
-    })
-    Server.Connected.Connect((connected) => {
-        if (connected && (items || error) && !busy) void refresh()
-    })
-    Server.OnEvent("plugin.updated", { server: "local" }).Connect(() => {
-        if (error && !items && !busy) void refresh()
-    })
-    ctx.Disposing.Connect(() => {
-        disposed = true
-        draft = null
-        items = null
-    })
+    ctx.Disposing.Connect(() => send({ type: "dispose" }))
 }

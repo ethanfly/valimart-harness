@@ -32,7 +32,7 @@ Kontroller filen mot `SHA256SUMS.txt` fra samme utgivelse. Windows-installasjons
 
 Bekreft gatewayen som ble funnet, eller oppgi adressen fra administratoren. Logg inn med jobbkontoen og velg prosjekt og modell. Styring av lokale apper krever tillatelse i Windows. Skjermbilder og tekst du skriver inn, kan bli sendt til modellen.
 
-Legg til en personlig tjeneste under modellendepunkter i innstillingene, eller skriv `/valimart` i terminalen og trykk `9` og deretter `a`. Oppgi basisadresse, protokoll, modell-ID-er og eventuelt en API-nøkkel. Velg modell med `/models`. Direkte tilkobling krever ingen innlogging. Etter innlogging gjelder de samme tilgangene til minnet. Bruk bare tjenester du stoler på, siden de mottar samtalen, verktøyresultatene og informasjonen som hentes fra minnet.
+Gå til Innstillinger → Modeller, legg til en leverandør, hent listen og velg modellene som skal bruke samme API-nøkkel. Du kan også skrive `/valimart` i terminalen og trykk `9` og deretter `a`. Oppgi basisadresse, protokoll, modell-ID-er og eventuelt en API-nøkkel. Velg modell med `/models`. Direkte tilkobling krever ingen innlogging. Etter innlogging gjelder de samme tilgangene til minnet. Bruk bare tjenester du stoler på, siden de mottar samtalen, verktøyresultatene og informasjonen som hentes fra minnet.
 
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 

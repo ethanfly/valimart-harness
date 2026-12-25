@@ -30,6 +30,13 @@ use crate::jobs::SettingsJob;
 use crate::pages;
 use crate::types::{ReduceMotion, Renderer, RendererOverride, TextRenderer};
 
+pub enum ModelProviderAction<'a> {
+    Add,
+    Edit(&'a str),
+    Select(&'a str),
+    Remove(&'a str),
+}
+
 /// Object-safe host boundary for the Settings screen, preferences, search, and all built-in pages.
 pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + opencode_kernel::AppOverlays {
     fn settings(&self) -> &Settings;
@@ -238,6 +245,8 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
         Vec::new()
     }
     fn open_connect(&mut self, _provider: Option<&str>, _from_settings: bool, _tx: &mut Tx) {}
+    fn can_manage_model_provider(&self, _provider: Option<&str>) -> bool { false }
+    fn manage_model_provider(&mut self, _action: ModelProviderAction<'_>, _tx: &mut Tx) {}
     fn models(&self) -> &[Model] {
         &[]
     }

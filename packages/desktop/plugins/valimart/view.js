@@ -1516,7 +1516,7 @@ view.renderContent = function (env, compact) {
         case "models":
             return ui.col({ w: "full", gap: 14 }, [
                 ui.settingsRow({ title: env.I18n.T("endpoint.title"), description: env.I18n.T("endpoint.subtitle") },
-                    button(env.I18n.T("endpoint.add"), { key: "endpoint-manage", icon: "plus", onPress: () => env.actions.addEndpoint() })),
+                    button(env.I18n.T("endpoint.manage"), { key: "endpoint-manage", icon: "settings-gear", onPress: () => env.actions.manageModels() })),
                 modelsView(env),
             ])
         case "memory":

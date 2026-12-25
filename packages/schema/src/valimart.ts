@@ -45,10 +45,19 @@ export const Notice = Schema.Struct({
 }).annotate({ identifier: "Valimart.Notice" })
 export type Notice = typeof Notice.Type
 
-export const EndpointConfig = Schema.Struct({
-  name: Schema.String,
+const connection = {
   baseURL: Schema.String,
   protocol: Schema.Literals(["chat-completions", "responses", "messages"]),
+}
+const access = {
+  id: optional(Schema.String),
+  apiKey: optional(Schema.String),
+  clearKey: optional(Schema.Boolean),
+}
+
+export const EndpointConfig = Schema.Struct({
+  name: Schema.String,
+  ...connection,
   models: Schema.Array(Schema.String),
 }).annotate({ identifier: "Valimart.EndpointConfig" })
 export type EndpointConfig = typeof EndpointConfig.Type
@@ -62,13 +71,8 @@ export type Endpoint = typeof Endpoint.Type
 
 export const EndpointRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("list") }),
-  Schema.Struct({
-    action: Schema.Literal("save"),
-    ...EndpointConfig.fields,
-    id: optional(Schema.String),
-    apiKey: optional(Schema.String),
-    clearKey: optional(Schema.Boolean),
-  }),
+  Schema.Struct({ action: Schema.Literal("discover"), ...connection, ...access }),
+  Schema.Struct({ action: Schema.Literal("save"), ...EndpointConfig.fields, ...access }),
   Schema.Struct({ action: Schema.Literal("delete"), id: Schema.String }),
 ]).annotate({ identifier: "Valimart.EndpointRequest" })
 export type EndpointRequest = typeof EndpointRequest.Type
@@ -77,6 +81,7 @@ export const EndpointResult = Schema.Struct({
   ok: Schema.Boolean,
   message: optional(Schema.String),
   items: Schema.Array(Endpoint),
+  discovered: optional(Schema.Array(Schema.String)),
 }).annotate({ identifier: "Valimart.EndpointResult" })
 export type EndpointResult = typeof EndpointResult.Type
 

@@ -13,7 +13,7 @@
 
 - 桌面客户端与 TUI 支持 Windows x64、Linux x64 和 macOS 13+ Apple Silicon。安装前请核对同版本的 `SHA256SUMS.txt`。Windows 安装程序未签名，macOS 应用使用本地签名，未经 Apple 公证。
 - 终端版解压后，把 `valimart` 或 `valimart.exe` 所在目录加入 `PATH`。用 `valimart --version` 查看版本，在项目目录执行 `valimart`。输入 `/valimart` 打开公司工作台，按 `g` 配置网关地址、`l` 登录、`r` 刷新状态。
-- 桌面端在「设置 → 模型端点」添加个人服务。终端中输入 `/valimart` 后按 `9`、`a` 添加，再用 `/models` 选择。员工登录后保留记忆功能，请只将会话、工具结果和召回的记忆发送给可信服务。
+- 在「设置 → 模型 → 添加供应商」填写连接信息，点击「拉取模型」，勾选后保存。同一供应商下的模型共用一个 API 密钥。终端中输入 `/valimart` 后按 `9`、`a` 添加，再用 `/models` 选择。员工登录后保留记忆功能，请只将会话、工具结果和召回的记忆发送给可信服务。
 - [电脑操作](specs/valimart-harness/25-computer-use.md) 仅限已授权的 Windows 本地桌面会话。配置目录为 `~/.config/valimart-harness/`。
 - Windows 和 Linux 网关都需要 Node.js 24。Windows 包含 Python，Linux 需要 Python 3.9+。本机启动用 `start-local.cmd` 或 `./start-local.sh`。第一次配置请在可信设备上完成。部署前先备份数据并配置 HTTPS，再运行 `start-gateway.cmd` 或 `./start-gateway.sh`。
 - [内嵌记忆服务](specs/valimart-harness/27-memory-notes.md) 在索引下列出最近 8 条便笺。`topics: 0` 仅表示没有主题。请在同一账号和范围中按关键词或完整 `run` 编号查询。

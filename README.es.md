@@ -32,7 +32,7 @@ Comprueba el archivo con `SHA256SUMS.txt` de la misma versión. El instalador de
 
 Confirma la dirección detectada o escribe la que te facilite el administrador. Inicia sesión con tu cuenta de trabajo y selecciona el proyecto y el modelo. El control de aplicaciones locales requiere permiso en Windows. Las capturas y los datos introducidos pueden enviarse al modelo.
 
-Para añadir un servicio personal, abre los puntos de conexión de modelos en Ajustes o escribe `/valimart` en la terminal y pulsa `9` y luego `a`. Indica la URL base, el protocolo, los identificadores de modelo y, si hace falta, la clave de API. Selecciona el modelo con `/models`. La conexión directa funciona sin iniciar sesión. Al acceder con tu cuenta se mantienen los permisos de memoria. Usa solo servicios de confianza porque reciben la conversación, los resultados de las herramientas y los recuerdos recuperados.
+En Ajustes → Modelos, añade un proveedor, carga la lista y marca los modelos que compartirán la misma clave de API. También puedes escribir `/valimart` en la terminal y pulsa `9` y luego `a`. Indica la URL base, el protocolo, los identificadores de modelo y, si hace falta, la clave de API. Selecciona el modelo con `/models`. La conexión directa funciona sin iniciar sesión. Al acceder con tu cuenta se mantienen los permisos de memoria. Usa solo servicios de confianza porque reciben la conversación, los resultados de las herramientas y los recuerdos recuperados.
 
 [Windows · Computer Use](specs/valimart-harness/25-computer-use.md) · [~/.config/valimart-harness/](specs/valimart-harness/20-gateway-manual-origin.md) · `.valimart-harness/`
 
