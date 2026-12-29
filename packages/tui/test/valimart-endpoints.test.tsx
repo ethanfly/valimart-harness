@@ -51,6 +51,7 @@ test("adds a personal endpoint from the signed-out workbench without echoing the
   setup.mockInput.pressEnter()
   await fill("API 基础地址", "https://models.example.com/v1")
   await fill("模型 ID", "first,org/second")
+  await fill("支持识图的模型 ID", "org/second")
   await setup.waitForFrame(
     (frame) => frame.includes("API 密钥") && setup.renderer.currentFocusedEditor instanceof TextareaRenderable,
   )
@@ -62,5 +63,6 @@ test("adds a personal endpoint from the signed-out workbench without echoing the
   expect(mutations).toHaveLength(1)
   expect(mutations[0]?.action === "save" && mutations[0].apiKey === secret).toBe(true)
   expect(mutations[0]?.action === "save" && mutations[0].models).toEqual(["first", "org/second"])
+  expect(mutations[0]?.action === "save" && mutations[0].imageModels).toEqual(["org/second"])
   expect(setup.captureCharFrame().includes(secret)).toBe(false)
 })

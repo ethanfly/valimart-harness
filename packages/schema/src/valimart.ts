@@ -59,6 +59,7 @@ export const EndpointConfig = Schema.Struct({
   name: Schema.String,
   ...connection,
   models: Schema.Array(Schema.String),
+  imageModels: optional(Schema.Array(Schema.String)),
 }).annotate({ identifier: "Valimart.EndpointConfig" })
 export type EndpointConfig = typeof EndpointConfig.Type
 
@@ -82,6 +83,7 @@ export const EndpointResult = Schema.Struct({
   message: optional(Schema.String),
   items: Schema.Array(Endpoint),
   discovered: optional(Schema.Array(Schema.String)),
+  discoveredImages: optional(Schema.Array(Schema.String)),
 }).annotate({ identifier: "Valimart.EndpointResult" })
 export type EndpointResult = typeof EndpointResult.Type
 

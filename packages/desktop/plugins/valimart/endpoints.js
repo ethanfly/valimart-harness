@@ -9,7 +9,7 @@ function editing(item, compact) {
         phase: "editing",
         form: {
             item, compact, protocol: item?.protocol || "chat-completions", clearKey: false,
-            selected, manual: selected, catalog: null, error: "",
+            selected, imageModels: item?.imageModels?.slice() || [], catalogImages: [], manual: selected, catalog: null, error: "",
         },
     }
 }
@@ -30,20 +30,35 @@ function step(state, event) {
     const update = (patch) => ({ phase: "editing", form: { ...form, error: "", ...patch } })
     if (event.type === "failed") return update({ error: event.message })
     if (event.type === "discovered" && state.phase === "discovering") {
-        return update({ compact: form.compact || event.compact, catalog: event.ids, manual: unique(form.manual.concat(form.selected)) })
+        return update({
+            compact: form.compact || event.compact,
+            catalog: event.ids,
+            catalogImages: event.images || [],
+            manual: unique(form.manual.concat(form.selected)),
+        })
     }
     if (state.phase !== "editing") return state
     switch (event.type) {
         case "discover": return { phase: "discovering", form: { ...form, error: "" } }
         case "save": return { phase: "saving", form: { ...form, error: "" } }
         case "details": return update({ compact: event.compact })
-        case "connection": return update({ ...event.patch, catalog: null, manual: unique(form.manual.concat(form.selected)) })
+        case "connection": return update({ ...event.patch, catalog: null, catalogImages: [], manual: unique(form.manual.concat(form.selected)) })
+        case "image": {
+            const imageModels = event.checked ? unique(form.imageModels.concat(event.id)) : form.imageModels.filter((id) => id !== event.id)
+            return update({ imageModels: imageModels.filter((id) => form.selected.includes(id)) })
+        }
         case "select": {
             const ids = new Set(event.ids)
             const selected = event.checked ? unique(form.selected.concat(event.ids)) : form.selected.filter((id) => !ids.has(id))
             if (selected.length > limit) return update({ error: event.limitMessage })
+            const imageModels = new Set(form.imageModels)
+            for (const id of event.ids) {
+                if (!event.checked) imageModels.delete(id)
+                else if (form.catalogImages.includes(id)) imageModels.add(id)
+            }
             return update({
                 selected,
+                imageModels: Array.from(imageModels).filter((id) => selected.includes(id)),
                 manual: event.manual ? unique(form.manual.concat(event.ids)) : form.manual,
                 compact: form.compact || event.compact,
             })
@@ -131,7 +146,7 @@ module.exports = (ctx, env, { Server, Dialog, Layout, Toast }) => {
             if (input.action === "discover") {
                 if (!Array.isArray(result.discovered)) return fail(title("unavailable"))
                 const compact = result.discovered.length > 0 && Boolean(editors.name.Text().trim())
-                send({ type: "discovered", ids: result.discovered, compact })
+                send({ type: "discovered", ids: result.discovered, images: result.discoveredImages, compact })
                 if (result.discovered.length) editors.query.Focus()
                 return
             }
@@ -170,7 +185,7 @@ module.exports = (ctx, env, { Server, Dialog, Layout, Toast }) => {
             baseURL: editors.url.Text().trim(),
             protocol: form.protocol,
             ...(form.clearKey ? { clearKey: true } : apiKey ? { apiKey } : {}),
-            ...(action === "save" ? { name: editors.name.Text().trim(), models: form.selected } : {}),
+            ...(action === "save" ? { name: editors.name.Text().trim(), models: form.selected, imageModels: form.imageModels.filter((id) => form.selected.includes(id)) } : {}),
         }
         send({ type: action })
         void request(input)
@@ -201,6 +216,10 @@ module.exports = (ctx, env, { Server, Dialog, Layout, Toast }) => {
             const version = env.version(...(editors ? Object.values(editors) : [])) + "|" + narrow
             return view.Memo("endpoint-form", version, () => require("./endpoint-view").form({
                 title, I18n, state, editors, narrow, version, cancel, submit, select, addManual,
+                image: (id, checked) => {
+                    if (state.phase !== "editing") return
+                    send({ type: "image", id, checked })
+                },
                 retry: () => {
                     if (state.phase !== "failed") return
                     send({ type: "retry" })

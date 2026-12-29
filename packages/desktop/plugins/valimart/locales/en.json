@@ -39,6 +39,7 @@
   "endpoint.all": "Select all",
   "endpoint.allShown": "Select results",
   "endpoint.limit": "Select up to 128 models per provider. Narrow your selection.",
+  "endpoint.image": "Vision",
   "tasks.time.year": "Year",
   "tasks.time.month": "Month",
   "tasks.time.day": "Day",

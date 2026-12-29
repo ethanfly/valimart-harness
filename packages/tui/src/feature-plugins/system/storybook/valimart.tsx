@@ -294,6 +294,7 @@ function createFixtureStore(context: Plugin.Context): ValimartStore {
           protocol: input.protocol,
           baseURL: input.baseURL,
           models: input.models,
+          imageModels: input.imageModels,
           hasKey: !input.clearKey && Boolean(input.apiKey || endpoints.get(id)?.hasKey),
         })
       }

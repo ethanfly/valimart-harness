@@ -351,9 +351,14 @@ it.live(
         protocol: "responses",
         apiKey: key,
         models: ["private-model"],
+        imageModels: ["private-model"],
       })
       const item = created.items[0]!
-      expect(item).toMatchObject({ hasKey: true, baseURL: "https://models.example.com/responses" })
+      expect(item).toMatchObject({
+        hasKey: true,
+        baseURL: "https://models.example.com/responses",
+        imageModels: ["private-model"],
+      })
       expect(yield* run({ action: "list" })).toEqual(created)
       expect((yield* run({ action: "delete", id: item.id })).items).toEqual([])
       expect((yield* run({ action: "list" })).items).toEqual([])

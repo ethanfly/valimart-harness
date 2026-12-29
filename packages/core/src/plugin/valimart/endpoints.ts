@@ -26,14 +26,21 @@ function address(input: Connection) {
   return { baseURL: url.origin + (root || path), transport: url.origin + root }
 }
 
-function normalize(input: Valimart.EndpointConfig, baseURL: string): Valimart.EndpointConfig | string {
+function normalize(
+  input: Valimart.EndpointConfig,
+  baseURL: string,
+  fallbackImages: readonly string[] = [],
+): Valimart.EndpointConfig | string {
   const name = input.name.trim()
   const models = input.models.map((id) => id.trim())
   if (!name || name.length > 80 || !printable(name)) return "请填写 1 至 80 个字符的供应商名称。"
   if (!models.length || models.length > 128 || !models.every(validModel))
     return "请填写 1 至 128 个有效的模型 ID，每个不超过 256 个字符。"
   if (new Set(models).size !== models.length) return "模型 ID 重复，请检查模型列表。"
-  return { name, baseURL, protocol: input.protocol, models }
+  const imageModels = Array.from(
+    new Set((input.imageModels ?? fallbackImages).map((id) => id.trim()).filter((id) => models.includes(id))),
+  )
+  return { name, baseURL, protocol: input.protocol, models, ...(imageModels.length ? { imageModels } : {}) }
 }
 
 function read(entry: Credential.Info) {
@@ -69,6 +76,21 @@ function connection(input: Omit<Lookup, "action">, current: ReturnType<typeof re
 const invalidList = "供应商返回的不是有效模型列表，请检查地址或手动添加模型 ID。"
 const largeList = "模型列表过大，请手动添加需要的模型 ID。"
 
+function rowSupportsImage(row: unknown) {
+  if (!row || typeof row !== "object") return false
+  if ("supportsImage" in row && row.supportsImage === true) return true
+  const modalities =
+    "architecture" in row &&
+    row.architecture &&
+    typeof row.architecture === "object" &&
+    "input_modalities" in row.architecture
+      ? row.architecture.input_modalities
+      : "modalities" in row
+        ? row.modalities
+        : undefined
+  return Array.isArray(modalities) && modalities.includes("image")
+}
+
 async function discover(url: string, protocol: Connection["protocol"], key: string, signal: AbortSignal) {
   const headers = new Headers({ accept: "application/json" })
   if (protocol === "messages") {
@@ -77,6 +99,7 @@ async function discover(url: string, protocol: Connection["protocol"], key: stri
   } else if (key) headers.set("authorization", "Bearer " + key)
   const target = new URL(url + "/models")
   const ids = new Set<string>()
+  const images = new Set<string>()
   const cursors = new Set<string>()
   let remaining = 4 * 1024 * 1024
   while (cursors.size < 12) {
@@ -113,10 +136,11 @@ async function discover(url: string, protocol: Connection["protocol"], key: stri
       const id = value.trim()
       if (!validModel(id) || id === key || (key.length >= 8 && id.includes(key))) continue
       ids.add(id)
+      if (rowSupportsImage(row)) images.add(id)
       if (ids.size > 4096) return largeList
     }
     if (rows.length && !ids.size) return invalidList
-    if (!("has_more" in body) || body.has_more !== true) return Array.from(ids)
+    if (!("has_more" in body) || body.has_more !== true) return { ids: Array.from(ids), images: Array.from(images) }
     const cursor = "last_id" in body ? body.last_id : undefined
     if (typeof cursor !== "string" || !validModel(cursor) || cursors.has(cursor)) return invalidList
     cursors.add(cursor)
@@ -157,9 +181,13 @@ export const makeEndpoints = Effect.fn("Valimart.endpoints")(function* (publish:
                 : "无法连接供应商，请检查地址和网络或手动添加。",
         }).pipe(Effect.catch((message) => Effect.succeed(message)))
         if (typeof found === "string") return result(found)
-        return { ...result(), discovered: found }
+        return {
+          ...result(),
+          discovered: found.ids,
+          ...(found.images.length ? { discoveredImages: found.images } : {}),
+        }
       }
-      const metadata = normalize(input, access.baseURL)
+      const metadata = normalize(input, access.baseURL, current?.endpoint.imageModels ?? [])
       if (typeof metadata === "string") return result(metadata)
       if (entries.some((record) => record !== current && record.endpoint.name === metadata.name))
         return result("供应商名称已存在，请换一个名称。")

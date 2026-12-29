@@ -1991,6 +1991,17 @@ function EndpointsSection(props: { context: Plugin.Context; store: ValimartStore
       placeholder: "model-a, org/model-b",
     })
     if (models === undefined) return
+    const modelIDs = models
+      .split(/[,，]/)
+      .map((id) => id.trim())
+      .filter(Boolean)
+    const images = await dialog.prompt({
+      title: "支持识图的模型 ID（用逗号分隔，可留空）",
+      description: `已选模型：${modelIDs.join(", ")}`,
+      value: (item?.imageModels ?? []).filter((id) => modelIDs.includes(id)).join(", "),
+      placeholder: "留空表示不支持图片输入",
+    })
+    if (images === undefined) return
     const mode = item?.hasKey
       ? await dialog.select({
           title: "API 密钥",
@@ -2013,7 +2024,11 @@ function EndpointsSection(props: { context: Plugin.Context; store: ValimartStore
       name,
       baseURL,
       protocol,
-      models: models.split(/[,，]/),
+      models: modelIDs,
+      imageModels: images
+        .split(/[,，]/)
+        .map((id) => id.trim())
+        .filter((id) => modelIDs.includes(id)),
       apiKey: apiKey.trim() || undefined,
       clearKey: mode === "clear",
     })
@@ -2096,6 +2111,11 @@ function EndpointsSection(props: { context: Plugin.Context; store: ValimartStore
                 <text fg={theme.text.base} wrapMode="char">
                   {item.models.join(" · ")}
                 </text>
+                <Show when={item.imageModels?.length}>
+                  <text fg={theme.text.muted} wrapMode="char">
+                    识图：{item.imageModels?.join(" · ")}
+                  </text>
+                </Show>
               </box>
             )}
           </For>

@@ -394,13 +394,19 @@ it.live("publishes personal endpoints beside the gateway without sharing credent
           baseURL: "https://models.example.com/v1/chat/completions",
           protocol: "chat-completions",
           models: ["chat-1", "org/chat-2"],
+          imageModels: ["org/chat-2", "not-selected"],
         } as const
         expect((yield* client.endpoints({ action: "list" })).items).toEqual([])
         const created = yield* client.endpoints({ ...endpoint, apiKey })
         expect(created.ok).toBe(true)
         expect(created.items).toHaveLength(1)
         const saved = created.items[0]!
-        expect(saved).toMatchObject({ name: endpoint.name, baseURL: "https://models.example.com/v1", hasKey: true })
+        expect(saved).toMatchObject({
+          name: endpoint.name,
+          baseURL: "https://models.example.com/v1",
+          hasKey: true,
+          imageModels: ["org/chat-2"],
+        })
         expect(JSON.stringify(created)).not.toContain(apiKey)
         const personal = Provider.ID.make(saved.id)
         expect(personal).toMatch(/^valimart-custom-[0-9A-Za-z]{26}$/)
@@ -411,6 +417,11 @@ it.live("publishes personal endpoints beside the gateway without sharing credent
           expect(model.variants.map((variant) => String(variant.id))).toEqual(levels)
           expect(model.experimental?.defaultVariant).toBeUndefined()
         }
+        expect((yield* models.get(personal, Model.ID.make("chat-1")))?.capabilities.input).toEqual(["text"])
+        expect((yield* models.get(personal, Model.ID.make("org/chat-2")))?.capabilities.input).toEqual([
+          "text",
+          "image",
+        ])
         yield* client.login({ account: "alice", password: "right-password" })
         expect((yield* models.default())?.providerID).toBe(Provider.ID.make("valimart"))
         expect((yield* models.available()).filter((model) => model.id === "chat-1")).toHaveLength(2)
@@ -478,7 +489,15 @@ it.live("discovers personal models without publishing, follows the provider prot
               headers.get("authorization") === "Bearer " + key &&
               !headers.has("x-api-key")
             )
-              return Response.json({ data: [{ id: "alpha" }, { id: " alpha " }, {}, { id: "org/b" }, { id: "other" }] })
+              return Response.json({
+                data: [
+                  { id: "alpha" },
+                  { id: " alpha " },
+                  {},
+                  { id: "org/b", architecture: { input_modalities: ["text", "image"] } },
+                  { id: "other", supportsImage: true },
+                ],
+              })
             if (url.pathname === "/models" && !headers.has("authorization") && !headers.has("x-api-key"))
               return Response.json({ models: ["local"] })
             if (
@@ -501,7 +520,12 @@ it.live("discovers personal models without publishing, follows the provider prot
         const baseURL = endpoint.url.origin
         const query = { action: "discover", baseURL, protocol: "responses" } as const
         const found = yield* client.endpoints({ ...query, apiKey: key })
-        expect(found).toEqual({ ok: true, items: [], discovered: ["alpha", "org/b", "other"] })
+        expect(found).toEqual({
+          ok: true,
+          items: [],
+          discovered: ["alpha", "org/b", "other"],
+          discoveredImages: ["org/b", "other"],
+        })
         expect(yield* models.available()).toEqual([])
         const saved = yield* client.endpoints({
           ...query,

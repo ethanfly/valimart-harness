@@ -39,6 +39,7 @@
   "endpoint.all": "全选",
   "endpoint.allShown": "全选搜索结果",
   "endpoint.limit": "每个供应商最多启用 128 个模型，请缩小选择范围。",
+  "endpoint.image": "识图",
   "tasks.time.year": "年",
   "tasks.time.month": "月",
   "tasks.time.day": "日",

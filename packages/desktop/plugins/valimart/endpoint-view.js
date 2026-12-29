@@ -62,10 +62,11 @@ function connection({ title, state, editors, narrow, change, details }, busy) {
     ])
 }
 
-function modelList({ title, state, version, select, editors }, busy) {
+function modelList({ title, state, version, select, image, editors }, busy) {
     const draft = state.form
     const query = editors.query.Text().trim().toLowerCase()
     const selected = new Set(draft.selected)
+    const images = new Set(draft.imageModels)
     const all = Array.from(new Set(draft.manual.concat(draft.catalog || [])))
     const shown = query ? all.filter((id) => id.toLowerCase().includes(query)) : all
     const checked = shown.filter((id) => selected.has(id)).length
@@ -95,6 +96,10 @@ function modelList({ title, state, version, select, editors }, busy) {
             }, [
                 ui.checkbox({ text: "", key: "endpoint-box-" + index, checked: active, surface: "layer-1", presentation: true }),
                 ui.text(id, { ...flexible, size: 13, lineHeight: 20, color: active ? "text-strong" : "text-base", truncate: true, dir: "ltr", help: id }),
+                ui.checkbox({
+                    key: "endpoint-image-" + index, text: title("image"), checked: active && images.has(id), surface: "layer-1",
+                    disabled: busy || !active, onChange: (event) => image(id, event.checked === true),
+                }),
             ])
         },
     })]) : ui.row({ key: "endpoint-empty", w: "full", grow: 1, px: 18, align: "center", justify: "center" }, [
