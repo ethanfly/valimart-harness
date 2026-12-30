@@ -72,6 +72,7 @@ export async function startGateway(
   const sharedAuthority = additionalOrigin?.host === configuredOrigin?.host && additionalOrigin?.host;
   await mkdir(home, { recursive: true, mode: 0o700 });
   let releaseOwnership,
+    catalog,
     directory,
     modelUsage,
     resourceOwners,
@@ -118,6 +119,7 @@ export async function startGateway(
         // HTTP 连接先于模型处理器的 finally 退出；最后一笔取消记录落账后再关闭存储。
         await drainModelRequests();
       } finally {
+        catalog?.close();
         try {
           await notices?.close();
         } finally {
@@ -179,7 +181,7 @@ export async function startGateway(
       registry.importCpaEndpoint(endpoint);
       keyFiles.set(endpoint, cpaKeyFile);
     }
-    const catalog = modelRegistryCatalog({
+    catalog = modelRegistryCatalog({
       registry,
       defaultModelStore: defaults,
       keyFiles,
@@ -344,6 +346,7 @@ export async function startGateway(
         catalog,
         admit,
         reserveEndpoint,
+        modelUsage,
         hasExplicitEmployeeSession,
         resourceOwners,
         secrets,

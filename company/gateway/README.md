@@ -112,7 +112,11 @@ CPA 是可选外部集成，不是普通模型端点的依赖，也不随网关�
 
 在「模型服务 → 连接设置」中勾选 **Responses** 和 **支持 WebSocket**，保存端点即可。网关沿用端点的 HTTP/HTTPS Base URL、API Key、自定义请求头和并发名额，自动将 HTTPS 转为 WSS、HTTP 转为 WS。例如 `https://models.example.org/team/v1` 对应 `wss://models.example.org/team/v1/responses`。上游需支持 `GET /v1/models` 和 Responses WebSocket 握手。
 
-普通端点默认关闭 WebSocket，已接入的 CPA 保留原有长连接能力。取消勾选后，网关停止该端点的 WebSocket 连接，HTTP 和 SSE 继续可用。
+普通端点默认关闭 WebSocket，已接入的 CPA 保留原有长连接能力。网关在上游握手时使用 `Authorization: Bearer <调用密钥>`，密钥文件优先于端点的 API Key。员工会话仅用于网关鉴权。取消勾选后，网关停止该端点的 WebSocket 连接，HTTP 和 SSE 继续可用。
+
+- 启用后，标准 `POST /desk/model-api/v1/responses` 也由网关主动通过 WebSocket 调用上游。网关将请求转换为 `response.create`，按客户端的 `stream` 参数返回 SSE 或 JSON。只有在发送前握手失败时回退 HTTP；发送后断线不会重发。异步任务（`background: true`）及 `/responses/compact` 仍用 HTTP。
+- 标准 Responses 请求的响应头 `X-Valimart-Upstream-Transport` 标识上游传输：`websocket`、`http-fallback`（握手失败）或 `http`。同一员工会话、客户端会话、模型和端点配置可复用空闲连接，空闲 60 秒释放，并发请求使用独立连接。
+- 支持此功能的客户端刷新模型目录后，会为带 `supportsWebSocket: true` 的 Responses 模型启用会话 WebSocket。可用 `X-Valimart-Model` 传入 URL 编码的公开模型 ID，握手时即绑定端点。个人模型配置不受影响。
 
 - 客户端连接 `wss://网关主机/desk/model-api/v1/responses`。原生客户端用 `X-Valimart-Session` 传员工会话，可省略 `Origin`。浏览器使用同源 Cookie；请求中若有 `Origin`，必须匹配网关源。反向代理须支持 HTTP/1.1 Upgrade，保留 `Host`、`Upgrade` 和 `Connection` 握手头。
 - 首条消息示例：`{"type":"response.create","model":"公开模型ID","input":"你好"}`。也可在握手时传 `?model=URL编码后的公开模型ID`。连接绑定该模型，切换模型需重新连接。`previous_response_id` 只接受本连接已完成的响应 ID。

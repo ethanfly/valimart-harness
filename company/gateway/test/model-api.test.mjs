@@ -151,6 +151,7 @@ test(
       pendingStreams.add(res);
       res.once("close", () => pendingStreams.delete(res));
     });
+    upstream.on("upgrade", (_, socket) => socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n"));
     try {
       await new Promise((ok) => upstream.listen(0, "127.0.0.1", ok));
       const cpaKeyFile = join(tmp, "cpa.key");
@@ -554,6 +555,7 @@ test(
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ object: "response", model: "fixture-model" }));
     });
+    upstream.on("upgrade", (_, socket) => socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n"));
     try {
       await new Promise((ok) => upstream.listen(0, "127.0.0.1", ok));
       const cpaKeyFile = join(tmp, "cpa.key");

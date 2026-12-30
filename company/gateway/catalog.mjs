@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { endpointRoot, MODEL_PROTOCOL_BY_PATH, MODEL_PROTOCOLS } from "./models.mjs";
+import { responsesBridge } from "./responses-bridge.mjs";
 
 const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
 const TTL_MS = 10_000;
@@ -83,6 +84,8 @@ export function modelRegistryCatalog({
   if (Boolean(cpaOrigin) !== Boolean(cpaKeyFile))
     throw new Error("Both CPA origin and key file are required");
   const cpaEndpoint = cpaOrigin && endpointRoot(cpaOrigin);
+  const socketEndpointCurrent = (target) => registry.endpointRevision(target.endpoint) === target.revision;
+  const bridge = responsesBridge(socketEndpointCurrent);
 
   function enabled(endpoint, protocol) {
     const entry = registry.getEndpoint(endpoint);
@@ -207,7 +210,8 @@ export function modelRegistryCatalog({
               : {};
             if (imageOnly && !offersImages) continue;
             const protocols = imageOnly ? ["images"] : splitImages ? chatProtocols : entry.protocols;
-            const protocol = CHAT_PROTOCOLS.find((p) => protocols.includes(p)) ?? "images";
+            const protocol = entry.endpoint !== cpaEndpoint && permitsSocket(entry) && !imageOnly
+              ? "responses" : CHAT_PROTOCOLS.find((p) => protocols.includes(p)) ?? "images";
             const id = registry.modelId(entry.endpoint, model.rawId);
             const effective = {
               ...model,
@@ -224,6 +228,7 @@ export function modelRegistryCatalog({
               ...effective,
               protocol,
               protocols,
+              ...(protocol === "responses" && permitsSocket(entry) ? { supportsWebSocket: true } : {}),
               endpoint: entry.endpoint,
             });
           }
@@ -275,14 +280,45 @@ export function modelRegistryCatalog({
     return route?.protocols.includes(protocol) ? route : null;
   }
 
-  function forward(route, path, init = {}, authorize) {
+  async function forward(route, path, init = {}, authorize, context) {
     const protocol = MODEL_PROTOCOL_BY_PATH.get(path);
     if (!protocol || !route.protocols.includes(protocol)) throw new Error("Invalid model protocol");
+    if (protocol === "responses") {
+      const snapshot = registry.getEndpointSnapshot(route.endpoint);
+      if (permitsSocket(snapshot?.entry)) {
+        const payload = JSON.parse(init.body);
+        // Background jobs use HTTP polling, which has no equivalent on the Responses socket.
+        if (!payload.background) {
+          const target = { endpoint: route.endpoint, id: route.id, revision: snapshot.revision };
+          const dial = await modelSocketConfig({ kind: "responses" }, init.signal, route.endpoint);
+          if (!socketEndpointCurrent(target)) throw new Error("Model endpoint changed");
+          const response = await bridge.forward(
+            target, dial, payload, init.signal ?? AbortSignal.timeout(600_000), authorize, context,
+          );
+          if (response) return response;
+          context?.transport("http-fallback");
+        }
+      }
+    }
     return request(route.endpoint, path, init, {
       protocol,
       messages: protocol === "messages",
       authorize,
     });
+  }
+
+  async function modelSocketConfig(route, signal, endpoint) {
+    if (!permitsSocket(registry.getEndpoint(endpoint))) throw new Error("Model endpoint unavailable");
+    const headers = await endpointHeaders(endpoint, { signal });
+    // 握手字段由 ws 生成，不能让端点的 HTTP 自定义头覆盖连接和帧协商。
+    for (const name of [...headers.keys()])
+      if (name.startsWith("sec-websocket-") || SOCKET_RESERVED_HEADERS.has(name)) headers.delete(name);
+    if (route.kind === "responses" && !headers.has("openai-beta"))
+      headers.set("openai-beta", "responses_websockets=2026-02-06");
+    const url = new URL(endpoint + (route.path ?? (route.kind === "realtime" ? "/v1/realtime" : "/v1/responses")));
+    if (route.model) url.searchParams.set("model", route.model);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return { url, headers: Object.fromEntries(headers) };
   }
 
   return {
@@ -298,6 +334,7 @@ export function modelRegistryCatalog({
               name,
               protocol,
               protocols,
+              supportsWebSocket,
               supportsImage,
               contextWindow,
               maxOutputTokens,
@@ -310,6 +347,7 @@ export function modelRegistryCatalog({
               name,
               protocol,
               protocols,
+              ...(supportsWebSocket && { supportsWebSocket }),
               // 识图需要管理员逐模型声明，旧配置按未开启处理。
               ...(protocol === "images" ? {} : { supportsImage: supportsImage === true }),
               contextWindow,
@@ -382,25 +420,9 @@ export function modelRegistryCatalog({
       }
       return routes;
     },
-    socketEndpointCurrent(target) {
-      return registry.endpointRevision(target.endpoint) === target.revision;
-    },
-    async modelSocketConfig(route, signal, endpoint) {
-      if (!permitsSocket(registry.getEndpoint(endpoint))) throw new Error("Model endpoint unavailable");
-      const headers = await endpointHeaders(endpoint, { signal });
-      // 握手字段由 ws 生成，不能让端点的 HTTP 自定义头覆盖连接和帧协商。
-      for (const name of [...headers.keys()])
-        if (name.startsWith("sec-websocket-") || SOCKET_RESERVED_HEADERS.has(name)) headers.delete(name);
-      if (route.kind === "responses" && !headers.has("openai-beta"))
-        headers.set("openai-beta", "responses_websockets=2026-02-06");
-      const url = new URL(
-        endpoint +
-          (route.path ?? (route.kind === "realtime" ? "/v1/realtime" : "/v1/responses")),
-      );
-      if (route.model) url.searchParams.set("model", route.model);
-      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      return { url, headers: Object.fromEntries(headers) };
-    },
+    socketEndpointCurrent,
+    modelSocketConfig,
+    close: bridge.close,
     async forwardImage(path, init, modelId) {
       const route = await resolveRoute(modelId, "images");
       if (!route) throw new Error("Image model is unavailable");
@@ -429,6 +451,7 @@ export function modelRegistryCatalog({
       });
     },
     invalidate() {
+      bridge.invalidate();
       full.invalidate();
       chat.invalidate();
     },

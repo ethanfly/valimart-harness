@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { STATUS_CODES } from "node:http";
 import WebSocket, { WebSocketServer } from "ws";
 import { realtimeSideband } from "./model-realtime.mjs";
+import { usageFromModelJson } from "./model-usage-response.mjs";
 
 const responsesPath = "/desk/model-api/v1/responses";
 const realtimePath = "/desk/model-api/v1/realtime";
@@ -65,6 +66,7 @@ export function createModelSockets({
   catalog,
   admit,
   reserveEndpoint,
+  modelUsage,
   resourceOwners,
 }) {
   const gateway = new URL(origin);
@@ -93,6 +95,15 @@ export function createModelSockets({
     const token = sessionToken(req);
     const employee = principal(token)?.employeeId;
     if (!employee) return reject(socket, 401);
+    if (route.standard && req.headers["x-valimart-model"] !== undefined) {
+      try {
+        const model = decodeURIComponent(req.headers["x-valimart-model"]);
+        if (!model || model.length > 512 || (route.modelId && route.modelId !== model)) return reject(socket, 400);
+        route.modelId = model;
+      } catch {
+        return reject(socket, 400);
+      }
+    }
     if (!catalog || closed) return reject(socket, 503);
     const protocol = req.headers["sec-websocket-protocol"];
     let authorization;
@@ -118,6 +129,7 @@ export function createModelSockets({
       modelId = route.modelId,
       releaseEndpoint,
       firstMessage,
+      startedAt,
       finished = false;
     const responseIds = new Set();
     const abort = new AbortController();
@@ -133,9 +145,20 @@ export function createModelSockets({
     active.add(connection);
     socket.on("error", stop);
     socket.once("close", stop);
+    function settle(outcome, data) {
+      if (startedAt === undefined) return;
+      const start = startedAt;
+      startedAt = undefined;
+      void modelUsage?.record({
+        employeeId: employee, modelId, protocol: "responses", startedAt: start,
+        durationMs: Math.max(0, Date.now() - start), outcome,
+        usage: data && usageFromModelJson(data, "responses"),
+      }).catch(() => console.warn("Gateway could not record WebSocket usage"));
+    }
     function stop(status) {
       if (finished) return;
       finished = true;
+      settle(status === 502 ? "failure" : "cancelled");
       active.delete(connection);
       clearTimeout(lifetime);
       clearTimeout(firstMessage);
@@ -197,6 +220,7 @@ export function createModelSockets({
         if (!authorized()) return stop(401);
         upstream.on("message", receive);
         if (!client) return accept();
+        startedAt = Date.now();
         upstream.send(initial);
       });
     }
@@ -228,7 +252,7 @@ export function createModelSockets({
       const frame = checkedFrame(data, binary, route, responseIds);
       if (!frame) return invalid();
       if (routes || target?.revision) {
-        if (frame.type !== "response.create") return invalid();
+        if (frame.type !== "response.create" || startedAt !== undefined) return invalid();
         const id = frame.model ?? modelId;
         const selected = routes ? routes.get(id) : target;
         if (!selected || (modelId && id !== modelId)) return invalid();
@@ -251,6 +275,7 @@ export function createModelSockets({
         return;
       }
       if (upstream?.readyState !== WebSocket.OPEN) return invalid();
+      if (target.revision) startedAt = Date.now();
       upstream.send(wire);
     }
 
@@ -260,6 +285,9 @@ export function createModelSockets({
       if (!binary && route.kind === "responses") {
         try {
           const frame = JSON.parse(data.toString("utf8"));
+          if (frame.type === "response.completed" || frame.type === "response.incomplete") settle("success", data);
+          if (frame.type === "response.failed" || frame.type === "error") settle("failure");
+          if (frame.type === "response.cancelled") settle("cancelled");
           const id = frame.response?.id;
           if (frame.type === "response.completed" && typeof id === "string" && id.length <= 512) {
             if (responseIds.size >= 256) responseIds.delete(responseIds.values().next().value);

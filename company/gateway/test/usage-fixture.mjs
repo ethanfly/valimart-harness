@@ -258,6 +258,7 @@ export function createUsageUpstream() {
           res.destroy();
         });
       });
+      server.on("upgrade", (_, socket) => socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n"));
       await new Promise((ok, fail) => {
         server.once("error", fail);
         server.listen(0, "127.0.0.1", () => {

@@ -44,6 +44,7 @@ const CHAT_PROTOCOLS = new Set(["chat-completions", "responses", "messages"])
 const PERSONAL_REASONING_LEVELS = ["none", "low", "medium", "high", "xhigh", "max"] as const
 const PROVIDER_PACKAGE = "@opencode/ai/providers/openai-compatible"
 const RESPONSES_PACKAGE = "@opencode/ai/providers/openai-compatible/responses"
+const SOCKET_PACKAGE = "@opencode/ai/providers/openai/responses"
 const MESSAGES_PACKAGE = "@opencode/ai/providers/anthropic-compatible"
 const IMAGES_PACKAGE = "@opencode/ai/providers/openai-compatible/images"
 const VALIMART_SEARCH_ID = WebSearch.ID.make("valimart")
@@ -76,7 +77,7 @@ function modelInfo(providerID: Provider.ID, entry: ModelEntry): Model.Info {
   const packageName = image
     ? IMAGES_PACKAGE
     : entry.protocol === "responses"
-      ? RESPONSES_PACKAGE
+      ? entry.supportsWebSocket ? SOCKET_PACKAGE : RESPONSES_PACKAGE
       : entry.protocol === "messages"
         ? MESSAGES_PACKAGE
         : PROVIDER_PACKAGE
@@ -88,6 +89,7 @@ function modelInfo(providerID: Provider.ID, entry: ModelEntry): Model.Info {
     ...(image ? { type: "image" as const } : {}),
     name: entry.name || entry.id,
     package: packageName,
+    ...(packageName === SOCKET_PACKAGE && { headers: { "x-valimart-model": encodeURIComponent(entry.id) } }),
     capabilities: image
       ? { tools: false, input: ["text"], output: ["image"] }
       : {
@@ -810,6 +812,9 @@ export const Plugin = define({
             headers: sessionHeaders,
             settings: {
               baseURL: `${state.origin}/desk/model-api/v1`,
+              ...(state.models.some((entry) => entry.protocol === "responses" && entry.supportsWebSocket) && {
+                transport: "websocket" as const,
+              }),
               provider: PROVIDER_ID,
               apiKey: state.token,
               headers: sessionHeaders,

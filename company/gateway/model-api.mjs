@@ -456,6 +456,8 @@ export function createModelApi({
             };
           }
         };
+        const transport = (value) => res.setHeader("X-Valimart-Upstream-Transport", value);
+        if (path === "/v1/responses") transport("http");
         const upstream = native
           ? await catalog.forwardCpa(
               path +
@@ -467,7 +469,10 @@ export function createModelApi({
               realtimeAuthorization,
               authorizeDispatch,
             )
-          : await catalog.forward(route, path, init, authorizeDispatch);
+          : await catalog.forward(route, path, init, authorizeDispatch, {
+              session: sessionToken && [sessionToken, req.headers["x-opencode-session-id"] ?? req.headers["x-opencode-session"]],
+              transport,
+            });
         releaseBuffer();
         if (res.destroyed || !admitted()) {
           await upstream.body?.cancel();

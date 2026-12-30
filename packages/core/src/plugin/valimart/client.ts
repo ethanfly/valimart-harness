@@ -38,6 +38,7 @@ export const ModelEntry = Schema.Struct({
   protocol: Schema.String,
   protocols: Schema.Array(Schema.String),
   supportsImage: optional(Schema.Boolean),
+  supportsWebSocket: optional(Schema.Boolean),
   contextWindow: optional(Schema.Number),
   maxOutputTokens: optional(Schema.Number),
   reasoningLevels: optional(Schema.Array(Schema.String)),

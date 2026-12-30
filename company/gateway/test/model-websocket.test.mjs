@@ -9,9 +9,131 @@ import WebSocket, { WebSocketServer } from "ws";
 import { employeeDirectory } from "../employees.mjs";
 import { modelRegistry } from "../models.mjs";
 import { startGateway } from "../server.mjs";
+import { waitForUsage } from "./usage-fixture.mjs";
 
 const path = "/desk/model-api/v1/responses";
 const realtime = "/desk/model-api/v1/realtime";
+
+test("HTTP Responses use authenticated pooled sockets, with fallback only before sending", { timeout: 15000 }, async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "valimart-ws-bridge-"));
+  const tenantId = "bridge";
+  const directory = employeeDirectory(join(home, "employees.sqlite"), tenantId);
+  const registry = modelRegistry(directory.db, tenantId);
+  const handshakes = [];
+  const posts = [];
+  const frames = [];
+  const sockets = new WebSocketServer({ noServer: true });
+  const upstream = createServer(async (req, res) => {
+    if (req.url === "/team/v1/models") return res.end(JSON.stringify({ data: [{ id: "demo" }] }));
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    posts.push({ body: JSON.parse(Buffer.concat(chunks)), authorization: req.headers.authorization });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"id":"via_http"}');
+  });
+  let gateway;
+  t.after(async () => {
+    await gateway?.close();
+    for (const peer of sockets.clients) peer.terminate();
+    sockets.close();
+    await new Promise((done) => upstream.close(done));
+    directory.close();
+    await rm(home, { recursive: true, force: true });
+  });
+  const delta = Promise.withResolvers();
+  let reject = false;
+  upstream.on("upgrade", (req, socket, head) => {
+    handshakes.push({ path: req.url, headers: req.headers });
+    if (reject) return socket.end("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
+    sockets.handleUpgrade(req, socket, head, (peer) => {
+      peer.on("message", async (data) => {
+        const frame = JSON.parse(data);
+        frames.push(frame);
+        if (frame.input === "drop") return peer.terminate();
+        if (frame.input === "failed") return peer.send('{"type":"error","error":{"message":"private"}}');
+        if (frame.input === "hold") {
+          peer.send('{"type":"response.output_text.delta","delta":"你好"}');
+          await delta.promise;
+        }
+        if (frame.input === "cancel") return peer.send('{"type":"response.created"}');
+        const response = { id: "resp_1", model: frame.model, status: "completed", object: "response", usage: { input_tokens: 3, output_tokens: 2 } };
+        peer.send(JSON.stringify({ type: "response.completed", response }));
+      });
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${upstream.address().port}`;
+  const endpoint = origin + "/team";
+  const config = { endpoint, protocols: ["responses"], supportsWebSocket: true, apiKey: "service-key", headers: { "X-Team": "demo" } };
+  registry.putEndpoint(config);
+  registry.modelId(origin + "/other", "demo");
+  const model = registry.modelId(endpoint, "demo");
+  assert.notEqual(model, "demo");
+  const password = "test-only-bridge-password";
+  for (const id of ["alice", "bob"]) await directory.provision({ employeeId: id, roleId: "test", displayName: id, password });
+  const alice = await directory.login("alice", password);
+  const bob = await directory.login("bob", password);
+  gateway = await startGateway({ home, tenantId, port: 0, krouterOrigin: origin, settingsAdmin: "alice" });
+  const request = (input, options = {}, token = alice, signal, session = "one") => fetch(gateway.origin + path, {
+    method: "POST", signal,
+    headers: { "content-type": "application/json", "x-valimart-session": token, "x-opencode-session-id": session, authorization: "Bearer client-key", cookie: "private=value" },
+    body: JSON.stringify({ model, input, ...options }),
+  });
+  const catalog = await fetch(gateway.origin + "/desk/model-api/v1/models", { headers: { "x-valimart-session": alice } });
+  const entry = (await catalog.json()).data[0];
+  assert.equal(entry.supportsWebSocket, true);
+  assert.equal(entry.endpoint, undefined);
+  const response = await request("hold", { stream: true, stream_options: { include_usage: true }, store: true });
+  const transport = (r) => r.headers.get("x-valimart-upstream-transport");
+  assert.equal(transport(response), "websocket");
+  assert.match(response.headers.get("content-type"), /^text\/event-stream/);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  assert.match((await reader.read()).value, /event: response.output_text.delta\ndata: .*你好/);
+  assert.equal(handshakes[0].path, "/team/v1/responses");
+  assert.equal(handshakes[0].headers.authorization, "Bearer service-key");
+  assert.equal(handshakes[0].headers["x-team"], "demo");
+  assert.equal(handshakes[0].headers["x-valimart-session"], undefined);
+  assert.equal(handshakes[0].headers.cookie, undefined);
+  assert.deepEqual(frames[0], { type: "response.create", input: "hold", model: "demo", store: true });
+  delta.resolve();
+  assert.match((await reader.read()).value, /event: response.completed/);
+  assert.equal((await reader.read()).done, true);
+  const next = await request("next", { previous_response_id: "resp_1" });
+  assert.equal((await next.json()).model, model);
+  assert.equal(frames[1].previous_response_id, "resp_1");
+  assert.equal(handshakes.length, 1);
+  const usage = await waitForUsage(home, tenantId, (s) => s.totals.successCount === 2);
+  assert.equal(usage.totals.inputTokens, 6);
+  assert.equal(usage.totals.outputTokens, 4);
+  assert.equal((await request("next", { previous_response_id: "resp_1" }, bob)).status, 404);
+  const failed = await request("failed", {}, bob);
+  assert.equal(failed.status, 503);
+  assert.doesNotMatch(await failed.text(), /private/);
+  assert.equal(handshakes.length, 2);
+  assert.equal((await request("other session", {}, alice, undefined, "two")).status, 200);
+  assert.equal(handshakes.length, 3);
+  const dropped = await request("drop");
+  assert.equal(dropped.status, 503);
+  assert.equal(transport(dropped), "websocket");
+  assert.equal(handshakes.length, 3);
+  assert.equal(posts.length, 0);
+  const abort = new AbortController();
+  const stream = await request("cancel", { stream: true }, alice, abort.signal);
+  const peer = [...sockets.clients].at(-1);
+  const closed = once(peer, "close");
+  abort.abort();
+  await stream.body.cancel().catch(() => {});
+  await closed;
+  reject = true;
+  const fallback = await request("fallback");
+  assert.equal(transport(fallback), "http-fallback");
+  assert.equal((await fallback.json()).id, "via_http");
+  assert.deepEqual(posts, [{ body: { model: "demo", input: "fallback" }, authorization: "Bearer service-key" }]);
+  const attempts = handshakes.length;
+  registry.putEndpoint({ ...config, supportsWebSocket: false });
+  assert.equal(transport(await request("http")), "http");
+  assert.equal(handshakes.length, attempts);
+});
 
 test("Responses upgrades use registered endpoints, employee sessions and public model IDs", { timeout: 12000 }, async (t) => {
   const home = await mkdtemp(join(tmpdir(), "valimart-endpoint-ws-"));
@@ -49,7 +171,9 @@ test("Responses upgrades use registered endpoints, employee sessions and public 
       peer.on("message", (wire) => {
         const frame = JSON.parse(wire.toString());
         frames.push(frame);
-        peer.send(JSON.stringify({ type: "response.completed", response: { id: "resp_test", model: frame.model } }));
+        peer.send(JSON.stringify({ type: "response.completed", response: {
+          id: "resp_test", model: frame.model, usage: { input_tokens: 5, output_tokens: 2 },
+        } }));
       });
     });
   });
@@ -139,6 +263,10 @@ test("Responses upgrades use registered endpoints, employee sessions and public 
   assert.equal((await exchange(client, { model: "shared" })).type, "error");
   assert.equal((await exchange(client, { previous_response_id: "resp_test" })).response.model, alias);
   assert.equal(frames.length, 2);
+  const direct = await waitForUsage(home, tenantId, (s) => s.totals.successCount === 2);
+  assert.equal(direct.byModel[0].model, alias);
+  assert.equal(direct.totals.inputTokens, 10);
+  assert.equal(direct.totals.outputTokens, 4);
   await denied(429, `?model=${alias}`);
   const busy = await fetch(gateway.origin + path, {
     method: "POST",
@@ -155,7 +283,7 @@ test("Responses upgrades use registered endpoints, employee sessions and public 
     assert.equal((await closing)[0], status);
   }
   await denied(502, "?model=reject");
-  const pinned = connect("?model=shared");
+  const pinned = connect("", { ...session, "x-valimart-model": "shared" });
   await once(pinned, "open");
   assert.equal(attempts.at(-1).path, "/first/v1/responses");
   assert.equal(attempts.at(-1).headers.authorization, "Bearer first-key");

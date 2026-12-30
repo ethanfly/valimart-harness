@@ -118,7 +118,7 @@ const withGateway = <A, E, R>(run: (origin: string, state: GatewayState) => Effe
           if (url.pathname === "/desk/model-api/v1/models") {
             state.catalogRequests++
             if (state.forceCatalogUnauthorized) return json({ error: { message: "expired" } }, 401)
-            return json(catalog)
+            return json(state.models ? { ...catalog, data: state.models } : catalog)
           }
           if (url.pathname === "/desk/share-config") {
             return json({
@@ -253,6 +253,7 @@ const withGateway = <A, E, R>(run: (origin: string, state: GatewayState) => Effe
   )
 
 type GatewayState = {
+  models?: readonly { id: string; name: string; protocol: string; protocols: string[]; supportsWebSocket?: boolean }[]
   issuedToken?: string
   revoked: boolean
   forceCatalogUnauthorized: boolean
@@ -640,6 +641,30 @@ it.live("rejects implicit and project-defined providers without a matching saved
         expect(yield* providers.available()).toEqual([])
         expect(yield* models.available()).toEqual([])
         expect(yield* models.default()).toBeUndefined()
+      }),
+    ),
+  ),
+)
+
+it.live("selects the socket-capable Responses route only for gateway models that advertise it", () =>
+  withGateway((origin, state) =>
+    withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
+      Effect.gen(function* () {
+        const providers = yield* Provider.Service
+        const models = yield* Model.Service
+        const gateway = Provider.ID.make("valimart")
+        const base = { name: "Responses", protocol: "responses", protocols: ["responses"] }
+        state.models = [{ ...base, id: "team/one", supportsWebSocket: true }, { ...base, id: "two" }]
+        const client = yield* startPlugin
+        yield* eventually(client.status({}), (status) => status.phase === "signed-out")
+        yield* client.login({ account: "alice", password: "right-password" })
+        expect((yield* providers.get(gateway))?.settings?.transport).toBe("websocket")
+        const socket = yield* models.get(gateway, Model.ID.make("team/one"))
+        expect(socket?.package).toBe("@opencode/ai/providers/openai/responses")
+        expect(socket?.headers?.["x-valimart-model"]).toBe("team%2Fone")
+        expect((yield* models.get(gateway, Model.ID.make("two")))?.package).toBe(
+          "@opencode/ai/providers/openai-compatible/responses",
+        )
       }),
     ),
   ),
