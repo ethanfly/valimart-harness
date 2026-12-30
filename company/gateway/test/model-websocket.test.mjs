@@ -7,10 +7,189 @@ import { join } from "node:path";
 import test from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
 import { employeeDirectory } from "../employees.mjs";
+import { modelRegistry } from "../models.mjs";
 import { startGateway } from "../server.mjs";
 
 const path = "/desk/model-api/v1/responses";
 const realtime = "/desk/model-api/v1/realtime";
+
+test("Responses upgrades use registered endpoints, employee sessions and public model IDs", { timeout: 12000 }, async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "valimart-endpoint-ws-"));
+  const tenantId = "custom-ws";
+  const directory = employeeDirectory(join(home, "employees.sqlite"), tenantId);
+  const registry = modelRegistry(directory.db, tenantId);
+  const server = createServer((req, res) => {
+    if (req.url === "/first/v1/responses" && req.method === "POST") {
+      assert.equal(req.headers.authorization, "Bearer first-key");
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ id: "http-response", model: "shared" }));
+    }
+    assert.ok(req.url.endsWith("/v1/models"));
+    res.end(JSON.stringify({ data: [{ id: "shared" }] }));
+  });
+  const sockets = new WebSocketServer({ noServer: true });
+  const attempts = [];
+  const frames = [];
+  const clients = new Set();
+  let gateway;
+  t.after(async () => {
+    for (const client of clients) client.terminate();
+    await gateway?.close();
+    for (const peer of sockets.clients) peer.terminate();
+    sockets.close();
+    await new Promise((done) => server.close(done));
+    directory.close();
+    await rm(home, { recursive: true, force: true });
+  });
+  server.on("upgrade", (req, socket, head) => {
+    attempts.push({ path: req.url, headers: req.headers });
+    if (req.url === "/reject/v1/responses")
+      return socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\nprivate upstream detail");
+    sockets.handleUpgrade(req, socket, head, (peer) => {
+      peer.on("message", (wire) => {
+        const frame = JSON.parse(wire.toString());
+        frames.push(frame);
+        peer.send(JSON.stringify({ type: "response.completed", response: { id: "resp_test", model: frame.model } }));
+      });
+    });
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const first = origin + "/first";
+  const second = origin + "/second";
+  registry.putEndpoint({ endpoint: first, protocols: ["responses"], apiKey: "first-key", supportsWebSocket: true });
+  registry.putEndpoint({
+    endpoint: second + "/v1",
+    protocols: ["responses"],
+    supportsWebSocket: true,
+    apiKey: "overridden-key",
+    headers: { "X-Workspace": "second" },
+  });
+  registry.putEndpoint({ endpoint: origin + "/chat", protocols: ["chat-completions"], models: ["chat"] });
+  registry.putEndpoint({ endpoint: origin + "/reject", protocols: ["responses"], models: ["reject"], supportsWebSocket: true });
+  registry.putEndpoint({ endpoint: origin + "/http", protocols: ["responses"], models: ["http-only"] });
+  registry.modelId(first, "shared");
+  const alias = registry.modelId(second, "shared");
+  assert.notEqual(alias, "shared");
+  const key = join(home, "second.key");
+  await writeFile(key, "second-key");
+  const password = "test-only-custom-password";
+  await directory.provision({ employeeId: "owner", roleId: "test", displayName: "Owner", password });
+  const token = await directory.login("owner", password);
+  gateway = await startGateway({
+    home,
+    tenantId,
+    port: 0,
+    krouterOrigin: origin,
+    settingsAdmin: "owner",
+    modelKeyFiles: { [second]: key },
+    modelCapacity: { concurrent: 2, perEndpoint: 1 },
+  });
+  const session = { "x-valimart-session": token };
+  function connect(query = "", headers = session) {
+    const client = new WebSocket(gateway.origin.replace("http:", "ws:") + path + query, { headers });
+    client.on("error", () => {});
+    clients.add(client);
+    client.once("close", () => clients.delete(client));
+    return client;
+  }
+  async function denied(status, query, headers) {
+    const client = connect(query, headers);
+    const [, response] = await once(client, "unexpected-response");
+    assert.equal(response.statusCode, status);
+    assert.equal(response.headers["content-length"], "0");
+    response.resume();
+    client.terminate();
+  }
+  async function exchange(client, input) {
+    const reply = once(client, "message");
+    client.send(JSON.stringify({ type: "response.create", ...input }));
+    return JSON.parse((await reply)[0].toString());
+  }
+  await denied(403, "", { cookie: `huilima_local=${token}` });
+  await denied(403, "", { cookie: `huilima_local=${token}`, "x-valimart-session": "invalid" });
+  await denied(403, "", { ...session, origin: "https://elsewhere.invalid" });
+  await denied(401, "", { "x-valimart-session": "0".repeat(64) });
+  await denied(400, "", { ...session, "content-length": "1" });
+  await denied(404, "?model=shared&model=chat");
+  await denied(400, "?model=chat");
+  await denied(400, "?model=http-only");
+  assert.equal(attempts.length, 0);
+
+  const client = connect("", {
+    ...session,
+    "content-length": "0",
+    authorization: "Bearer unrelated",
+    cookie: "other=value",
+  });
+  const [upgrade] = await once(client, "upgrade");
+  assert.equal(upgrade.statusCode, 101);
+  assert.equal((await exchange(client, { model: "chat" })).type, "error");
+  assert.equal((await exchange(client, { model: "http-only" })).type, "error");
+  assert.equal(attempts.length, 0);
+  assert.equal((await exchange(client, { model: alias })).response.model, alias);
+  assert.equal(attempts[0].path, "/second/v1/responses");
+  const headers = attempts[0].headers;
+  assert.equal(headers.authorization, "Bearer second-key");
+  assert.equal(headers["x-workspace"], "second");
+  assert.equal(headers["openai-beta"], "responses_websockets=2026-02-06");
+  assert.equal(headers["x-valimart-session"], undefined);
+  assert.equal(headers.cookie, undefined);
+  assert.equal(frames[0].model, "shared");
+  assert.equal((await exchange(client, { model: "shared" })).type, "error");
+  assert.equal((await exchange(client, { previous_response_id: "resp_test" })).response.model, alias);
+  assert.equal(frames.length, 2);
+  await denied(429, `?model=${alias}`);
+  const busy = await fetch(gateway.origin + path, {
+    method: "POST",
+    headers: { ...session, "content-type": "application/json" },
+    body: JSON.stringify({ model: alias }),
+  });
+  assert.equal(busy.status, 429);
+  await busy.body.cancel();
+  for (const [model, status] of [[alias, 1013], ["reject", 1011]]) {
+    const deferred = connect();
+    await once(deferred, "open");
+    const closing = once(deferred, "close");
+    deferred.send(JSON.stringify({ type: "response.create", model }));
+    assert.equal((await closing)[0], status);
+  }
+  await denied(502, "?model=reject");
+  const pinned = connect("?model=shared");
+  await once(pinned, "open");
+  assert.equal(attempts.at(-1).path, "/first/v1/responses");
+  assert.equal(attempts.at(-1).headers.authorization, "Bearer first-key");
+  assert.equal((await exchange(pinned, { model: alias })).type, "error");
+  assert.equal((await exchange(pinned, {})).response.model, "shared");
+  const closed = once(client, "close");
+  registry.putEndpoint({ ...registry.getEndpoint(second), supportsWebSocket: false });
+  client.send(JSON.stringify({ type: "response.create", model: alias }));
+  await closed;
+  assert.equal(frames.length, 3);
+  registry.setEndpointEnabled(origin + "/reject", false);
+  const release = once(pinned, "close");
+  pinned.close();
+  await release;
+  const only = connect();
+  await once(only, "open");
+  assert.equal(attempts.at(-1).path, "/first/v1/responses");
+  assert.equal((await exchange(only, { model: alias })).type, "error");
+  assert.equal((await exchange(only, { model: "shared" })).response.model, "shared");
+  const retired = once(only, "close");
+  registry.putEndpoint({ ...registry.getEndpoint(first), supportsWebSocket: false });
+  only.send(JSON.stringify({ type: "response.create", model: "shared" }));
+  await retired;
+  const previous = attempts.length;
+  await denied(503, "");
+  assert.equal(attempts.length, previous);
+  const http = await fetch(gateway.origin + path, {
+    method: "POST",
+    headers: { ...session, "content-type": "application/json" },
+    body: JSON.stringify({ model: "shared", input: "hello" }),
+  });
+  assert.equal(http.status, 200);
+  assert.equal((await http.json()).id, "http-response");
+});
 
 test(
   "Responses and Realtime sockets isolate employee connections and share capacity",
@@ -311,7 +490,7 @@ test(
     assert.equal(session.protocol, "realtime");
     assert.equal(seen.at(-1).authorization, `Bearer ${upstreamSecret}`);
     assert.equal(seen.at(-1)["sec-websocket-protocol"], undefined);
-    const configure = async (protocol) => {
+    const configure = async (protocol, supportsWebSocket = false) => {
       const response = await fetch(gateway.origin + "/desk/settings", {
         method: "POST",
         redirect: "manual",
@@ -321,6 +500,7 @@ test(
           action: "save-endpoint",
           endpoint: cpaOrigin,
           [`protocol-${protocol}`]: "on",
+          ...(supportsWebSocket && { supportsWebSocket: "on" }),
         }),
       });
       assert.equal(response.status, 303);
@@ -334,6 +514,9 @@ test(
     await handshakeDenied(audioCookie, target, 503);
     assert.equal(seen.length, beforeDenied);
     await configure("responses");
+    await handshakeDenied(peerCookie, path, 503);
+    await handshakeDenied(audioCookie, target, 503);
+    await configure("responses", true);
     const reopened = [connect(peerCookie), connect(audioCookie)];
     await Promise.all(reopened.map((client) => once(client, "open")));
     const shutdown = Promise.all(reopened.map((client) => once(client, "close")));

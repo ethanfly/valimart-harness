@@ -15,6 +15,8 @@ test("model endpoints accept a versioned API base and retain its deployment pref
     "https://models.example.invalid/team",
   );
   assert.equal(endpointRoot("https://models.example.invalid/v1"), "https://models.example.invalid");
+  assert.throws(() => endpointRoot("wss://models.example.invalid/team/v1/responses"));
+  assert.throws(() => endpointRoot("ws://models.example.invalid:8080/v1"));
   assert.equal(
     endpointRoot("http://models.example.invalid:8081/team/v1/images/generations/"),
     "http://models.example.invalid:8081/team",
@@ -31,6 +33,25 @@ async function fixture(t, respond) {
   });
   return `http://127.0.0.1:${server.address().port}`;
 }
+
+test("WebSocket uses the HTTPS base and a migrated CPA can be explicitly switched off", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const endpoint = "https://models.invalid:8443/team";
+  db.exec(`CREATE TABLE model_endpoints (tenant TEXT, endpoint TEXT, protocols TEXT, enabled INTEGER, PRIMARY KEY (tenant,endpoint));
+    INSERT INTO model_endpoints VALUES ('test', '${endpoint}', '["responses"]', 1);`);
+  const registry = modelRegistry(db, "test");
+  registry.importCpaEndpoint(endpoint);
+  assert.equal(registry.getEndpoint(endpoint).supportsWebSocket, true);
+  const catalog = modelRegistryCatalog({ registry, defaultModelStore: defaultModelStore(db, "test") });
+  const dial = await catalog.modelSocketConfig({ kind: "responses" }, undefined, endpoint);
+  assert.equal(dial.url.href, "wss://models.invalid:8443/team/v1/responses");
+  registry.putEndpoint({ ...registry.getEndpoint(endpoint), supportsWebSocket: false });
+  const reopened = modelRegistry(db, "test");
+  reopened.importCpaEndpoint(endpoint);
+  assert.ok(!reopened.getEndpoint(endpoint).supportsWebSocket);
+  await assert.rejects(catalog.modelSocketConfig({ kind: "responses" }, undefined, endpoint));
+});
 
 test("catalog requests share one refresh and failed probes do not publish stale models", async (t) => {
   const db = new DatabaseSync(":memory:");

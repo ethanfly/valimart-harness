@@ -634,5 +634,5 @@ export function createModelApi({
       }
     }
   }
-  return { serveModelApi, admit, drainModelRequests: () => Promise.allSettled(activeRequests) };
+  return { serveModelApi, admit, reserveEndpoint, drainModelRequests: () => Promise.allSettled(activeRequests) };
 }

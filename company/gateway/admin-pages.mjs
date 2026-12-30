@@ -126,13 +126,14 @@ function endpointFields(entry, optional = false) {
   return `${address}<label class="field">API Key<input type="password" name="apiKey" maxlength="2048" autocomplete="new-password" spellcheck="false" placeholder="${entry?.apiKey ? "已保存 · 留空保留现有密钥" : "可选 · 输入服务密钥"}"><small>仅保存在网关，不向员工下发，也不在页面回显。</small></label>
     ${entry?.apiKey ? '<label class="check-field"><input type="checkbox" name="clearApiKey" value="on"><span>清除已保存的 API Key</span></label>' : ""}
     <fieldset><legend>兼容协议 <span class="hint">至少选择一项</span></legend><div class="protocols">${protocols.join("")}</div></fieldset>
+    <div><label class="check-field"><input type="checkbox" name="supportsWebSocket"${entry?.supportsWebSocket ? " checked" : ""}>支持 WebSocket</label><small>需勾选 Responses。沿用当前端点地址、API Key 和自定义请求头。</small></div>
     ${optional || !entry ? `<label class="field">模型列表<textarea name="models" rows="3" spellcheck="false" placeholder="每行一个模型 ID">${e(Array.isArray(entry?.models) ? entry.models.join("\n") : "")}</textarea><small>可稍后拉取或手填。只提供生图接口的端点可直接填入生图模型 ID。</small></label>` : ""}<div class="form-grid">
     <label class="field">自定义请求头<textarea name="headers" rows="3" autocomplete="off" spellcheck="false" placeholder="${Object.keys(entry?.headers ?? {}).length ? "已保存 · 留空保留现有请求头" : "X-Custom-Header: value"}"></textarea><small>每行「名称: 值」。留空保留已有配置；输入后整体替换。${Object.keys(entry?.headers ?? {}).length ? `已保存 ${Object.keys(entry.headers).length} 项，值不回显。` : ""}</small></label>
     ${Object.keys(entry?.headers ?? {}).length ? '<label class="check-field"><input type="checkbox" name="clearHeaders" value="on"><span>清除已保存的请求头</span></label>' : ""}</div>`;
 }
 
 function endpointLabel(entry) {
-  return `<code>${e(entry.endpoint)}</code> <span class="state">${entry.enabled ? "已启用" : "已停用"}</span>`;
+  return `<code>${e(entry.endpoint)}</code> <span class="state">${entry.enabled ? "已启用" : "已停用"}</span>${entry.supportsWebSocket ? ' <span class="badge">WebSocket</span>' : ""}`;
 }
 
 function endpointList(endpoints) {

@@ -5,6 +5,9 @@ const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
 const TTL_MS = 10_000;
 const RETRY_AFTER_MS = 1_000;
 const CHAT_PROTOCOLS = ["chat-completions", "responses", "messages"];
+const SOCKET_RESERVED_HEADERS = new Set([
+  "host", "connection", "upgrade", "content-length", "transfer-encoding", "cookie", "x-valimart-session",
+]);
 const optionalPositiveInt = (value) =>
   Number.isSafeInteger(value) && value > 0 ? value : undefined;
 
@@ -96,18 +99,17 @@ export function modelRegistryCatalog({
     return permitted ? cpaEndpoint : undefined;
   }
 
+  function permitsSocket(entry) {
+    return entry?.enabled && entry.supportsWebSocket && entry.protocols.includes("responses");
+  }
+
   async function credential(file, signal) {
     const key = (await readFile(file, { encoding: "utf8", signal })).trim();
     if (!key) throw new Error("Missing model service key");
     return key;
   }
 
-  async function request(
-    endpoint,
-    path,
-    init,
-    { protocol, messages, probe, authorization, native, authorize, urlRoot = endpoint } = {},
-  ) {
+  async function endpointHeaders(endpoint, init, messages, authorization) {
     const headers = new Headers(init.headers);
     for (const name of ["authorization", "cookie", "x-api-key"]) headers.delete(name);
     // 端点内嵌 key（ZCode 原版式接入，specs/huilima/model-endpoints.md）：
@@ -116,18 +118,25 @@ export function modelRegistryCatalog({
     for (const [name, value] of Object.entries(entryConfig?.headers ?? {}))
       headers.set(name, value);
     const file = endpoint === cpaEndpoint ? cpaKeyFile : keyFiles.get(endpoint);
-    if (authorization) headers.set("authorization", authorization);
-    else {
-      const embeddedKey = endpoint === cpaEndpoint ? "" : (entryConfig?.apiKey ?? "");
-      if (file) {
-        const key = await credential(file, init.signal);
-        headers.set("authorization", `Bearer ${key}`);
-        if (messages) headers.set("x-api-key", key);
-      } else if (embeddedKey) {
-        headers.set("authorization", `Bearer ${embeddedKey}`);
-        if (messages) headers.set("x-api-key", embeddedKey);
-      }
+    if (authorization) {
+      headers.set("authorization", authorization);
+      return headers;
     }
+    const key = file ? await credential(file, init.signal) : entryConfig?.apiKey;
+    if (key) {
+      headers.set("authorization", `Bearer ${key}`);
+      if (messages) headers.set("x-api-key", key);
+    }
+    return headers;
+  }
+
+  async function request(
+    endpoint,
+    path,
+    init,
+    { protocol, messages, probe, authorization, native, authorize, urlRoot = endpoint } = {},
+  ) {
+    const headers = await endpointHeaders(endpoint, init, messages, authorization);
     // CPA 用 Anthropic-Version 选择 Claude 专属目录，注册表探测需要全量目录。
     if (messages && !(probe && endpoint === cpaEndpoint))
       headers.set("anthropic-version", "2023-06-01");
@@ -353,17 +362,44 @@ export function modelRegistryCatalog({
         messages: path === "/v1/messages/count_tokens",
       });
     },
-    async modelSocketConfig(route, signal) {
-      if (!permittedCpaEndpoint("responses")) throw new Error("CPA endpoint unavailable");
-      const authorization = `Bearer ${await credential(cpaKeyFile, signal)}`;
-      if (!permittedCpaEndpoint("responses")) throw new Error("CPA endpoint unavailable");
+    cpaSocketEndpoint() {
+      return cpaEndpoint && permitsSocket(registry.getEndpoint(cpaEndpoint)) ? cpaEndpoint : undefined;
+    },
+    async responsesSocketRoutes(modelId) {
+      const endpoints = registry.listEndpointSnapshots().filter(
+        ({ entry }) => permitsSocket(entry) && entry.models?.length !== 0,
+      );
+      // 仅有 CPA 时保留原生握手，不要求旧部署额外提供 /v1/models。
+      if (!modelId && !endpoints.some(({ entry }) => entry.endpoint !== cpaEndpoint)) return;
+      const revisions = new Map(endpoints.map(({ entry, revision }) => [entry.endpoint, revision]));
+      const { models } = await full.get();
+      const routes = new Map();
+      for (const model of models.values()) {
+        if (modelId && model.id !== modelId) continue;
+        const revision = revisions.get(model.endpoint);
+        if (revision && model.protocols.includes("responses"))
+          routes.set(model.id, { endpoint: model.endpoint, rawId: model.rawId, revision });
+      }
+      return routes;
+    },
+    socketEndpointCurrent(target) {
+      return registry.endpointRevision(target.endpoint) === target.revision;
+    },
+    async modelSocketConfig(route, signal, endpoint) {
+      if (!permitsSocket(registry.getEndpoint(endpoint))) throw new Error("Model endpoint unavailable");
+      const headers = await endpointHeaders(endpoint, { signal });
+      // 握手字段由 ws 生成，不能让端点的 HTTP 自定义头覆盖连接和帧协商。
+      for (const name of [...headers.keys()])
+        if (name.startsWith("sec-websocket-") || SOCKET_RESERVED_HEADERS.has(name)) headers.delete(name);
+      if (route.kind === "responses" && !headers.has("openai-beta"))
+        headers.set("openai-beta", "responses_websockets=2026-02-06");
       const url = new URL(
-        cpaEndpoint +
+        endpoint +
           (route.path ?? (route.kind === "realtime" ? "/v1/realtime" : "/v1/responses")),
       );
       if (route.model) url.searchParams.set("model", route.model);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      return { url, authorization };
+      return { url, headers: Object.fromEntries(headers) };
     },
     async forwardImage(path, init, modelId) {
       const route = await resolveRoute(modelId, "images");

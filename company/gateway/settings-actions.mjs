@@ -26,6 +26,9 @@ function putEndpoint(data, { modelRegistry }, wizardEndpoint) {
   const protocols = [...MODEL_PROTOCOLS].filter((p) => data.get(`protocol-${p}`) === "on");
   if (!protocols.length)
     throw new GatewaySettingsFault(400, "请选择至少一种兼容协议。");
+  const supportsWebSocket = data.get("supportsWebSocket") === "on";
+  if (supportsWebSocket && !protocols.includes("responses"))
+    throw new GatewaySettingsFault(400, "支持 WebSocket 需要同时勾选 Responses 协议。");
   const existing = modelRegistry.getEndpoint(endpoint);
   const previous = wizardEndpoint?.get();
   if (wizardEndpoint && existing && previous?.endpoint !== endpoint)
@@ -72,6 +75,7 @@ function putEndpoint(data, { modelRegistry }, wizardEndpoint) {
   modelRegistry.putEndpoint({
     endpoint: address,
     protocols,
+    supportsWebSocket,
     apiKey,
     headers,
     models,

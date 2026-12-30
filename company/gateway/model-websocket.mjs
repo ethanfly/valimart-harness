@@ -7,8 +7,12 @@ const responsesPath = "/desk/model-api/v1/responses";
 const realtimePath = "/desk/model-api/v1/realtime";
 
 function socketRoute(raw) {
-  if (raw === responsesPath || raw === "/desk/model-api/backend-api/codex/responses")
-    return { kind: "responses" };
+  if (raw === responsesPath) return { kind: "responses", standard: true };
+  if (raw.startsWith(`${responsesPath}?model=`) && !/[&#]/.test(raw)) {
+    const modelId = new URLSearchParams(raw.slice(responsesPath.length)).get("model");
+    if (modelId && modelId.length <= 512) return { kind: "responses", standard: true, modelId };
+  }
+  if (raw === "/desk/model-api/backend-api/codex/responses") return { kind: "responses" };
   if (raw === realtimePath) return { kind: "realtime" };
   const match = /^\/desk\/model-api\/v1\/realtime\?model=([A-Za-z0-9_.-]{1,128})$/.exec(raw);
   if (match) return { kind: "realtime", model: match[1] };
@@ -30,7 +34,7 @@ function validHandshake(req) {
     req.headers.upgrade?.toLowerCase() === "websocket" &&
     req.headers["sec-websocket-version"] === "13" &&
     /^[A-Za-z0-9+/]{21}[AQgw]==$/.test(req.headers["sec-websocket-key"] ?? "") &&
-    !req.headers["content-length"] &&
+    (req.headers["content-length"] === undefined || req.headers["content-length"] === "0") &&
     !req.headers["transfer-encoding"]
   );
 }
@@ -40,13 +44,13 @@ function checkedFrame(data, binary, route, responseIds) {
   try {
     const value = JSON.parse(data.toString("utf8"));
     if (!value || typeof value.type !== "string") return undefined;
-    if (route.kind !== "responses") return JSON.stringify(value);
+    if (route.kind !== "responses") return value;
     if ("conversation" in value || "response" in value) return undefined;
     if (value.previous_response_id && !responseIds.has(value.previous_response_id))
       return undefined;
     if (Array.isArray(value.input) && value.input.some((item) => item?.type === "item_reference"))
       return undefined;
-    return JSON.stringify(value);
+    return value;
   } catch {
     return undefined;
   }
@@ -56,9 +60,11 @@ export function createModelSockets({
   origin,
   principal,
   sessionToken,
+  hasExplicitEmployeeSession,
   secrets,
   catalog,
   admit,
+  reserveEndpoint,
   resourceOwners,
 }) {
   const gateway = new URL(origin);
@@ -82,12 +88,12 @@ export function createModelSockets({
     const route = socketRoute(req.url);
     if (!route) return reject(socket, 404);
     if (req.headers.host !== gateway.host || !validHandshake(req)) return reject(socket, 400);
-    if (req.headers.origin !== gateway.origin) return reject(socket, 403);
+    const native = req.headers.origin === undefined && hasExplicitEmployeeSession(req);
+    if (!native && req.headers.origin !== gateway.origin) return reject(socket, 403);
     const token = sessionToken(req);
     const employee = principal(token)?.employeeId;
     if (!employee) return reject(socket, 401);
-    const endpoint = catalog?.permittedCpaEndpoint?.("responses");
-    if (!endpoint || closed) return reject(socket, 503);
+    if (!catalog || closed) return reject(socket, 503);
     const protocol = req.headers["sec-websocket-protocol"];
     let authorization;
     if (protocol) {
@@ -103,18 +109,26 @@ export function createModelSockets({
     }
     const ownsCall = () => !route.id || resourceOwners?.owns("realtime", route.id, employee);
     if (!ownsCall()) return reject(socket, 404);
-    const release = admit(employee, endpoint);
+    const release = admit(employee);
     if (!release) return reject(socket, 429);
     let upstream,
       client,
+      routes,
+      target,
+      modelId = route.modelId,
+      releaseEndpoint,
+      firstMessage,
       finished = false;
+    const responseIds = new Set();
     const abort = new AbortController();
     const lifetime = setTimeout(() => stop(), maxDuration);
     lifetime.unref();
-    const authorized = () =>
-      principal(token)?.employeeId === employee &&
-      ownsCall() &&
-      catalog.permittedCpaEndpoint("responses") === endpoint;
+    function authorized() {
+      if (finished || principal(token)?.employeeId !== employee || !ownsCall()) return false;
+      if (!target) return true;
+      if (target.revision) return catalog.socketEndpointCurrent(target);
+      return catalog.cpaSocketEndpoint() === target.endpoint;
+    }
     const connection = { authorized, stop };
     active.add(connection);
     socket.on("error", stop);
@@ -124,21 +138,50 @@ export function createModelSockets({
       finished = true;
       active.delete(connection);
       clearTimeout(lifetime);
+      clearTimeout(firstMessage);
       abort.abort();
+      releaseEndpoint?.();
       release();
       upstream?.terminate();
-      if (client) client.terminate();
-      else if (Number.isInteger(status)) reject(socket, status);
-      else socket.destroy();
+      if (!client) return Number.isInteger(status) ? reject(socket, status) : socket.destroy();
+      if (!Number.isInteger(status) || client.readyState !== WebSocket.OPEN) return client.terminate();
+      client.close(status === 429 ? 1013 : status === 502 ? 1011 : 1008);
     }
     try {
-      const dial = await catalog.modelSocketConfig(route, abort.signal);
+      if (route.standard) routes = await catalog.responsesSocketRoutes(modelId);
       if (finished) return;
+      if (!routes) {
+        const endpoint = catalog.cpaSocketEndpoint();
+        if (!endpoint) return stop(503);
+        target = { endpoint };
+      } else {
+        if (!routes.size) return stop(modelId ? 400 : 503);
+        const first = routes.values().next().value;
+        // Responses 客户端通常到首帧才给出模型。只有一个候选端点时先验证上游握手。
+        if (routes.values().some((entry) => entry.endpoint !== first.endpoint)) {
+          if (!authorized()) return stop(401);
+          firstMessage = setTimeout(() => stop(408), 10_000);
+          firstMessage.unref();
+          return accept();
+        }
+        target = first;
+      }
+      await connect();
+    } catch {
+      stop(502);
+    }
+
+    async function connect(initial) {
+      if (!authorized()) return stop(401);
+      releaseEndpoint = reserveEndpoint(target.endpoint);
+      if (!releaseEndpoint) return stop(429);
+      const dial = await catalog.modelSocketConfig(route, abort.signal, target.endpoint);
       if (!authorized()) return stop(401);
       upstream = new WebSocket(dial.url, {
         headers: {
-          Authorization: authorization ?? dial.authorization,
-          "X-Client-Request-Id": randomUUID(),
+          ...dial.headers,
+          ...(authorization && { authorization }),
+          "x-client-request-id": randomUUID(),
         },
         followRedirects: false,
         perMessageDeflate: false,
@@ -151,62 +194,86 @@ export function createModelSockets({
         else stop(502);
       });
       upstream.once("open", () => {
-        if (finished) return;
         if (!authorized()) return stop(401);
-        sockets.handleUpgrade(req, socket, head, (connected) => {
-          client = connected;
-          const responseIds = new Set();
-          client.on("error", stop);
-          client.once("close", () => stop());
-          client.on("message", (data, binary) => {
-            if (!authorized() || upstream.readyState !== WebSocket.OPEN) return stop();
-            const frame = checkedFrame(data, binary, route, responseIds);
-            if (frame === undefined) {
-              if (client.bufferedAmount > maxMessage) return stop();
-              client.send(
-                JSON.stringify({
-                  type: "error",
-                  error: {
-                    code: "invalid_request",
-                    message: "该请求引用的状态不属于当前模型连接，或请求格式无效。",
-                  },
-                }),
-              );
-              return;
-            }
-            if (upstream.bufferedAmount + Buffer.byteLength(frame) > maxMessage) return stop();
-            upstream.send(frame);
-          });
-          upstream.on("message", (data, binary) => {
-            if (
-              !authorized() ||
-              client.readyState !== WebSocket.OPEN ||
-              client.bufferedAmount + data.length > maxMessage
-            )
-              return stop();
-            if (!binary && route.kind === "responses") {
-              try {
-                const frame = JSON.parse(data.toString("utf8"));
-                const id = frame.response?.id;
-                if (
-                  frame.type === "response.completed" &&
-                  typeof id === "string" &&
-                  id.length <= 512
-                ) {
-                  if (responseIds.size >= 256)
-                    responseIds.delete(responseIds.values().next().value);
-                  responseIds.add(id);
-                }
-              } catch {
-                return stop();
-              }
-            }
-            client.send(data, { binary });
-          });
-        });
+        upstream.on("message", receive);
+        if (!client) return accept();
+        upstream.send(initial);
       });
-    } catch {
-      stop(502);
+    }
+
+    function accept() {
+      sockets.handleUpgrade(req, socket, head, (connected) => {
+        client = connected;
+        client.on("error", stop);
+        client.once("close", () => stop());
+        client.on("message", send);
+      });
+    }
+
+    function invalid() {
+      if (client.bufferedAmount > maxMessage) return stop();
+      client.send(
+        JSON.stringify({
+          type: "error",
+          error: {
+            code: "invalid_request",
+            message: "该请求引用的模型或状态不属于当前连接，或请求格式无效。",
+          },
+        }),
+      );
+    }
+
+    function send(data, binary) {
+      if (!authorized()) return stop();
+      const frame = checkedFrame(data, binary, route, responseIds);
+      if (!frame) return invalid();
+      if (routes || target?.revision) {
+        if (frame.type !== "response.create") return invalid();
+        const id = frame.model ?? modelId;
+        const selected = routes ? routes.get(id) : target;
+        if (!selected || (modelId && id !== modelId)) return invalid();
+        modelId = id;
+        target = selected;
+        routes = undefined;
+        frame.model = selected.rawId;
+      }
+      let wire;
+      try {
+        wire = JSON.stringify(frame);
+      } catch {
+        return invalid();
+      }
+      if ((upstream?.bufferedAmount ?? 0) + Buffer.byteLength(wire) > maxMessage) return stop();
+      if (firstMessage) {
+        clearTimeout(firstMessage);
+        firstMessage = undefined;
+        void connect(wire).catch(() => stop(502));
+        return;
+      }
+      if (upstream?.readyState !== WebSocket.OPEN) return invalid();
+      upstream.send(wire);
+    }
+
+    function receive(data, binary) {
+      if (!authorized() || client.readyState !== WebSocket.OPEN || client.bufferedAmount + data.length > maxMessage)
+        return stop();
+      if (!binary && route.kind === "responses") {
+        try {
+          const frame = JSON.parse(data.toString("utf8"));
+          const id = frame.response?.id;
+          if (frame.type === "response.completed" && typeof id === "string" && id.length <= 512) {
+            if (responseIds.size >= 256) responseIds.delete(responseIds.values().next().value);
+            responseIds.add(id);
+          }
+          if (target.revision && frame.response?.model && modelId) {
+            frame.response.model = modelId;
+            return client.send(JSON.stringify(frame));
+          }
+        } catch {
+          return stop();
+        }
+      }
+      client.send(data, { binary });
     }
   }
   return {

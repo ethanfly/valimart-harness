@@ -108,6 +108,16 @@
 
 CPA 是可选外部集成，不是普通模型端点的依赖，也不随网关包捆绑部署。通过 `HUILIMA_CPA_MANAGEMENT_KEY_FILE` 绑定独立的 CPA 管理密钥，并设置网关管理员，即可从管理台的「模型管理」登记 CPA 自定义端点和授权订阅。密钥与供应商回调只交给对应的服务端。完整设置与部署变量见 [CPA 部署](../models/README.md)。
 
+### Responses WebSocket
+
+在「模型服务 → 连接设置」中勾选 **Responses** 和 **支持 WebSocket**，保存端点即可。网关沿用端点的 HTTP/HTTPS Base URL、API Key、自定义请求头和并发名额，自动将 HTTPS 转为 WSS、HTTP 转为 WS。例如 `https://models.example.org/team/v1` 对应 `wss://models.example.org/team/v1/responses`。上游需支持 `GET /v1/models` 和 Responses WebSocket 握手。
+
+普通端点默认关闭 WebSocket，已接入的 CPA 保留原有长连接能力。取消勾选后，网关停止该端点的 WebSocket 连接，HTTP 和 SSE 继续可用。
+
+- 客户端连接 `wss://网关主机/desk/model-api/v1/responses`。原生客户端用 `X-Valimart-Session` 传员工会话，可省略 `Origin`。浏览器使用同源 Cookie；请求中若有 `Origin`，必须匹配网关源。反向代理须支持 HTTP/1.1 Upgrade，保留 `Host`、`Upgrade` 和 `Connection` 握手头。
+- 首条消息示例：`{"type":"response.create","model":"公开模型ID","input":"你好"}`。也可在握手时传 `?model=URL编码后的公开模型ID`。连接绑定该模型，切换模型需重新连接。`previous_response_id` 只接受本连接已完成的响应 ID。
+- 能确定唯一上游时，网关等上游握手成功后返回 `101`。有多个候选端点且未指定模型时，网关先返回 `101`，在 10 秒内收到有效首帧后连接相应上游。此时端点满载以 `1013` 关闭，上游握手失败以 `1011` 关闭。Realtime 和 Codex 专用路径仍需配置 CPA。
+
 ### 模型并发
 
 | 启动变量                                    | 默认值                       | 限制对象            |

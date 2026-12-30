@@ -54,8 +54,7 @@ function sessionCookieName(origin) {
   return new URL(origin).protocol === "https:" ? "__Host-huilima" : "huilima_local";
 }
 export function employeeSessionToken(req, origin) {
-  const explicit = req.headers["x-valimart-session"];
-  if (typeof explicit === "string" && /^[a-f\d]{64}$/i.test(explicit)) return explicit.toLowerCase();
+  if (hasExplicitEmployeeSession(req)) return req.headers["x-valimart-session"].toLowerCase();
   const name = sessionCookieName(origin);
   return (req.headers.cookie ?? "")
     .split(";")
@@ -63,7 +62,7 @@ export function employeeSessionToken(req, origin) {
     .find((value) => value.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 }
-const hasExplicitEmployeeSession = (req) => {
+export const hasExplicitEmployeeSession = (req) => {
   const value = req.headers["x-valimart-session"];
   return typeof value === "string" && /^[a-f\d]{64}$/i.test(value);
 };

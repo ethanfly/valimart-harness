@@ -469,6 +469,7 @@ export function modelSettings(endpoints, directory) {
     <label>端点根地址<input type="url" required name="endpoint" maxlength="512" placeholder="https://models.example.internal"${entry ? ` value="${e(entry.endpoint)}" readonly` : ""}></label>
     <fieldset class="protocols"><legend>兼容协议（至少一项）</legend>
       ${[...MODEL_PROTOCOLS].map((p) => `<label><input type="checkbox" name="protocol-${p}"${entry?.protocols.includes(p) ? " checked" : ""}>${p}</label>`).join("")}
+      <label><input type="checkbox" name="supportsWebSocket"${entry?.supportsWebSocket ? " checked" : ""}>支持 WebSocket（需勾选 Responses，沿用端点地址）</label>
     </fieldset>
     <button>${entry ? "保存兼容协议" : "添加端点"}</button>
   </form>`;

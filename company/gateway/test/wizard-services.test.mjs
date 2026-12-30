@@ -109,8 +109,11 @@ test("back, edit, clear and skip own exactly one newly registered endpoint acros
   assert.equal(directory.taskChannel(), "zentao");
   assert.equal((await editor()).elements.endpoint.value, first);
   assert.equal(registry.getEndpoint(corrected), undefined);
+  await save({ ...settings(corrected, "responses"), supportsWebSocket: "on" });
+  await restart();
+  assert.equal((await editor()).elements.supportsWebSocket.checked, true);
   await save(settings(corrected, "responses"));
-  await save(settings(corrected, "responses"));
+  assert.equal((await editor()).elements.supportsWebSocket.checked, false);
   assert.deepEqual(
     registry.listEndpoints().map((row) => row.endpoint),
     [corrected, deployed],

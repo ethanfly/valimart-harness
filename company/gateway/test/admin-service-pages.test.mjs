@@ -259,6 +259,29 @@ test("service POSTs preserve hidden credentials and reject wrong service or fore
   assert.equal(registry.getEndpoint("https://models.invalid").apiKey, "");
 });
 
+test("the endpoint WebSocket checkbox uses the saved base URL and requires Responses", async (t) => {
+  const { request, cookie, registry } = await fixture(t);
+  const path = "/admin/settings/endpoints";
+  const endpoint = "https://models.invalid";
+  const original = registry.getEndpoint(endpoint);
+  const fields = { mode: "model", action: "save-endpoint", endpoint, "protocol-responses": "on" };
+  const checkbox = async () => {
+    const page = new JSDOM(await (await request(path, undefined, cookie)).text()).window.document;
+    assert.equal(page.querySelector('.add-resource [name="supportsWebSocket"]').checked, false);
+    return page.querySelector('.connection-settings [name="supportsWebSocket"]').checked;
+  };
+  assert.equal(await checkbox(), false);
+  const invalid = { ...fields, supportsWebSocket: "on", "protocol-responses": "", "protocol-messages": "on" };
+  assert.equal((await request(path, invalid, cookie)).status, 400);
+  assert.deepEqual(registry.getEndpoint(endpoint), original);
+  assert.equal((await request(path, { ...fields, supportsWebSocket: "on" }, cookie)).status, 303);
+  assert.equal(await checkbox(), true);
+  assert.deepEqual(registry.getEndpoint(endpoint), { ...original, supportsWebSocket: true });
+  assert.equal((await request(path, fields, cookie)).status, 303);
+  assert.equal(await checkbox(), false);
+  assert.deepEqual(registry.getEndpoint(endpoint), original);
+});
+
 test("per-model form validates reasoning, persists token bounds and preserves options on endpoint edits", async (t) => {
   const { request, cookie, registry } = await fixture(t);
   const options = {

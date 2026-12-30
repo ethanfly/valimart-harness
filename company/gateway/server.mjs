@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 import { startGatewayDiscovery } from "./discovery.mjs";
 import { employeeDirectory } from "./employees.mjs";
 import { acquireGatewayOwnership } from "./ownership.mjs";
-import { employeeSessionToken, portalHandler, publicOrigin } from "./handler.mjs";
+import { employeeSessionToken, hasExplicitEmployeeSession, portalHandler, publicOrigin } from "./handler.mjs";
 import { bankFor, companyMemory } from "./memory/memory.mjs";
 import { embeddedKRouter } from "./memory/embedded.mjs";
 import { createAutomaticMemory } from "./memory/automatic.mjs";
@@ -64,7 +64,7 @@ export async function startGateway(
     throw new Error("Invalid gateway configuration");
   if (typeof standby !== "boolean" || (standby && port === 0))
     throw new Error("Gateway standby requires a fixed port");
-  const { serveModelApi, admit, drainModelRequests } = createModelApi(modelCapacity);
+  const { serveModelApi, admit, reserveEndpoint, drainModelRequests } = createModelApi(modelCapacity);
   const configuredOrigin = origin == null ? undefined : publicOrigin(origin);
   const additionalOrigin = httpOrigin == null ? undefined : publicOrigin(httpOrigin);
   if (additionalOrigin && (configuredOrigin?.protocol !== "https:" || additionalOrigin.protocol !== "http:"))
@@ -343,6 +343,8 @@ export async function startGateway(
         origin: address.origin,
         catalog,
         admit,
+        reserveEndpoint,
+        hasExplicitEmployeeSession,
         resourceOwners,
         secrets,
         sessionToken: (req) => employeeSessionToken(req, address.origin),

@@ -33,7 +33,7 @@ function createTables(db) {
     tenant TEXT NOT NULL, endpoint TEXT NOT NULL, protocols TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     api_key TEXT NOT NULL DEFAULT '', headers TEXT NOT NULL DEFAULT '{}', models TEXT NOT NULL DEFAULT 'null',
-    model_options TEXT NOT NULL DEFAULT '{}', revision TEXT NOT NULL DEFAULT '',
+    model_options TEXT NOT NULL DEFAULT '{}', revision TEXT NOT NULL DEFAULT '', supports_websocket INTEGER,
     PRIMARY KEY (tenant, endpoint)
   );`;
   db.exec("BEGIN IMMEDIATE");
@@ -56,6 +56,10 @@ function createTables(db) {
         .prepare("PRAGMA table_info(model_endpoints)")
         .all()
         .map((c) => c.name);
+      if (!existing.includes("supports_websocket")) {
+        db.exec(`ALTER TABLE model_endpoints ADD COLUMN supports_websocket INTEGER;
+          DROP TRIGGER IF EXISTS model_endpoints_revision_update;`);
+      }
       for (const [name, ddl] of [
         ["revision", "ALTER TABLE model_endpoints ADD COLUMN revision TEXT NOT NULL DEFAULT ''"],
         ["api_key", "ALTER TABLE model_endpoints ADD COLUMN api_key TEXT NOT NULL DEFAULT ''"],
@@ -76,7 +80,7 @@ function createTables(db) {
       UPDATE model_endpoints SET revision=lower(hex(randomblob(16))) WHERE tenant=NEW.tenant AND endpoint=NEW.endpoint;
     END;
     CREATE TRIGGER IF NOT EXISTS model_endpoints_revision_update
-    AFTER UPDATE OF tenant,endpoint,protocols,enabled,api_key,headers,models,model_options ON model_endpoints
+    AFTER UPDATE OF tenant,endpoint,protocols,enabled,api_key,headers,models,model_options,supports_websocket ON model_endpoints
     BEGIN
       UPDATE model_endpoints SET revision=lower(hex(randomblob(16))) WHERE tenant=NEW.tenant AND endpoint=NEW.endpoint;
     END;
@@ -97,13 +101,13 @@ function createTables(db) {
 export function modelRegistry(db, tenantId) {
   createTables(db);
   const put =
-    db.prepare(`INSERT INTO model_endpoints (tenant,endpoint,protocols,api_key,headers,models,model_options) VALUES (?,?,?,?,?,?,?)
-    ON CONFLICT(tenant,endpoint) DO UPDATE SET protocols=excluded.protocols,api_key=excluded.api_key,headers=excluded.headers,models=excluded.models,model_options=excluded.model_options`);
+    db.prepare(`INSERT INTO model_endpoints (tenant,endpoint,protocols,api_key,headers,models,model_options,supports_websocket) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(tenant,endpoint) DO UPDATE SET protocols=excluded.protocols,api_key=excluded.api_key,headers=excluded.headers,models=excluded.models,model_options=excluded.model_options,supports_websocket=excluded.supports_websocket`);
   const remove = db.prepare("DELETE FROM model_endpoints WHERE tenant=? AND endpoint=?");
   const setEnabled = db.prepare(
     "UPDATE model_endpoints SET enabled=? WHERE tenant=? AND endpoint=?",
   );
-  const fields = "endpoint,protocols,enabled,api_key,headers,models,model_options";
+  const fields = "endpoint,protocols,enabled,api_key,headers,models,model_options,supports_websocket";
   const list = db.prepare(`SELECT ${fields} FROM model_endpoints WHERE tenant=? ORDER BY endpoint`);
   const snapshots = db.prepare(
     `SELECT ${fields},revision FROM model_endpoints WHERE tenant=? ORDER BY endpoint`,
@@ -111,6 +115,7 @@ export function modelRegistry(db, tenantId) {
   const find = db.prepare(
     `SELECT ${fields},revision FROM model_endpoints WHERE tenant=? AND endpoint=?`,
   );
+  const revision = db.prepare("SELECT revision FROM model_endpoints WHERE tenant=? AND endpoint=?");
   const updateModels = db.prepare(
     "UPDATE model_endpoints SET models=? WHERE tenant=? AND endpoint=? AND revision=?",
   );
@@ -127,6 +132,7 @@ export function modelRegistry(db, tenantId) {
       endpoint: row.endpoint,
       protocols: JSON.parse(row.protocols),
       enabled: row.enabled === 1,
+      ...(row.supports_websocket === 1 ? { supportsWebSocket: true } : {}),
       apiKey: row.api_key || "",
       headers: JSON.parse(row.headers || "{}"),
       models: row.models === "null" ? null : JSON.parse(row.models),
@@ -143,6 +149,7 @@ export function modelRegistry(db, tenantId) {
     headers = {},
     models = null,
     modelOptions = {},
+    supportsWebSocket = false,
   ) => {
     if (!find.get(tenantId, root) && countEndpoints() >= MAX_ENDPOINTS) {
       throw new Error("Too many model endpoints");
@@ -155,6 +162,7 @@ export function modelRegistry(db, tenantId) {
       JSON.stringify(headers ?? {}),
       JSON.stringify(models ?? null),
       JSON.stringify(modelOptions),
+      supportsWebSocket ? 1 : 0,
     );
   };
   return {
@@ -163,6 +171,7 @@ export function modelRegistry(db, tenantId) {
     // 管理表单按行读取版本会重复解析配置，还可能把旧配置和新版本配对。一次查询同时取得两者。
     listEndpointSnapshots: () => snapshots.all(tenantId).map(snapshot),
     getEndpoint: (endpoint) => parse(find.get(tenantId, endpoint)),
+    endpointRevision: (endpoint) => revision.get(tenantId, endpoint)?.revision,
     getEndpointSnapshot(endpoint) {
       const row = find.get(tenantId, endpointRoot(endpoint));
       return row ? snapshot(row) : undefined;
@@ -176,7 +185,7 @@ export function modelRegistry(db, tenantId) {
           .changes === 1
       );
     },
-    putEndpoint({ endpoint, protocols, apiKey = "", headers = {}, models = null, modelOptions }) {
+    putEndpoint({ endpoint, protocols, apiKey = "", headers = {}, models = null, modelOptions, supportsWebSocket }) {
       const root = endpointRoot(endpoint);
       if (
         !Array.isArray(protocols) ||
@@ -195,10 +204,9 @@ export function modelRegistry(db, tenantId) {
       if (headers === null || typeof headers !== "object" || Array.isArray(headers))
         throw new Error("Invalid endpoint headers");
       // 编辑 key/协议等字段时，未提交模型选项必须保留；只允许显式 {} 清空。
+      const existing = parse(find.get(tenantId, root));
       const options = normalizeModelOptions(
-        modelOptions === undefined
-          ? (parse(find.get(tenantId, root))?.modelOptions ?? {})
-          : modelOptions,
+        modelOptions === undefined ? (existing?.modelOptions ?? {}) : modelOptions,
         protocols,
       );
       putEndpoint(
@@ -213,14 +221,19 @@ export function modelRegistry(db, tenantId) {
         ),
         models,
         options,
+        protocols.includes("responses") && (supportsWebSocket ?? existing?.supportsWebSocket) === true,
       );
     },
     importCpaEndpoint(endpoint) {
       db.exec("BEGIN IMMEDIATE");
       try {
         if (importOnce.run(tenantId, endpoint).changes && !find.get(tenantId, endpoint)) {
-          putEndpoint(endpoint, [...MODEL_PROTOCOLS].sort(), "", {}, null);
+          putEndpoint(endpoint, [...MODEL_PROTOCOLS].sort(), "", {}, null, {}, true);
         }
+        // 旧版仅 CPA 支持长连接。只迁移尚未配置过此开关的旧行，保留管理员显式关闭的选择。
+        db.prepare(`UPDATE model_endpoints SET supports_websocket=1
+          WHERE tenant=? AND endpoint=? AND supports_websocket IS NULL
+          AND EXISTS (SELECT 1 FROM json_each(protocols) WHERE value='responses')`).run(tenantId, endpoint);
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
