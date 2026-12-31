@@ -17,6 +17,7 @@ import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
 import { SessionMessage } from "@opencode/core/session/message"
 import { Tool } from "@opencode/core/tool"
+import { ImageGenerateTool } from "@opencode/core/tool/plugin/image-generate"
 import { WebSearch } from "@opencode/core/websearch"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { Valimart } from "@opencode/schema/valimart"
@@ -641,6 +642,28 @@ it.live("rejects implicit and project-defined providers without a matching saved
         expect(yield* providers.available()).toEqual([])
         expect(yield* models.available()).toEqual([])
         expect(yield* models.default()).toBeUndefined()
+      }),
+    ),
+  ),
+)
+
+it.live("uses the gateway's preferred image order after login and model refresh", () =>
+  withGateway((origin, state) =>
+    withEnv({ VALIMART_GATEWAY_ORIGIN: origin }, () =>
+      Effect.gen(function* () {
+        const models = yield* Model.Service
+        const gpt = { id: "vm-d43", name: "GPT Image", protocol: "images", protocols: ["images"] }
+        const qwen = { ...gpt, id: "vm-025", name: "Qwen Image" }
+        state.models = [gpt, qwen, catalog.data[0]]
+        const client = yield* startPlugin
+        yield* eventually(client.status({}), (status) => status.phase === "signed-out")
+        yield* client.login({ account: "alice", password: "right-password" })
+        const input = { providerID: "valimart", images: false }
+        expect(ImageGenerateTool.defaultModel(yield* models.available(["image"]), input)?.id).toBe(Model.ID.make(gpt.id))
+        state.models = [qwen, gpt, catalog.data[0]]
+        yield* client.models({})
+        expect(ImageGenerateTool.defaultModel(yield* models.available(["image"]), input)?.id).toBe(Model.ID.make(qwen.id))
+        expect((yield* models.default())?.id).toBe(Model.ID.make("chat-1"))
       }),
     ),
   ),

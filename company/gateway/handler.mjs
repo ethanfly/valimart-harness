@@ -500,6 +500,7 @@ export function portalHandler({
           url,
           origin: u.origin,
           catalog,
+          toolSettings: tools.settings,
           modelUsage,
           resourceOwners,
           secrets,

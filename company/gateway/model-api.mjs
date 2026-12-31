@@ -153,6 +153,7 @@ export function createModelApi({
     url,
     origin,
     catalog,
+    toolSettings,
     principal,
     resourceOwners,
     secrets,
@@ -302,9 +303,19 @@ export function createModelApi({
         const directory = await catalog.entries(chatView ? "chat" : undefined);
         if (res.destroyed) return;
         if (!admitted()) return fail(401, "请重新登录公司网关。");
+        const data = directory.models.map((m) => ({ ...m, object: "model" }));
+        // 客户端未指定模型时取首个生图条目。仅调整员工目录，保留显式请求的模型 ID。
+        const preferred = !chatView && toolSettings?.().imageModel;
+        if (preferred) {
+          const selected = data.findIndex((m) => m.protocol === "images" && m.id === preferred);
+          if (selected > 0) {
+            const first = data.findIndex((m) => m.protocol === "images");
+            if (selected !== first) data.splice(first, 0, ...data.splice(selected, 1));
+          }
+        }
         return json(200, {
           object: "list",
-          data: directory.models.map((m) => ({ ...m, object: "model" })),
+          data,
           default: directory.default,
           status: directory.unavailable ? "degraded" : "ready",
         });

@@ -22,21 +22,55 @@ function validId(id) {
   );
 }
 
-async function readCatalog(response, field, maxBytes = MAX_CATALOG_BYTES) {
+async function readJson(response, maxBytes) {
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new Error("Endpoint catalog unavailable");
+    throw new Error("Endpoint response unavailable");
   }
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
     bytes += chunk.byteLength;
-    if (bytes > maxBytes) throw new Error("Invalid endpoint catalog size");
+    if (bytes > maxBytes) throw new Error("Invalid endpoint response size");
     chunks.push(chunk);
   }
-  const entries = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"))?.[field];
+  return JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
+}
+
+async function readCatalog(response, field, maxBytes = MAX_CATALOG_BYTES) {
+  const entries = (await readJson(response, maxBytes))?.[field];
   if (!Array.isArray(entries) || entries.length > 4096) throw new Error("Invalid endpoint catalog");
   return entries;
+}
+
+function qwenImageUrl(route) {
+  if (!/^qwen-image-3\.0(?:-pro)?$/.test(route.rawId)) return;
+  const endpoint = new URL(route.endpoint);
+  const nativePath = "/multimodal-generation/generation";
+  // 管理员填写的完整原生地址保留私有前缀；仅百炼公共根地址需要补全路径。
+  if (endpoint.pathname.endsWith(nativePath)) return route.endpoint;
+  if (endpoint.protocol === "https:" && !endpoint.port &&
+      ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(endpoint.hostname) &&
+      ["/", "/compatible-mode"].includes(endpoint.pathname))
+    return endpoint.origin + "/api/v1/services/aigc" + nativePath;
+}
+
+async function qwenImageResponse(response) {
+  if (!response.ok) return response;
+  if (response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
+    await response.body?.cancel();
+    throw new Error("Unexpected Qwen image response");
+  }
+  const { output } = await readJson(response, 32 * 1024 * 1024);
+  const choices = output?.choices;
+  const content = choices?.[0]?.message?.content;
+  const image = content?.[0]?.image;
+  const prefix = "data:image/png;base64,";
+  if (!Array.isArray(choices) || choices.length !== 1 || choices[0]?.finish_reason !== "stop" ||
+      !Array.isArray(content) || content.length !== 1 || typeof image !== "string" ||
+      !image.startsWith(prefix) || image.length === prefix.length)
+    throw new Error("Missing Qwen image result");
+  return Response.json({ data: [{ b64_json: image.slice(prefix.length) }] });
 }
 
 function directoryCache(load, clock, ttl) {
@@ -283,6 +317,20 @@ export function modelRegistryCatalog({
   async function forward(route, path, init = {}, authorize, context) {
     const protocol = MODEL_PROTOCOL_BY_PATH.get(path);
     if (!protocol || !route.protocols.includes(protocol)) throw new Error("Invalid model protocol");
+    const imageUrl = protocol === "images" && qwenImageUrl(route);
+    if (imageUrl) {
+      const payload = JSON.parse(init.body);
+      const size = !payload.size || payload.size === "auto" ? "1024*1024" : String(payload.size).replace("x", "*");
+      const response = await request(route.endpoint, "", {
+        ...init,
+        body: JSON.stringify({
+          model: route.rawId,
+          input: { messages: [{ role: "user", content: [{ text: payload.prompt }] }] },
+          parameters: { n: 1, size, response_format: "b64_json", prompt_extend: false, enable_thinking: false },
+        }),
+      }, { protocol, authorize, urlRoot: imageUrl });
+      return qwenImageResponse(response);
+    }
     if (protocol === "responses") {
       const snapshot = registry.getEndpointSnapshot(route.endpoint);
       if (permitsSocket(snapshot?.entry)) {
@@ -427,24 +475,6 @@ export function modelRegistryCatalog({
       const route = await resolveRoute(modelId, "images");
       if (!route) throw new Error("Image model is unavailable");
       const payload = JSON.parse(init.body);
-      const endpoint = new URL(route.endpoint);
-      // 部署时可能配置了完整的原生生成路径，追加兼容接口后缀会导致上游 404、网关 502。
-      // 只有百炼公共根地址需要改写路径，私有前缀和凭据均保留在管理员选定的端点。
-      const nativePath = "/multimodal-generation/generation";
-      const complete = endpoint.pathname.replace(/\/+$/, "").endsWith(nativePath);
-      const publicRoot = endpoint.protocol === "https:" && !endpoint.port &&
-        ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(endpoint.hostname) &&
-        ["/", "/compatible-mode"].includes(endpoint.pathname);
-      if ((complete || publicRoot) && /^qwen-image-3\.0(?:-pro)?$/.test(route.rawId)) {
-        return request(route.endpoint, complete ? "" : "/api/v1/services/aigc" + nativePath, {
-          ...init,
-          body: JSON.stringify({
-            model: route.rawId,
-            input: { messages: [{ role: "user", content: [{ text: payload.prompt }] }] },
-            parameters: { n: 1, size: "1024*1024", response_format: "b64_json", prompt_extend: false, enable_thinking: false },
-          }),
-        }, { protocol: "images", urlRoot: complete ? route.endpoint : endpoint.origin });
-      }
       return forward(route, path, {
         ...init,
         body: JSON.stringify({ ...payload, model: route.rawId }),

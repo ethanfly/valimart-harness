@@ -52,15 +52,8 @@ async function generatePng(catalog, model, prompt, signal) {
     },
     model,
   );
-  const { data, output } = await boundedJson(response, 8 * 1024 * 1024);
-  const native = output?.choices;
-  const content = native?.[0]?.message?.content;
-  const image = content?.[0]?.image;
-  const prefix = "data:image/png;base64,";
-  const encoded = Array.isArray(data) && data.length === 1 ? data[0]?.b64_json :
-    Array.isArray(native) && native.length === 1 && native[0]?.finish_reason === "stop" &&
-    Array.isArray(content) && content.length === 1 && typeof image === "string" && image.startsWith(prefix)
-      ? image.slice(prefix.length) : undefined;
+  const { data } = await boundedJson(response, 8 * 1024 * 1024);
+  const encoded = Array.isArray(data) && data.length === 1 ? data[0]?.b64_json : undefined;
   if (typeof encoded !== "string")
     throw new Error("Missing PNG result");
   const png = Buffer.from(encoded, "base64");

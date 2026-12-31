@@ -145,9 +145,10 @@ test("a full Qwen native generation endpoint keeps its configured prefix and rec
   const upstream = await listen(t, (call, res) => {
     if (call.path !== path) return res.writeHead(404).end();
     assert.equal(call.body.model, model);
-    assert.deepEqual(call.body.input.messages, [{ role: "user", content: [{ text: "example prompt" }] }]);
     assert.equal(call.body.parameters.response_format, "b64_json");
     calls++;
+    if (call.body.input.messages[0].content[0].text === "filtered")
+      return res.end(JSON.stringify({ output: { choices: [{ finish_reason: "content_filter" }] } }));
     res.end(JSON.stringify({ output: { choices: [{ finish_reason: "stop", message: { content: [{ image: "data:image/png;base64," + png }] } }] } }));
   });
   const { request, json, login } = await gatewayFixture(t, { settingsAdmin: "fixture.employee" }, { HUILIMA_CPA_IMAGE_MODEL: model });
@@ -155,10 +156,22 @@ test("a full Qwen native generation endpoint keeps its configured prefix and rec
     mode: "model", action: "save-endpoint", endpoint: upstream.origin + path, "protocol-images": "on", models: model,
   } });
   assert.equal(save.status, 303);
-  const response = await json(imageApi, { prompt: "example prompt" }, { cookie: await login() });
+  const cookie = await login();
+  const response = await json(imageApi, { prompt: "example prompt" }, { cookie });
   assert.equal(calls, 1);
+  assert.deepEqual(upstream.calls.at(-1).body.input.messages, [{ role: "user", content: [{ text: "example prompt" }] }]);
   assert.equal(response.status, 200);
   assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"), png);
+
+  const api = "/desk/model-api/v1/images/generations";
+  const desktop = await json(api, { model, prompt: "desktop", n: 1, size: "1536x1024" }, { cookie });
+  assert.equal(desktop.status, 200);
+  assert.deepEqual(await desktop.json(), { data: [{ b64_json: png }] });
+  assert.equal(calls, 2);
+  assert.deepEqual(upstream.calls.at(-1).body.input.messages, [{ role: "user", content: [{ text: "desktop" }] }]);
+  assert.equal(upstream.calls.at(-1).body.parameters.size, "1536*1024");
+  const filtered = await json(api, { model, prompt: "filtered" }, { cookie });
+  await assertJsonError(filtered, 503, "模型服务暂不可用。");
 });
 
 test("DashScope public Qwen image endpoint uses its native API and returns a bounded PNG", async (t) => {
@@ -305,6 +318,12 @@ test("a shared endpoint keeps explicitly marked image models out of chat and rou
   assert.deepEqual([...images.options].map(({ value }) => value), ["", ...imageIds]);
   await save({ mode: "portal-tools", imageModel: chatId }, 400);
   await save({ mode: "portal-tools", imageModel: imageIds[1] });
+  const imageOrder = async () => {
+    const response = await request(`${modelApi}/models`, { cookie: employee });
+    return (await response.json()).data.filter((m) => m.protocol === "images").map((m) => m.id);
+  };
+  assert.deepEqual(await imageOrder(), [imageIds[1], imageIds[0]]);
+  assert.deepEqual(await modelIds("?view=chat"), [chatId]);
   const chatPath = `${modelApi}/chat/completions`;
   const chat = { messages: [{ role: "user", content: "Say ready" }] };
   assert.equal((await json(chatPath, { ...chat, model: imageIds[1] }, { cookie: employee })).status, 400);
@@ -314,6 +333,11 @@ test("a shared endpoint keeps explicitly marked image models out of chat and rou
   assert.equal(output.status, 200);
   assert.equal(Buffer.from(await output.arrayBuffer()).toString("base64"), png);
   assert.deepEqual(upstream.calls.filter(({ method }) => method === "POST").map(({ body }) => body.model), [chatId, imageIds[1]]);
+  const explicit = await json(`${modelApi}/images/generations`, { model: imageIds[0], prompt: "explicit" }, { cookie: employee });
+  assert.deepEqual(await explicit.json(), { data: [{ b64_json: png }] });
+  assert.equal(upstream.calls.at(-1).body.model, imageIds[0]);
+  await save({ mode: "portal-tools", imageModel: "" });
+  assert.deepEqual(await imageOrder(), imageIds);
 
   await save(endpointData);
   assert.deepEqual(await modelIds(), [chatId]);
