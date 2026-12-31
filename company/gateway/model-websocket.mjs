@@ -19,8 +19,9 @@ function socketRoute(raw) {
   if (match) return { kind: "realtime", model: match[1] };
   return realtimeSideband(raw);
 }
-const maxMessage = 8 * 1024 * 1024;
-const maxDuration = 10 * 60 * 1000;
+const maxMessage = 32 * 1024 * 1024;
+const maxDuration = 60 * 60 * 1000;
+const fastDelta = /^\{"type":"response\.(?:output_text|reasoning_summary_text|reasoning_text|function_call_arguments|audio|audio_transcript)\.delta",/;
 
 function reject(socket, status) {
   if (!socket.destroyed)
@@ -78,12 +79,23 @@ export function createModelSockets({
     handleProtocols: (protocols) => protocols.has("realtime") && "realtime",
   });
   const active = new Set();
-  const timer = setInterval(() => {
-    for (const connection of active) {
-      if (!connection.authorized()) connection.stop(401);
-    }
-  }, 1000);
-  timer.unref();
+  let timer;
+  function ensureTimer() {
+    if (timer || closed) return;
+    timer = setInterval(() => {
+      if (!active.size) {
+        clearInterval(timer);
+        timer = undefined;
+        return;
+      }
+      // 同一轮巡检内按会话令牌复用鉴权结果，避免同一员工多条连接重复查询 SQLite。
+      const sessions = new Map();
+      for (const connection of active) {
+        if (!connection.authorized(true, sessions)) connection.stop(401);
+      }
+    }, 1000);
+    timer.unref();
+  }
   let closed = false;
 
   async function upgrade(req, socket, head) {
@@ -135,14 +147,25 @@ export function createModelSockets({
     const abort = new AbortController();
     const lifetime = setTimeout(() => stop(), maxDuration);
     lifetime.unref();
-    function authorized() {
-      if (finished || principal(token)?.employeeId !== employee || !ownsCall()) return false;
-      if (!target) return true;
-      if (target.revision) return catalog.socketEndpointCurrent(target);
-      return catalog.cpaSocketEndpoint() === target.endpoint;
+    let lastAuthCheck = Date.now();
+    function authorized(fresh = true, sessions) {
+      if (finished) return false;
+      if (target) {
+        const current = target.revision
+          ? catalog.socketEndpointCurrent(target)
+          : catalog.cpaSocketEndpoint() === target.endpoint;
+        if (!current) return false;
+      }
+      const now = Date.now();
+      if (!fresh && now - lastAuthCheck < 1000) return true;
+      lastAuthCheck = now;
+      const session = sessions?.has(token) ? sessions.get(token) : principal(token);
+      if (sessions && !sessions.has(token)) sessions.set(token, session);
+      return session?.employeeId === employee && ownsCall();
     }
     const connection = { authorized, stop };
     active.add(connection);
+    ensureTimer();
     socket.on("error", stop);
     socket.once("close", stop);
     function settle(outcome, data) {
@@ -152,6 +175,7 @@ export function createModelSockets({
       void modelUsage?.record({
         employeeId: employee, modelId, protocol: "responses", startedAt: start,
         durationMs: Math.max(0, Date.now() - start), outcome,
+        transport: "websocket",
         usage: data && usageFromModelJson(data, "responses"),
       }).catch(() => console.warn("Gateway could not record WebSocket usage"));
     }
@@ -280,25 +304,32 @@ export function createModelSockets({
     }
 
     function receive(data, binary) {
-      if (!authorized() || client.readyState !== WebSocket.OPEN || client.bufferedAmount + data.length > maxMessage)
+      if (!authorized(false) || client.readyState !== WebSocket.OPEN || client.bufferedAmount + data.length > maxMessage)
         return stop();
       if (!binary && route.kind === "responses") {
-        try {
-          const frame = JSON.parse(data.toString("utf8"));
-          if (frame.type === "response.completed" || frame.type === "response.incomplete") settle("success", data);
-          if (frame.type === "response.failed" || frame.type === "error") settle("failure");
-          if (frame.type === "response.cancelled") settle("cancelled");
-          const id = frame.response?.id;
-          if (frame.type === "response.completed" && typeof id === "string" && id.length <= 512) {
-            if (responseIds.size >= 256) responseIds.delete(responseIds.values().next().value);
-            responseIds.add(id);
+        const text = data.toString("utf8");
+        const skipParse =
+          fastDelta.test(text) &&
+          text.endsWith("}") &&
+          !(target.revision && text.includes('"model"'));
+        if (!skipParse) {
+          try {
+            const frame = JSON.parse(text);
+            if (frame.type === "response.completed" || frame.type === "response.incomplete") settle("success", data);
+            if (frame.type === "response.failed" || frame.type === "error") settle("failure");
+            if (frame.type === "response.cancelled") settle("cancelled");
+            const id = frame.response?.id;
+            if (frame.type === "response.completed" && typeof id === "string" && id.length <= 512) {
+              if (responseIds.size >= 256) responseIds.delete(responseIds.values().next().value);
+              responseIds.add(id);
+            }
+            if (target.revision && frame.response?.model && modelId) {
+              frame.response.model = modelId;
+              return client.send(JSON.stringify(frame));
+            }
+          } catch {
+            return stop();
           }
-          if (target.revision && frame.response?.model && modelId) {
-            frame.response.model = modelId;
-            return client.send(JSON.stringify(frame));
-          }
-        } catch {
-          return stop();
         }
       }
       client.send(data, { binary });
@@ -309,6 +340,7 @@ export function createModelSockets({
     close() {
       closed = true;
       clearInterval(timer);
+      timer = undefined;
       for (const connection of active) connection.stop();
       sockets.close();
     },

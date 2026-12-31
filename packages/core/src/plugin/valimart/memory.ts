@@ -171,6 +171,7 @@ export function attachAutomaticMemory(input: {
     }).pipe(Effect.catch(() => Effect.void))
 
   const hooks = Effect.gen(function* () {
+    const scope = yield* Effect.scope
     yield* Effect.addFinalizer(() =>
       Effect.forEach(
         [...new Set([...pending.values()].filter((turn) => turn.owner === owner()).map((turn) => turn.apiSessionID))],
@@ -187,13 +188,16 @@ export function attachAutomaticMemory(input: {
         recalls.delete(rawSessionID)
         const apiSessionID = memoryID("s", rawSessionID)
         const text = event.prompt.text ?? ""
+        const isPrivate = PRIVATE_MARKER.test(text)
         const previous = pending.get(rawSessionID)
         if (previous && previous.messageID !== String(event.messageID)) {
           pending.delete(rawSessionID)
-          yield* record(rawSessionID, previous, "", "cancelled")
+          // 普通追问时在后台补记上一轮取消态，不阻塞本轮召回启动。
+          if (isPrivate) yield* record(rawSessionID, previous, "", "cancelled")
+          else yield* record(rawSessionID, previous, "", "cancelled").pipe(Effect.forkIn(scope))
         }
         if (owner() !== account) return
-        if (PRIVATE_MARKER.test(text)) {
+        if (isPrivate) {
           yield* exclude(rawSessionID, apiSessionID)
           if (owner() !== account) return
           const turnID = memoryID("t", String(event.messageID))

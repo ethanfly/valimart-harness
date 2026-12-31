@@ -106,8 +106,11 @@ export function createAutomaticMemory({
           running = { employee: row.employee, operation: "distill" };
           const completed = input.turns.filter((turn) => turn.outcome === "completed");
           // 提炼与整理统一使用管理台选择的记忆整理模型；未选择时跟随默认聊天模型。
+          const current = store.config();
           const digest = completed.length
-            ? await distill(completed, signal, store.config().maintenanceModelId)
+            ? await distill(completed, signal, current.maintenanceModelId, {
+                disableThinking: current.maintenanceDisableThinking,
+              })
             : { decisions: [], preferences: [], corrections: [], lessons: [] };
           if (!permitted()) continue;
           await worker.distill({ ...input, digest });
@@ -136,10 +139,12 @@ export function createAutomaticMemory({
         if (!shouldWrite(principal)) continue;
         try {
           running = { employee: row.employee, operation: "maintain" };
+          const current = store.config();
           const result = await worker.maintain({
             vault: await vaultFor(principal),
             signal: lifetime.signal,
-            maintenanceModelId: store.config().maintenanceModelId,
+            maintenanceModelId: current.maintenanceModelId,
+            disableThinking: current.maintenanceDisableThinking,
           });
           const report =
             result?.maintenance && typeof result.maintenance === "object"
@@ -249,6 +254,16 @@ export function createAutomaticMemory({
           else requestSignal.addEventListener("abort", () => done(null), { once: true });
         });
         const withinBudget = (work) => Promise.race([work, stopped]);
+        const canLogRecall =
+          worker?.recordRecall &&
+          vaultFor &&
+          store.config().record &&
+          shouldWrite(principal) &&
+          shouldWrite(principalFor(employee));
+        // 与三库并行解析个人库路径，避免召回结束后再串行等待目录准备。
+        const vaultPromise = canLogRecall
+          ? withinBudget(Promise.resolve().then(() => vaultFor(principal))).catch(() => null)
+          : null;
         // 三个 bank 独立失败，不因缺失岗位或单个 bank 不可用清空其他有效召回。
         const hits = await Promise.all(
           ["personal", "role", "company"].map(async (scope) => {
@@ -274,15 +289,14 @@ export function createAutomaticMemory({
         if (
           personal &&
           !requestSignal.aborted &&
-          worker?.recordRecall &&
-          vaultFor &&
+          vaultPromise &&
           store.config().record &&
           shouldWrite(principal) &&
           shouldWrite(principalFor(employee))
         ) {
           try {
-            const vault = await withinBudget(vaultFor(principal));
-            if (!closing && !requestSignal.aborted && !store.excluded(employee, value.sessionID)) {
+            const vault = await vaultPromise;
+            if (vault && !closing && !requestSignal.aborted && !store.excluded(employee, value.sessionID)) {
               await withinBudget(
                 worker.recordRecall({
                   vault,

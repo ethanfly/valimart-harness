@@ -253,6 +253,38 @@ def run(vault_arg: str | None = None) -> int:
     if not shutil.which("rg"):
         rows.append(("note", "ripgrep: not found; literal search uses the built-in fallback (same answers, slower on "
                              "large vaults)"))
+    try:
+        import krouter_home
+        import semantic
+
+        sem_ready = semantic.available() or (
+            semantic.enabled()
+            and (semantic.model_dir() / "onnx" / "model.onnx").is_file()
+            and krouter_home.extras_python() is not None
+        )
+        if sem_ready:
+            rows.append(("ok", "semantic recall: enabled (100% offline local embeddings for paraphrased wording)"))
+        else:
+            rows.append(("note", "semantic recall: off (lexical-only mode; paraphrased wording recall needs local "
+                                 "semantic embeddings: krouter semantic setup)"))
+    except Exception:  # noqa: BLE001 - 语义检测失败不影响核心诊断
+        pass
+    try:
+        import local_gate
+
+        g_url = local_gate.gate_2b_url()
+        online, ms = local_gate.gate_2b_health(g_url, bypass_cache=True) if g_url else (False, 0.0)
+        if online:
+            rows.append(("ok", f"KRouter-Gate-2B: online at {g_url} ({ms:.0f} ms, 100% offline Apache-2.0)"))
+        else:
+            lora_ok = (local_gate.gate_2b_dir() / local_gate.GATE_2B_LORA_FILENAME).is_file()
+            base_ok = (local_gate.gate_2b_dir() / local_gate.GATE_2B_BASE_FILENAME).is_file()
+            if lora_ok and base_ok:
+                rows.append(("note", "KRouter-Gate-2B: models cached but daemon stopped. Start: krouter gate enable-2b"))
+            else:
+                rows.append(("note", "KRouter-Gate-2B: not started (100% offline refusal & paraphrase gate). Enable: krouter gate enable-2b"))
+    except Exception:  # noqa: BLE001
+        pass
     zh = vault is not None and vault.is_dir() and zones.lang(vault) == "zh"  # 中文名字的库：结论用中文说
     width = max(len(s) for s, _ in rows)
     print("krouter doctor")
@@ -319,6 +351,16 @@ ZH = [
     (r"^connected: (.+)$", r"已接上：\1"),
     (r"^ripgrep: not found; literal search uses the built-in fallback \(same answers, slower on large vaults\)$",
      r"ripgrep：没找到；字面搜索用内置的替代（答案一样，大库上慢一些）"),
+    (r"^semantic recall: enabled \(100% offline local embeddings for paraphrased wording\)$",
+     r"本地语义召回：已启用（100% 纯离线本地向量，支持换说法召回）"),
+    (r"^semantic recall: off \(lexical-only mode; paraphrased wording recall needs local semantic embeddings: (.+)\)$",
+     r"本地语义召回：未开启（当前为纯字面模式；换说法召回需安装本地离线向量：\1）"),
+    (r"^KRouter-Gate-2B: online at (.+) \((\d+) ms, 100% offline Apache-2\.0\)$",
+     r"KRouter-Gate-2B：已在线运行于 \1（\2 ms，100% 纯离线 Apache-2.0）"),
+    (r"^KRouter-Gate-2B: models cached but daemon stopped\. Start: (.+)$",
+     r"KRouter-Gate-2B：本地模型已缓存但服务未启动。启动：\1"),
+    (r"^KRouter-Gate-2B: not started \(100% offline refusal & paraphrase gate\)\. Enable: (.+)$",
+     r"KRouter-Gate-2B：尚未启动（100% 纯离线拒答与改写裁判）。一键启用：\1"),
 ]
 
 

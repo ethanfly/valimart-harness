@@ -279,6 +279,7 @@ export function createModelApi({
       return fail(400, "模型查询不接受请求体。");
     const employee = staff.employeeId;
     let usageRecord;
+    let upstreamTransport;
     let upstreamStreamFailed = false;
     let clientClosed = false;
     let reservedBytes = 0;
@@ -368,6 +369,7 @@ export function createModelApi({
         let endpoint = cpaEndpoint;
         let body = read || realtime?.hangup ? undefined : buffer;
         let ownedInput;
+        let responsesPayload;
         if (registryProtocol || responses) {
           let payload;
           try {
@@ -395,6 +397,7 @@ export function createModelApi({
             payload.model = route.rawId;
             if (ownedInput) ownedInput.family = `responses:${route.rawId}`;
           }
+          if (path === "/v1/responses") responsesPayload = payload;
           body = Buffer.from(JSON.stringify(payload));
         } else if (interaction) {
           ownedInput = interactionRequest(buffer);
@@ -467,7 +470,10 @@ export function createModelApi({
             };
           }
         };
-        const transport = (value) => res.setHeader("X-Valimart-Upstream-Transport", value);
+        const transport = (value) => {
+          upstreamTransport = value;
+          res.setHeader("X-Valimart-Upstream-Transport", value);
+        };
         if (path === "/v1/responses") transport("http");
         const upstream = native
           ? await catalog.forwardCpa(
@@ -483,6 +489,7 @@ export function createModelApi({
           : await catalog.forward(route, path, init, authorizeDispatch, {
               session: sessionToken && [sessionToken, req.headers["x-opencode-session-id"] ?? req.headers["x-opencode-session"]],
               transport,
+              ...(responsesPayload && { payload: responsesPayload }),
             });
         releaseBuffer();
         if (res.destroyed || !admitted()) {
@@ -642,6 +649,7 @@ export function createModelApi({
         try {
           await modelUsage.record({
             ...usageRecord,
+            ...(upstreamTransport && { transport: upstreamTransport }),
             durationMs: Math.max(0, Date.now() - usageRecord.startedAt),
           });
         } catch {

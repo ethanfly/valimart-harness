@@ -421,21 +421,26 @@ def print_recall(res: dict, vault: Path, lines: int, query: str = "") -> None:
         print(note)
     print_extras(res, "conflict")
     print("recall:")
-    _print_hits(res["hits"], res, vault, lines)
+    _print_hits(res["hits"], res, vault, lines, query)
     print_extras(res, "assoc")
     if res.get("more"):
         print("more: further direct hits for a question that adds up or lists (after the pages above)")
-        _print_hits(res["more"], res, vault, lines)
+        _print_hits(res["more"], res, vault, lines, query)
     print_kb(vault, res, query)
 
 
-def _print_hits(hits: list[dict], res: dict, vault: Path, lines: int) -> None:
-    from recall_index import best_lines
+def _print_hits(hits: list[dict], res: dict, vault: Path, lines: int, query: str = "") -> None:
+    from recall_index import DEAD_STATUS, best_lines, include_history, is_history_query
 
+    show_history = is_history_query(query) or include_history()
     for h in hits:
         flag = f" status={h['status']}" if h["status"] else ""
         flag += f" conflict={h['conflict']}" if h.get("conflict") else ""
         print(f"- {h['rel']} tier={h['tier']}{flag} score={h['score']}")
+        is_dead = h.get("tier") == "dead" or str(h.get("status") or "").lower() in DEAD_STATUS
+        if is_dead and not show_history:
+            print("  [superseded — body hidden; ask about history or set KROUTER_INCLUDE_HISTORY=1 to inspect]")
+            continue
         if h.get("answer"):
             print(f"  answer (generated): {redact(h['answer'])}")
         if h["how"]:
@@ -449,40 +454,67 @@ def _print_hits(hits: list[dict], res: dict, vault: Path, lines: int) -> None:
 
 
 def bounded_search(scope: Path, vault: Path, map_path: Path, route: str, query: str) -> None:
+    rel = "" if scope == vault else scope.relative_to(vault).as_posix()
     res = None
-    try:
-        from recall_index import recall
-
-        rel = "" if scope == vault else scope.relative_to(vault).as_posix()
-        res = recall(vault, query, rel)
-    except Exception:  # 召回缓存不可用时退回字面检索
-        res = None
-    widened = False
-    wide = None
     judged = None
-    try:  # KROUTER_ASK_JUDGE=1：前 5 页交给模型判断哪一页回答了问题、或者都没有（set 53）；没开、没 key、出错都是 None
-        import ask_reader
+    embedded_notes = os.environ.get("VALIMART_MEMORY_NOTES") == "1"
+    # v4.0 single-tier offline architecture: when `KRouter-Gate-2B` is online, run it directly
+    # (1 recall + 1 semantic + 1 Gate-2B pass instead of calling recall() twice).
+    # 内嵌网关模式仅通过回环接口判定，跳过本地 Gate-2B 探测以免触发外部或离线模型调用。
+    if not embedded_notes:
+        try:
+            import local_gate
 
-        judged = ask_reader.decide(vault, query)
-    except Exception:  # noqa: BLE001
-        judged = None
+            if local_gate.gate_2b_available():
+                judged = local_gate.decide(vault, query, rel)
+        except Exception:  # noqa: BLE001
+            judged = None
+
     if judged is None:
-        try:  # 已配 GEMINI_API_KEY（keys 文件默认开，或 KROUTER_DECISION_GATE=1）：单次 Decisions API 拒答 + 选页；出错退回本地
-            if os.environ.get("VALIMART_MEMORY_NOTES") == "1":
+        try:
+            from recall_index import recall
+
+            res = recall(vault, query, rel)
+        except Exception:  # 召回缓存不可用时退回字面检索
+            res = None
+        if embedded_notes:
+            try:
                 import valimart_recall
 
                 judged = valimart_recall.decide(vault, query, res)
-            else:
-                import decision_gate
+            except Exception:  # noqa: BLE001
+                judged = None
+        else:
+            try:  # 显式开启 KROUTER_ASK_JUDGE=1 时兼容旧单测/自定义裁判
+                import ask_reader
 
-                judged = decision_gate.decide(vault, query)
-        except Exception:  # noqa: BLE001
-            judged = None
+                judged = ask_reader.decide(vault, query)
+            except Exception:  # noqa: BLE001
+                judged = None
+            if judged is None and os.environ.get("KROUTER_LEGACY_CLOUD_GATE", "").strip().lower() in ("1", "true", "on"):
+                try:  # v4.0 已移除云端第三档默认接入，仅显式 KROUTER_LEGACY_CLOUD_GATE=1 时兼容历史基准脚本
+                    import decision_gate
+
+                    judged = decision_gate.decide(vault, query)
+                except Exception:  # noqa: BLE001
+                    judged = None
+            if judged is None:
+                try:  # 本地离线门控（KRouter-Gate-2B / 兼容旧 ONNX）
+                    import local_gate
+
+                    judged = local_gate.decide(vault, query, rel, precomputed_res=res)
+                except Exception:  # noqa: BLE001
+                    judged = None
+
+    widened = False
+    wide = None
     if judged is not None:
         res = judged
     if judged is None and (res is None or not res["hits"] or res.get("confidence") == "none") and scope != vault:
         # 路由范围（单个偏好/纠错页、01 项目）里没有答案：扩到全库，规则页优先，并如实标出
         try:
+            from recall_index import recall
+
             wide = recall(vault, query, "")
             if wide["hits"] and wide.get("confidence") != "none":
                 res, widened = wide, True
@@ -513,9 +545,12 @@ def bounded_search(scope: Path, vault: Path, map_path: Path, route: str, query: 
         print("open_page: only the top recall hit, and only if its how does not close the question")
         _host_block(vault, query, res)
         return
+    host_lines = _host_block_lines(vault, query, res, strict=strict, kb_only=(_ri is not None and _ri.kb_only(res)))
+    host_review = bool(host_lines) and not folded
     if _ri is not None:
-        # 记忆里没有（只有知识库对得上时这一行这样说）；严格模式下「只有相关的页」也走这里
-        print(_ri.state_line(vault, res, query, strict=strict))
+        # 记忆里没有（只有知识库对得上时这一行这样说）；严格模式下「只有相关的页」也走这里；
+        # 非严格且词法门槛交由下方 host_judge 复核时，首行用 related 避免「上面喊 none、下面贴段落」的自相矛盾
+        print(_ri.state_line(vault, res, query, strict=strict, host_review=host_review))
         if res and res.get("judge_note"):
             print(res["judge_note"])
     emit_receipt(scope, "bounded-literal-search-complete", route, query, vault, map_path)
@@ -526,31 +561,40 @@ def bounded_search(scope: Path, vault: Path, map_path: Path, route: str, query: 
     if res is not None:
         if res.get("asked"):
             print(_ri.ASKED_NOTE.format(pages=", ".join(res["asked"][:2])))
-        print("recall: none (no page covers enough of the question; do not guess)")
+        if host_review:
+            print("recall: none (lexical gate deferred to host_judge below; follow host_judge instead of refusing outright)")
+        else:
+            print("recall: none (no page covers enough of the question; do not guess)")
         if os.environ.get("KROUTER_NEAREST") == "1" and not folded:
             print_nearest(vault, query)
         if folded:
             print(_ri.RELATED_PAGES[_ri._note_lang(vault, query)].format(pages="; ".join(_ri.page_list(res))))
         _ri.print_kb(vault, res, query, 2)
-    _host_block(vault, query, res)
     if folded:
-        return  # 相关页已经点名，不再把字面检索的原文行当结果打出来
+        return  # 相关页已经点名，不再把字面检索的原文行或 host_judge 段落打出来
+    for line in host_lines:
+        print(line)
     # 索引这次没用上（recall 抛了错）就别拿它挑候选页：它可能缺页或过期，整个范围照老办法扫
     md_search(query, scope, vault=vault if res is not None else None, skip=(res or {}).get("asked") or [])
 
 
-def _host_block(vault: Path, query: str, res: dict | None) -> None:
+def _host_block_lines(vault: Path, query: str, res: dict | None, strict: bool = False,
+                      kb_only: bool = False) -> list[str]:
     """`KROUTER_ASK_HOST` (on by default): the first pages with their closest passages, for the host to decide from;
-    not printed when `KROUTER_ASK_JUDGE`'s reader already decided (`ask_reader.py`)."""
-    if res and res.get("judged"):
-        return
+    omitted in strict mode, for knowledge-base-only hits, or when `KROUTER_ASK_JUDGE`/Decision Gate already decided."""
+    if strict or kb_only or (res and res.get("judged")):
+        return []
     try:
         import ask_reader
 
-        for line in ask_reader.host_block(vault, query):
-            print(line)
+        return list(ask_reader.host_block(vault, query))
     except Exception:  # noqa: BLE001
-        pass
+        return []
+
+
+def _host_block(vault: Path, query: str, res: dict | None) -> None:
+    for line in _host_block_lines(vault, query, res):
+        print(line)
 
 
 NEAREST_MAX = 5

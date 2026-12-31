@@ -3,8 +3,9 @@ import { once } from "node:events";
 import WebSocket from "ws";
 
 const maxFrame = 32 * 1024 * 1024;
-const idleMs = 60_000;
-const maxIdle = 32;
+const idleMs = 120_000;
+const maxIdle = 128;
+const fastDelta = /^\{"type":"(response\.(?:output_text|reasoning_summary_text|reasoning_text|function_call_arguments|audio|audio_transcript)\.delta)",/;
 
 // Only a finished exchange may enter the idle pool. Concurrent calls always own separate sockets.
 export function responsesBridge(current) {
@@ -100,7 +101,23 @@ export function responsesBridge(current) {
     function receive(data, binary) {
       if (binary || !current(connection)) return fail();
       try {
-        const event = JSON.parse(data.toString());
+        const raw = data.toString("utf8");
+        const match = fastDelta.exec(raw);
+        if (
+          match &&
+          raw.endsWith("}") &&
+          !raw.includes("\n") &&
+          !raw.includes("\r") &&
+          !raw.includes('"response"') &&
+          !raw.includes('"model"')
+        ) {
+          if (stream) {
+            controller.enqueue(Buffer.from(`event: ${match[1]}\ndata: ${raw}\n\n`));
+            if (controller.desiredSize <= 0) socket.pause();
+          }
+          return;
+        }
+        const event = JSON.parse(raw);
         if (typeof event?.type !== "string" || !/^[\w.-]+$/.test(event.type)) return fail();
         const failed = event.type === "error" || event.type === "response.failed" || event.type === "response.cancelled";
         const done = event.type === "response.completed" || event.type === "response.incomplete";

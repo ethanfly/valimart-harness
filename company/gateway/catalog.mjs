@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { endpointRoot, MODEL_PROTOCOL_BY_PATH, MODEL_PROTOCOLS } from "./models.mjs";
 import { responsesBridge } from "./responses-bridge.mjs";
 
@@ -75,26 +75,33 @@ async function qwenImageResponse(response) {
 
 function directoryCache(load, clock, ttl) {
   let cached, inflight;
+  function refresh() {
+    if (!inflight) {
+      const controller = new AbortController();
+      const task = load(controller.signal)
+        .then((directory) => {
+          // 端点停用时撤销旧探测，晚到的目录不能恢复旧的可用模型。
+          if (!controller.signal.aborted)
+            cached = {
+              ...directory,
+              expires: clock() + (directory.unavailable ? RETRY_AFTER_MS : ttl),
+            };
+        })
+        .finally(() => {
+          if (inflight?.controller === controller) inflight = undefined;
+        });
+      inflight = { controller, task };
+    }
+    return inflight.task;
+  }
   return {
-    async get() {
+    async get({ staleWhileRevalidate = false } = {}) {
+      if (staleWhileRevalidate && cached && !cached.unavailable) {
+        if (cached.expires <= clock()) void refresh().catch(() => {});
+        return cached;
+      }
       while (!cached || cached.expires <= clock()) {
-        if (!inflight) {
-          const controller = new AbortController();
-          const task = load(controller.signal)
-            .then((directory) => {
-              // 端点停用时撤销旧探测，晚到的目录不能恢复旧的可用模型。
-              if (!controller.signal.aborted)
-                cached = {
-                  ...directory,
-                  expires: clock() + (directory.unavailable ? RETRY_AFTER_MS : ttl),
-                };
-            })
-            .finally(() => {
-              if (inflight?.controller === controller) inflight = undefined;
-            });
-          inflight = { controller, task };
-        }
-        await inflight.task;
+        await refresh();
       }
       return cached;
     },
@@ -140,10 +147,36 @@ export function modelRegistryCatalog({
     return entry?.enabled && entry.supportsWebSocket && entry.protocols.includes("responses");
   }
 
+  const credentialCache = new Map();
   async function credential(file, signal) {
-    const key = (await readFile(file, { encoding: "utf8", signal })).trim();
-    if (!key) throw new Error("Missing model service key");
-    return key;
+    try {
+      const info = await stat(file, { bigint: true });
+      const cached = credentialCache.get(file);
+      if (
+        cached &&
+        cached.mtimeNs === info.mtimeNs &&
+        cached.ctimeNs === info.ctimeNs &&
+        cached.size === info.size &&
+        cached.ino === info.ino
+      )
+        return cached.key;
+      const key = (await readFile(file, { encoding: "utf8", signal })).trim();
+      if (!key) {
+        credentialCache.delete(file);
+        throw new Error("Missing model service key");
+      }
+      credentialCache.set(file, {
+        key,
+        mtimeNs: info.mtimeNs,
+        ctimeNs: info.ctimeNs,
+        size: info.size,
+        ino: info.ino,
+      });
+      return key;
+    } catch (error) {
+      credentialCache.delete(file);
+      throw error;
+    }
   }
 
   async function endpointHeaders(endpoint, init, messages, authorization) {
@@ -309,7 +342,7 @@ export function modelRegistryCatalog({
   );
 
   async function resolveRoute(model, protocol) {
-    const { models } = await full.get();
+    const { models } = await full.get({ staleWhileRevalidate: true });
     const route = models.get(model);
     return route?.protocols.includes(protocol) ? route : null;
   }
@@ -334,7 +367,7 @@ export function modelRegistryCatalog({
     if (protocol === "responses") {
       const snapshot = registry.getEndpointSnapshot(route.endpoint);
       if (permitsSocket(snapshot?.entry)) {
-        const payload = JSON.parse(init.body);
+        const payload = context?.payload ?? JSON.parse(init.body);
         // Background jobs use HTTP polling, which has no equivalent on the Responses socket.
         if (!payload.background) {
           const target = { endpoint: route.endpoint, id: route.id, revision: snapshot.revision };

@@ -50,6 +50,17 @@ test("gateway decisions are single use, bounded and tied to the selected model",
   assert.equal(gate.permit("#不记 资料", AbortSignal.timeout(1000)), undefined);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].maintenanceModelId, "chosen");
+  assert.equal(calls[0].disableThinking, true);
+  settings.decisionModelId = "fast-judge";
+  settings.decisionDisableThinking = false;
+  const switched = issue();
+  assert.equal((await post(switched.token)).status, 200);
+  assert.equal(calls[1].maintenanceModelId, "fast-judge");
+  assert.equal(calls[1].disableThinking, false);
+  const stale = issue();
+  settings.decisionModelId = "fast-judge-2";
+  assert.equal((await post(stale.token)).status, 404);
+  assert.equal(calls.length, 2);
 });
 
 test("the gateway names the overall score and every candidate once, even on a refusal", async (context) => {

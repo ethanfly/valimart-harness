@@ -62,7 +62,7 @@ def excerpt(vault, hit, terms):
 def decision_pages(vault, result):
     import decision_gate
 
-    # 上游 3.4 在本地合并十个候选。先去重并核对权限，网关每次仍只接受五段脱敏证据。
+    # 上游 4.0 在本地合并十个候选。先去重并核对权限，网关每次仍只接受五段脱敏证据。
     hits, pages = [], []
     for hit in decision_gate.collect_candidates(result, k=10):
         text = excerpt(vault, hit, result["query_tokens"])

@@ -476,6 +476,26 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
         runFork(Effect.logDebug("unmatched MCP response", { server }))
         return
       }
+      if (
+        session.standaloneSseExpired &&
+        session.transport?.sessionId !== undefined &&
+        error instanceof SdkHttpError &&
+        error.code === SdkErrorCode.ClientHttpFailedToOpenStream &&
+        error.status === 404
+      ) {
+        if (!session.reported) {
+          session.reported = true
+          session.expired?.()
+        }
+        runFork(Effect.logInfo("mcp session expired on SSE stream", { server }))
+        return
+      }
+      if (
+        session.reported &&
+        (error.message.startsWith("Failed to reconnect SSE stream:") ||
+          error.message.startsWith("Maximum reconnection attempts"))
+      )
+        return
       lastError = describe(error)
       runFork(Effect.logWarning("mcp transport error", { server, error: lastError }))
     }
@@ -539,8 +559,16 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
   // it with 404, or with the 400 a freshly restarted single-session server emits, means it no longer
   // knows this connection. Modern connections never carry a session id, so a modern 404 for an unknown
   // method is not mistaken for expiry. Other 400s pass through untouched.
-  const session: { transport?: StreamableHTTPClientTransport; expired?: () => void; reported: boolean } = {
+  const session: {
+    transport?: StreamableHTTPClientTransport
+    expired?: () => void
+    reported: boolean
+    standaloneSseOpened: boolean
+    standaloneSseExpired: boolean
+  } = {
     reported: false,
+    standaloneSseOpened: false,
+    standaloneSseExpired: false,
   }
   // Closing a connection can still send requests, such as the legacy session's DELETE. They reuse the token last sent
   // instead of asking for one, which could start a refresh: a refresh that shutdown cuts off loses a rotated refresh
@@ -620,12 +648,33 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
     const fetch = yield* McpOAuth.loggedFetch({ server, directory: options.directory })
     const dialed = McpTarget.dialUrl(target.url, target.config.codemode)
     const open = Effect.fnUntraced(function* (url: URL, protocol: ConfigMCP.Protocol, startup?: number) {
-      session.transport = new StreamableHTTPClientTransport(url, {
+      session.standaloneSseOpened = false
+      session.standaloneSseExpired = false
+      let transport: StreamableHTTPClientTransport | undefined
+      // Observe standalone GET SSE lifecycle so a 404 on reconnect after server-side session expiry triggers
+      // recovery, without mistaking an initial unsupported GET 404 or a per-request Last-Event-ID resume 404.
+      const observedFetch: typeof fetch = async (input, init) => {
+        const method = (init?.method ?? "GET").toUpperCase()
+        const headers = new Headers(init?.headers)
+        const standalone = method === "GET" && headers.has("mcp-session-id") && !headers.has("last-event-id")
+        const response = await fetch(input, init)
+        if (standalone && session.transport === transport) {
+          if (response.ok) {
+            session.standaloneSseOpened = true
+            session.standaloneSseExpired = false
+          } else if (session.standaloneSseOpened && response.status === 404) {
+            session.standaloneSseExpired = true
+          }
+        }
+        return response
+      }
+      transport = new StreamableHTTPClientTransport(url, {
         requestInit: target.config.headers ? { headers: target.config.headers } : undefined,
         authProvider,
-        fetch,
+        fetch: observedFetch,
       })
-      return yield* initialize(session.transport, protocol, startup)
+      session.transport = transport
+      return yield* initialize(transport, protocol, startup)
     })
     // Every attempt opens a fresh transport; no retry starts once the startup timeout has passed.
     const deadline = (yield* Clock.currentTimeMillis) + (timeout?.startup ?? DEFAULT_STARTUP_TIMEOUT)

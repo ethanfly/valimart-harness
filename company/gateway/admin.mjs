@@ -402,6 +402,12 @@ export function createGatewayAdmin({
               ...(data.has("decisionControl") && automaticMemory.capabilities.record
                 ? { decision: data.get("decision") === "on" }
                 : {}),
+              ...(data.has("thinkingControl") && automaticMemory.capabilities.record
+                ? {
+                    decisionDisableThinking: data.get("decisionDisableThinking") === "on",
+                    maintenanceDisableThinking: data.get("maintenanceDisableThinking") === "on",
+                  }
+                : {}),
               record: data.get("record") === "on",
               distill: data.get("distill") === "on",
               maintain: data.get("maintain") === "on",
@@ -411,6 +417,13 @@ export function createGatewayAdmin({
               const requested = data.get("maintenanceModel");
               const saved = automaticMemory.settings().maintenanceModelId;
               next.maintenanceModelId = requested
+                ? await maintenanceModelChoice(requested, saved, admitted)
+                : null;
+            }
+            if (data.has("decisionModel")) {
+              const requested = data.get("decisionModel");
+              const saved = automaticMemory.settings().decisionModelId;
+              next.decisionModelId = requested
                 ? await maintenanceModelChoice(requested, saved, admitted)
                 : null;
             }

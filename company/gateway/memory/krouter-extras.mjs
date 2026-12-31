@@ -8,7 +8,7 @@ const scriptsDir = fileURLToPath(
   new URL("../../upstream/krouter/skill/krouter/scripts/", import.meta.url),
 );
 const helperFile = fileURLToPath(new URL("./krouter-extras.py", import.meta.url));
-const VERSION = "3.4.0";
+const VERSION = "4.0.0";
 const OUTPUT_LIMIT = 96 * 1024;
 const TASK_TIMEOUT_MS = 30 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 15000;
@@ -102,6 +102,10 @@ function replacementEnvironment(settings, paths) {
     KROUTER_HOST_CLI: "0",
     KROUTER_DECISION_GATE: "0",
     KROUTER_HOOK_DECISION: "0",
+    KROUTER_LEGACY_CLOUD_GATE: "0",
+    KROUTER_LOCAL_GATE: "0",
+    KROUTER_GATE_2B_URL: "",
+    KROUTER_GATE_2B_ALLOW_REMOTE: "0",
     KROUTER_SEMANTIC: settings.semantic ? "1" : "0",
     KROUTER_RERANK: settings.rerank ? "1" : "0",
     KROUTER_SEMANTIC_MODEL: paths.semanticModel,

@@ -176,7 +176,7 @@ export async function smoke() {
     await page.getByRole("button", { name: "登录管理台", exact: true }).click();
     await page.getByRole("link", { name: "工作记忆", exact: true }).click();
     const extras = page.locator("[data-memory-extras]");
-    await extras.getByRole("heading", { name: "KRouter 3.4.0 检索增强" }).waitFor();
+    await extras.getByRole("heading", { name: "KRouter 4.0.0 检索增强" }).waitFor();
     assert.equal(await extras.getByLabel("语义召回", { exact: true }).isDisabled(), true);
     assert.equal(
       await extras.getByRole("button", { name: "保存检索设置", exact: true }).isDisabled(),
@@ -200,7 +200,24 @@ export async function smoke() {
       "普通聊天",
       "整理专用",
     ]);
+    const decisionModel = automatic.getByRole("combobox", {
+      name: "检索判定模型",
+      exact: true,
+    });
+    assert.equal(await decisionModel.inputValue(), "");
+    assert.deepEqual(await decisionModel.locator("option").allTextContents(), [
+      "跟随记忆提炼与整理模型",
+      "普通聊天",
+      "整理专用",
+    ]);
+    const decisionDisableThinking = automatic.getByLabel("检索判定关闭思考", { exact: true });
+    const maintenanceDisableThinking = automatic.getByLabel("提炼与整理关闭思考", { exact: true });
+    assert.equal(await decisionDisableThinking.isChecked(), true);
+    assert.equal(await maintenanceDisableThinking.isChecked(), false);
     await maintenanceModel.selectOption("maintenance");
+    await decisionModel.selectOption("chat");
+    await maintenanceDisableThinking.check();
+    await decisionDisableThinking.uncheck();
     await automatic.getByLabel("自动召回", { exact: true }).uncheck();
     await automatic.getByLabel("整理间隔（小时）").fill("6");
     await automatic.getByRole("button", { name: "保存自动记忆设置", exact: true }).click();
@@ -209,12 +226,22 @@ export async function smoke() {
     assert.equal(fixture.automation.settings().decision, false);
     assert.equal(fixture.automation.settings().intervalHours, 6);
     assert.equal(fixture.automation.settings().maintenanceModelId, "maintenance");
+    assert.equal(fixture.automation.settings().decisionModelId, "chat");
+    assert.equal(fixture.automation.settings().maintenanceDisableThinking, true);
+    assert.equal(fixture.automation.settings().decisionDisableThinking, false);
     await page.reload();
     assert.equal(await decision.isChecked(), false);
+    assert.equal(await decisionModel.inputValue(), "chat");
+    assert.equal(await maintenanceDisableThinking.isChecked(), true);
+    assert.equal(await decisionDisableThinking.isChecked(), false);
     await decision.check();
+    await decisionDisableThinking.check();
+    await maintenanceDisableThinking.uncheck();
     await automatic.getByRole("button", { name: "保存自动记忆设置", exact: true }).click();
     await page.getByText("设置已保存。", { exact: true }).waitFor();
     assert.equal(fixture.automation.settings().decision, true);
+    assert.equal(fixture.automation.settings().decisionDisableThinking, true);
+    assert.equal(fixture.automation.settings().maintenanceDisableThinking, false);
     assert.equal(await maintenanceModel.inputValue(), "maintenance");
     fixture.models.splice(1, 1);
     await page.reload();

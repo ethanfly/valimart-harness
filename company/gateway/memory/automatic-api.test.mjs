@@ -110,9 +110,17 @@ test("admin has real automatic memory controls; saves persist and invalid interv
   const dom = new JSDOM(await page.text());
   assert.equal(
     dom.window.document.querySelectorAll("[data-automatic-memory] input[type=checkbox]").length,
-    5,
+    7,
   );
   assert.equal(dom.window.document.querySelector('[name="decision"]').checked, true);
+  assert.equal(
+    dom.window.document.querySelector('[name="decisionDisableThinking"]').checked,
+    true,
+  );
+  assert.equal(
+    dom.window.document.querySelector('[name="maintenanceDisableThinking"]').checked,
+    false,
+  );
   assert.match(dom.window.document.body.textContent, /立即提炼与整理/);
   dom.window.close();
   const post = (data) =>
@@ -189,12 +197,12 @@ test("maintenance model picker saves exact chat ids, preserves an unavailable ch
   });
   const admin = await directory.login("alice", password, "admin");
   const headers = { cookie: `valimart_admin_local=${admin}`, origin };
-  const load = async () => {
+  const load = async (name = "maintenanceModel") => {
     const response = await fetch(origin + "/admin/settings/memory", { headers });
     assert.equal(response.status, 200);
     const dom = new JSDOM(await response.text());
     const select = dom.window.document.querySelector(
-      '[data-automatic-memory] select[name="maintenanceModel"]',
+      `[data-automatic-memory] select[name="${name}"]`,
     );
     const options = [...select.options].map((option) => ({
       value: option.value,
@@ -257,6 +265,34 @@ test("maintenance model picker saves exact chat ids, preserves an unavailable ch
   assert.equal(automation.settings().maintenanceModelId, "chat-a");
   assert.equal((await post({ maintenanceModel: "" })).status, 303);
   assert.equal(automation.settings().maintenanceModelId, null);
+  catalogState = "ready";
+  assert.equal(automation.settings().decisionModelId, null);
+  assert.equal(automation.settings().decisionDisableThinking, true);
+  assert.equal(automation.settings().maintenanceDisableThinking, false);
+  assert.deepEqual(
+    (await load("decisionModel")).map(({ text }) => text),
+    ["跟随记忆提炼与整理模型", "聊天甲", "仅展示名", "bare"],
+  );
+  assert.equal((await post({ decisionModel: "named-only" })).status, 303);
+  assert.equal(automation.settings().decisionModelId, "named-only");
+  assert.equal((await load("decisionModel")).find((option) => option.selected).value, "named-only");
+  assert.equal((await post({ decisionModel: "missing" })).status, 400);
+  assert.equal((await post({ decisionModel: "picture" })).status, 400);
+  assert.equal(automation.settings().decisionModelId, "named-only");
+  assert.equal((await post({ thinkingControl: "1", maintenanceDisableThinking: "on" })).status, 303);
+  assert.equal(automation.settings().decisionDisableThinking, false);
+  assert.equal(automation.settings().maintenanceDisableThinking, true);
+  assert.equal((await post({ recall: "on", record: "on" })).status, 303);
+  assert.equal(automation.settings().decisionDisableThinking, false);
+  assert.equal(automation.settings().maintenanceDisableThinking, true);
+  assert.equal(
+    (await post({ thinkingControl: "1", decisionDisableThinking: "on" })).status,
+    303,
+  );
+  assert.equal(automation.settings().decisionDisableThinking, true);
+  assert.equal(automation.settings().maintenanceDisableThinking, false);
+  assert.equal((await post({ decisionModel: "" })).status, 303);
+  assert.equal(automation.settings().decisionModelId, null);
   catalogState = "pending";
   const lookupPending = new Promise((resolve) => {
     lookupStarted = resolve;

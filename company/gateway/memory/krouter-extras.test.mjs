@@ -191,7 +191,7 @@ test("load/status report settings, compatibility fields and a sanitized runtime 
   t.after(() => rm(home, { recursive: true, force: true }));
   const extras = createKRouterExtras({ home, pythonBinary: python });
   const state = await extras.load();
-  assert.equal(state.version, "3.4.0");
+  assert.equal(state.version, "4.0.0");
   assert.deepEqual(state.settings, { semantic: false, rerank: false });
   assert.deepEqual(state.semantic, { enabled: false, ready: false });
   assert.deepEqual(state.rerank, { enabled: false, ready: false });
@@ -210,6 +210,10 @@ test("load/status report settings, compatibility fields and a sanitized runtime 
     assert.equal(env.KROUTER_HOST_CLI, "0");
     assert.equal(env.KROUTER_DECISION_GATE, "0");
     assert.equal(env.KROUTER_HOOK_DECISION, "0");
+    assert.equal(env.KROUTER_LEGACY_CLOUD_GATE, "0");
+    assert.equal(env.KROUTER_LOCAL_GATE, "0");
+    assert.equal(env.KROUTER_GATE_2B_URL, "");
+    assert.equal(env.KROUTER_GATE_2B_ALLOW_REMOTE, "0");
     assert.equal(env.HOME, join(home, "memory", "extras"));
     assert.equal("OPENAI_API_KEY" in env, false);
     assert.equal(Object.values(env).includes("must-not-cross-process-boundary"), false);
@@ -320,7 +324,7 @@ test(
     });
     const initialized = await response;
     assert.equal(initialized.result.serverInfo.name, "krouter");
-    assert.equal(initialized.result.serverInfo.version, "3.4.0");
+    assert.equal(initialized.result.serverInfo.version, "4.0.0");
     const answer = await request(2, "tools/call", {
       name: "krouter_ask",
       arguments: { query: "蓝花差旅住宿费用上限", route: "search" },

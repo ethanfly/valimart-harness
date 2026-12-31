@@ -38,7 +38,7 @@ function jsonResponse(response, status, body) {
   response.end(data);
 }
 
-async function modelAdapter(model, signal, maintenanceModelId) {
+async function modelAdapter(model, signal, maintenanceModelId, disableThinking) {
   if (model === undefined) return null;
   if (typeof model !== "function") throw new Error("Invalid KRouter model adapter");
   const token = randomBytes(32).toString("hex");
@@ -91,6 +91,7 @@ async function modelAdapter(model, signal, maintenanceModelId) {
           system: input.system,
           signal,
           maintenanceModelId,
+          disableThinking,
         });
         if (typeof text !== "string" || Buffer.byteLength(text, "utf8") > MAX_MODEL_TEXT)
           throw new Error("model output limit");
@@ -166,6 +167,7 @@ export function createKRouterWorker({
       confidence,
       page,
       maintenanceModelId,
+      disableThinking,
     } = {},
   ) {
     if (!validVault(vault)) throw new Error("Invalid personal memory vault");
@@ -176,7 +178,7 @@ export function createKRouterWorker({
     let adapter = null;
     try {
       if (operation === "maintain") {
-        adapter = await modelAdapter(model, controller.signal, maintenanceModelId);
+        adapter = await modelAdapter(model, controller.signal, maintenanceModelId, disableThinking);
       }
       if (controller.signal.aborted) throw new Error("KRouter worker cancelled");
       let input;

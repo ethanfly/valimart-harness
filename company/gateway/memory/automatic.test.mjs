@@ -524,9 +524,20 @@ test("saved maintenance model survives restart and an older settings payload", a
       maintain: true,
       intervalHours: 6,
       maintenanceModelId: null,
+      decisionModelId: null,
+      decisionDisableThinking: true,
+      maintenanceDisableThinking: false,
     });
-    reopened.configure({ maintenanceModelId: "maintenance-only" });
+    reopened.configure({
+      maintenanceModelId: "maintenance-only",
+      decisionModelId: "fast-judge",
+      decisionDisableThinking: false,
+      maintenanceDisableThinking: true,
+    });
     assert.equal(reopened.settings().maintenanceModelId, "maintenance-only");
+    assert.equal(reopened.settings().decisionModelId, "fast-judge");
+    assert.equal(reopened.settings().decisionDisableThinking, false);
+    assert.equal(reopened.settings().maintenanceDisableThinking, true);
   } finally {
     await reopened.close();
   }
@@ -540,6 +551,9 @@ test("saved maintenance model survives restart and an older settings payload", a
   });
   try {
     assert.equal(restarted.settings().maintenanceModelId, "maintenance-only");
+    assert.equal(restarted.settings().decisionModelId, "fast-judge");
+    assert.equal(restarted.settings().decisionDisableThinking, false);
+    assert.equal(restarted.settings().maintenanceDisableThinking, true);
     assert.equal(restarted.settings().recall, false);
     assert.equal(restarted.settings().intervalHours, 6);
   } finally {
@@ -553,49 +567,60 @@ test("scheduled and manual maintenance pin the saved model and pick up the next 
     worker: {
       record: async () => {},
       distill: async () => {},
-      maintain: async ({ maintenanceModelId }) => {
-        pins.push(maintenanceModelId);
+      maintain: async ({ maintenanceModelId, disableThinking }) => {
+        pins.push([maintenanceModelId, disableThinking]);
         return { maintenance: { status: "ok" } };
       },
     },
   });
   automation.record(person, turn);
   await automation.flush();
-  assert.deepEqual(pins, [null]);
+  assert.deepEqual(pins, [[null, false]]);
 
-  automation.configure({ maintenanceModelId: "maintenance-only" });
+  automation.configure({ maintenanceModelId: "maintenance-only", maintenanceDisableThinking: true });
   automation.runNow();
   await automation.flush();
-  automation.configure({ maintenanceModelId: "maintenance-next" });
+  automation.configure({ maintenanceModelId: "maintenance-next", maintenanceDisableThinking: false });
   automation.runNow();
   await automation.flush();
-  assert.deepEqual(pins, [null, "maintenance-only", "maintenance-next"]);
+  assert.deepEqual(pins, [
+    [null, false],
+    ["maintenance-only", true],
+    ["maintenance-next", false],
+  ]);
 });
 
 test("session distillation uses the saved maintenance model and picks up changes", async (t) => {
   const pins = [];
   const { automation } = await fixture(t, {
-    distill: async (_turns, _signal, maintenanceModelId) => {
-      pins.push(maintenanceModelId);
+    distill: async (_turns, _signal, maintenanceModelId, options) => {
+      pins.push([maintenanceModelId, options?.disableThinking]);
       return { decisions: ["规则"], preferences: [], corrections: [], lessons: [] };
     },
   });
   automation.record(person, turn);
   automation.seal(person, { sessionID: turn.sessionID });
   await automation.flush();
-  assert.deepEqual(pins, [null]);
+  assert.deepEqual(pins, [[null, false]]);
 
-  automation.configure({ maintenanceModelId: "maintenance-only" });
+  automation.configure({ maintenanceModelId: "maintenance-only", maintenanceDisableThinking: true });
   automation.record(person, { ...turn, turnID: "turn-2", user: "第二条规则" });
   automation.seal(person, { sessionID: turn.sessionID });
   await automation.flush();
-  assert.deepEqual(pins, [null, "maintenance-only"]);
+  assert.deepEqual(pins, [
+    [null, false],
+    ["maintenance-only", true],
+  ]);
 
-  automation.configure({ maintenanceModelId: "maintenance-next" });
+  automation.configure({ maintenanceModelId: "maintenance-next", maintenanceDisableThinking: false });
   automation.record(person, { ...turn, turnID: "turn-3", user: "第三条规则" });
   automation.seal(person, { sessionID: turn.sessionID });
   await automation.flush();
-  assert.deepEqual(pins, [null, "maintenance-only", "maintenance-next"]);
+  assert.deepEqual(pins, [
+    [null, false],
+    ["maintenance-only", true],
+    ["maintenance-next", false],
+  ]);
 });
 
 test("repeated distillation failures are skipped and do not starve other chunks", async (t) => {
@@ -655,6 +680,9 @@ test("employee status omits the maintenance model while admin status keeps it", 
   automation.configure({ maintenanceModelId: "maintenance-only", intervalHours: 6 });
   const employee = automation.status(person);
   assert.equal(Object.hasOwn(employee.settings, "maintenanceModelId"), false);
+  assert.equal(Object.hasOwn(employee.settings, "decisionModelId"), false);
+  assert.equal(Object.hasOwn(employee.settings, "decisionDisableThinking"), false);
+  assert.equal(Object.hasOwn(employee.settings, "maintenanceDisableThinking"), false);
   assert.deepEqual(employee.settings, {
     recall: true,
     record: true,

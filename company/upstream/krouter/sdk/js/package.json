@@ -1,6 +1,6 @@
 {
   "name": "krouter",
-  "version": "3.4.0",
+  "version": "4.0.0",
   "description": "Ask your KRouter memory from JavaScript or TypeScript: the page that answers, its one-line answer, or \"not in the vault\". No dependencies.",
   "type": "module",
   "main": "index.js",
@@ -10,6 +10,6 @@
   "engines": { "node": ">=18" },
   "scripts": { "test": "node --test test/krouter.test.js" },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/398894496-arch/KRouter.git", "directory": "sdk/js" },
+  "repository": { "type": "git", "url": "git+https://github.com/krouter-memory/KRouter.git", "directory": "sdk/js" },
   "keywords": ["memory", "mcp", "agents", "obsidian", "second-brain"]
 }

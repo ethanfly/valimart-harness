@@ -90,7 +90,8 @@ export function createMemoryDecisions({ model, settings, timeoutMs = 6000 }) {
         )
           return reply(400);
         const config = selected();
-        if (!config || config.maintenanceModelId !== permit.modelId) return reply(404);
+        if (!config || (config.decisionModelId ?? config.maintenanceModelId) !== permit.modelId)
+          return reply(404);
         signal.throwIfAborted();
         // 模型目录刷新可能晚于推理超时，必须先结算本次判定，晚到的响应不能覆盖本地命中。
         stage = "model";
@@ -100,6 +101,7 @@ export function createMemoryDecisions({ model, settings, timeoutMs = 6000 }) {
             prompt: JSON.stringify({ question: sanitized(question), pages: pages.map(sanitized) }),
             signal,
             maintenanceModelId: permit.modelId,
+            disableThinking: config.decisionDisableThinking ?? true,
             maxOutputTokens: 256,
           }),
           once(signal, "abort"),
@@ -140,7 +142,10 @@ export function createMemoryDecisions({ model, settings, timeoutMs = 6000 }) {
       const key = "Bearer " + token;
       const controller = new AbortController();
       const current = AbortSignal.any([signal, lifetime.signal, controller.signal]);
-      pending.set(key, { signal: current, modelId: config.maintenanceModelId });
+      pending.set(key, {
+        signal: current,
+        modelId: config.decisionModelId ?? config.maintenanceModelId,
+      });
       current.addEventListener("abort", () => pending.delete(key), { once: true });
       return { token, close: () => controller.abort() };
     },

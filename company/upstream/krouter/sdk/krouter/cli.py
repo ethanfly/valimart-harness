@@ -49,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
     k = sub.add_parser("kb", help="the knowledge base: declare reference folders (add / remove / list), see folders that "
                                   "look like reference material (suggest), import a PDF, Word or HTML file (import)")
     k.add_argument("rest", nargs=argparse.REMAINDER)
+    s = sub.add_parser("semantic", help="optional fully offline local semantic recall for paraphrased wording "
+                                        "(setup | build | status | fetch | nightly)")
+    s.add_argument("rest", nargs=argparse.REMAINDER)
+    g = sub.add_parser("gate", help="fully offline KRouter-Gate-2B refusal & recall gate "
+                                    "(enable-2b | disable-2b | fetch-2b | serve-2b | status)")
+    g.add_argument("rest", nargs=argparse.REMAINDER)
     m = sub.add_parser("mcp", help="run the MCP server (stdio; --http for a team server)")
     m.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
@@ -90,6 +96,23 @@ def main(argv: list[str] | None = None) -> int:
         import kb
 
         return kb.main((["--vault", args.vault] if args.vault else []) + args.rest)
+    elif args.cmd == "semantic":
+        sys.path.insert(0, str(router_dir()))
+        import krouter_home
+        import semantic
+
+        rest = list(args.rest)
+        if rest[:1] in (["status"], ["build"], ["nightly"]):
+            krouter_home.reexec_with_extras(str(router_dir() / "semantic.py"), rest)
+        if rest[:1] == ["setup"] and args.vault and not any(not a.startswith("--") for a in rest[1:]):
+            rest.append(args.vault)
+        return semantic.main(rest)
+    elif args.cmd == "gate":
+        sys.path.insert(0, str(router_dir()))
+        import local_gate
+
+        rest = list(args.rest) or ["status"]
+        return local_gate.main(rest)
     else:
         sys.path.insert(0, str(router_dir()))
         import mcp_server

@@ -36,26 +36,31 @@ export function renderAutomaticMemory(status, extras, catalog) {
   const extraSection = extras ? renderMemoryExtras(extras) : "";
   // 外部 KRouter 没有网关管理的整理模型，不渲染选择器。
   const models = capabilities.record ? chatModels(catalog) : [];
-  const saved = settings.maintenanceModelId ?? "";
-  const savedAvailable = !saved || models.some((model) => model.id === saved);
-  const options = capabilities.record
-    ? [
-        `<option value=""${!saved ? " selected" : ""}>跟随默认聊天模型</option>`,
-        ...(saved && !savedAvailable
-          ? [`<option value="${e(saved)}" selected>${e(saved)}（当前不可用）</option>`]
-          : []),
-        ...models.map(
-          (model) =>
-            `<option value="${e(model.id)}"${model.id === saved ? " selected" : ""}>${e(modelLabel(model))}</option>`,
-        ),
-      ]
-    : [];
-  const picker = options.length
+  const modelOptions = (saved, fallbackLabel) =>
+    capabilities.record
+      ? [
+          `<option value=""${!saved ? " selected" : ""}>${e(fallbackLabel)}</option>`,
+          ...(saved && !models.some((model) => model.id === saved)
+            ? [`<option value="${e(saved)}" selected>${e(saved)}（当前不可用）</option>`]
+            : []),
+          ...models.map(
+            (model) =>
+              `<option value="${e(model.id)}"${model.id === saved ? " selected" : ""}>${e(modelLabel(model))}</option>`,
+          ),
+        ]
+      : [];
+  const maintenanceOptions = modelOptions(settings.maintenanceModelId ?? "", "跟随默认聊天模型");
+  const decisionOptions = modelOptions(settings.decisionModelId ?? "", "跟随记忆提炼与整理模型");
+  const picker = maintenanceOptions.length
     ? `<input type="hidden" name="decisionControl" value="1">
-      <label class="memory-toggle"><input type="checkbox" name="decision" aria-label="网关判定"${settings.decision ? " checked" : ""}><span><strong>网关判定</strong><small>将问题和最多 5 段脱敏候选交给下方模型筛选。模型超时或不可用时保留本地检索结果。</small></span></label>
-      <label class="field">记忆提炼与整理模型<select name="maintenanceModel" aria-label="记忆提炼与整理模型">${options.join("")}</select><small>用于检索判定、会话提炼和整理。未选择时跟随默认聊天模型。模型不可用时保留已保存的选择。</small></label>`
+      <input type="hidden" name="thinkingControl" value="1">
+      <label class="field">记忆提炼与整理模型<select name="maintenanceModel" aria-label="记忆提炼与整理模型">${maintenanceOptions.join("")}</select><small>用于会话提炼与定时整理，建议选择强模型。未选择时跟随默认聊天模型。模型不可用时保留已保存的选择。</small></label>
+      <label class="memory-toggle"><input type="checkbox" name="maintenanceDisableThinking" aria-label="提炼与整理关闭思考"${settings.maintenanceDisableThinking ? " checked" : ""}><span><strong>提炼与整理关闭思考</strong><small>开启后向提炼与整理模型发送关闭思考参数；使用强推理模型时通常保持关闭。</small></span></label>
+      <label class="memory-toggle"><input type="checkbox" name="decision" aria-label="网关判定"${settings.decision ? " checked" : ""}><span><strong>网关判定</strong><small>将问题和最多 5 段脱敏候选交给下方判定模型筛选。模型超时或不可用时保留本地检索结果。</small></span></label>
+      <label class="field">检索判定模型<select name="decisionModel" aria-label="检索判定模型">${decisionOptions.join("")}</select><small>用于自动召回与主动检索的候选筛选，建议选择低延迟快模型。未选择时跟随记忆提炼与整理模型。模型不可用时保留已保存的选择。</small></label>
+      <label class="memory-toggle"><input type="checkbox" name="decisionDisableThinking" aria-label="检索判定关闭思考"${settings.decisionDisableThinking ? " checked" : ""}><span><strong>检索判定关闭思考</strong><small>默认开启。按协议发送关闭思考参数，缩短判定耗时并避免输出预算被思考耗尽。</small></span></label>`
     : "";
-  return `${extraSection}<section class="memory-automation" data-automatic-memory><h2>自动记忆</h2><p class="hint">自动写入仅限个人记忆。模型提炼内容保留来源并标为候选，岗位与公司记忆继续只读。</p>${!capabilities.record ? '<p class="hint">当前连接外部 KRouter，可自动召回。完整记录、提炼与整理需要网关内嵌模式，以便安全管理个人记忆库。</p>' : ""}<form class="fields" method="post" action="/admin/settings/memory"><input type="hidden" name="mode" value="automatic-memory">${flags}${picker}<label class="field">整理间隔（小时）<input type="number" name="intervalHours" value="${e(settings.intervalHours)}" min="1" max="168" required><small>1 至 168 小时。会话空闲 30 秒后可提炼，无需等到定时整理。</small></label><div class="form-actions"><button type="submit" name="action" value="save">保存自动记忆设置</button><button class="secondary" type="submit" name="action" value="run-now"${capabilities.maintain ? "" : " disabled"}>立即提炼与整理</button></div></form><dl class="facts"><div><dt>当前状态</dt><dd>${status.running ? e({ record: "记录中", distill: "提炼中", maintain: "整理中" }[status.running] ?? "处理中") : e(ERRORS[status.error] ?? "已就绪")}</dd></div><div><dt>待记录 / 待提炼</dt><dd>${status.pendingRecord} / ${status.pendingDistill}</dd></div>${status.skipped ? `<div><dt>已跳过</dt><dd>${status.skipped}</dd></div>` : ""}<div><dt>最近记录</dt><dd>${e(time(status.lastRecord))}</dd></div><div><dt>最近提炼</dt><dd>${e(time(status.lastDistill))}</dd></div><div><dt>最近整理</dt><dd>${e(time(status.lastMaintenance))}</dd></div></dl><p class="hint">提炼与整理使用上方选择的记忆整理模型；未选择时跟随默认聊天模型。没有模型或服务暂不可用时保留待办并重试；刷新本页查看进度。输入 #不记 可停止该会话后续的自动记录。</p></section>`;
+  return `${extraSection}<section class="memory-automation" data-automatic-memory><h2>自动记忆</h2><p class="hint">自动写入仅限个人记忆。模型提炼内容保留来源并标为候选，岗位与公司记忆继续只读。</p>${!capabilities.record ? '<p class="hint">当前连接外部 KRouter，可自动召回。完整记录、提炼与整理需要网关内嵌模式，以便安全管理个人记忆库。</p>' : ""}<form class="fields" method="post" action="/admin/settings/memory"><input type="hidden" name="mode" value="automatic-memory">${flags}${picker}<label class="field">整理间隔（小时）<input type="number" name="intervalHours" value="${e(settings.intervalHours)}" min="1" max="168" required><small>1 至 168 小时。会话空闲 30 秒后可提炼，无需等到定时整理。</small></label><div class="form-actions"><button type="submit" name="action" value="save">保存自动记忆设置</button><button class="secondary" type="submit" name="action" value="run-now"${capabilities.maintain ? "" : " disabled"}>立即提炼与整理</button></div></form><dl class="facts"><div><dt>当前状态</dt><dd>${status.running ? e({ record: "记录中", distill: "提炼中", maintain: "整理中" }[status.running] ?? "处理中") : e(ERRORS[status.error] ?? "已就绪")}</dd></div><div><dt>待记录 / 待提炼</dt><dd>${status.pendingRecord} / ${status.pendingDistill}</dd></div>${status.skipped ? `<div><dt>已跳过</dt><dd>${status.skipped}</dd></div>` : ""}<div><dt>最近记录</dt><dd>${e(time(status.lastRecord))}</dd></div><div><dt>最近提炼</dt><dd>${e(time(status.lastDistill))}</dd></div><div><dt>最近整理</dt><dd>${e(time(status.lastMaintenance))}</dd></div></dl><p class="hint">提炼与整理使用上方选择的强模型（未选时跟随默认聊天模型）；检索判定可单独配置低延迟快模型（未选时跟随提炼与整理模型）。没有模型或服务暂不可用时保留待办并重试；刷新本页查看进度。输入 #不记 可停止该会话后续的自动记录。</p></section>`;
 }
 const EXTRA_ERRORS = {
   cancelled: "任务已取消。",

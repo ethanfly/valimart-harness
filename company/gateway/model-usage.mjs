@@ -42,6 +42,18 @@ const protocols = new Set([
   "audio",
 ]);
 const outcomes = new Set(["success", "failure", "cancelled"]);
+const transports = new Set(["websocket", "http-fallback", "http"]);
+const transportMetrics = {
+  requestCount: "request_count",
+  successCount: "success_count",
+  failureCount: "failure_count",
+  cancelledCount: "cancelled_count",
+  durationMs: "duration_ms",
+};
+const transportColumns = Object.values(transportMetrics);
+const transportSums = Object.entries(transportMetrics)
+  .map(([name, column]) => `COALESCE(SUM(${column}), 0) AS ${name}`)
+  .join(", ");
 
 // 读取归一：readBigInts 把 int64 内的精确整数读为 BigInt；安全范围内回落为 number
 // （通知 UI 的契约），超出安全范围但在 int64 内保留精确 BigInt，不再像旧的
@@ -108,7 +120,7 @@ function boundedUsage(usage) {
 // 从任意入参提炼出有界的聚合记录；非法或缺失关键身份时返回 null，不进入后台写入。
 function boundaryRecord(rec) {
   if (!rec || typeof rec !== "object") return null;
-  const { employeeId, modelId, protocol, startedAt, durationMs, outcome, usage } = rec;
+  const { employeeId, modelId, protocol, startedAt, durationMs, outcome, usage, transport } = rec;
   if (!recordIsValid({ employeeId, modelId, protocol, startedAt, durationMs, outcome }))
     return null;
   return {
@@ -118,6 +130,7 @@ function boundaryRecord(rec) {
     startedAt,
     durationMs,
     outcome,
+    ...(transports.has(transport) ? { transport } : {}),
     usage: boundedUsage(usage),
   };
 }
@@ -138,11 +151,21 @@ export function modelUsageStore(file, tenantId, clock = Date.now) {
       ${columns.map((column) => `${column} INTEGER NOT NULL`).join(", ")},
       PRIMARY KEY (tenant,day,employee,model,protocol)
     ) WITHOUT ROWID;
-    CREATE INDEX IF NOT EXISTS model_usage_employee_day ON model_usage_daily(tenant,employee,day);`);
+    CREATE INDEX IF NOT EXISTS model_usage_employee_day ON model_usage_daily(tenant,employee,day);
+    CREATE TABLE IF NOT EXISTS model_transport_daily (
+      tenant TEXT NOT NULL, day TEXT NOT NULL, employee TEXT NOT NULL, model TEXT NOT NULL, protocol TEXT NOT NULL, transport TEXT NOT NULL,
+      ${transportColumns.map((column) => `${column} INTEGER NOT NULL`).join(", ")},
+      PRIMARY KEY (tenant,day,employee,model,protocol,transport)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS model_transport_employee_day ON model_transport_daily(tenant,employee,day);`);
   const add =
     db.prepare(`INSERT INTO model_usage_daily (tenant,day,employee,model,protocol,${columns.join(",")})
     VALUES (?,?,?,?,?,${columns.map(() => "?").join(",")}) ON CONFLICT(tenant,day,employee,model,protocol) DO UPDATE SET
     ${columns.map((column) => `${column}=${column}+excluded.${column}`).join(", ")}`);
+  const addTransport =
+    db.prepare(`INSERT INTO model_transport_daily (tenant,day,employee,model,protocol,transport,${transportColumns.join(",")})
+    VALUES (?,?,?,?,?,?,${transportColumns.map(() => "?").join(",")}) ON CONFLICT(tenant,day,employee,model,protocol,transport) DO UPDATE SET
+    ${transportColumns.map((column) => `${column}=${column}+excluded.${column}`).join(", ")}`);
 
   function window(range, employee) {
     const now = clock();
@@ -170,7 +193,8 @@ export function modelUsageStore(file, tenantId, clock = Date.now) {
   }
   return {
     record(rec) {
-      const { employeeId, modelId, protocol, startedAt, durationMs, outcome, usage } = rec ?? {};
+      const { employeeId, modelId, protocol, startedAt, durationMs, outcome, usage, transport } =
+        rec ?? {};
       if (!recordIsValid({ employeeId, modelId, protocol, startedAt, durationMs, outcome }))
         return false;
       const confirmed =
@@ -181,9 +205,10 @@ export function modelUsageStore(file, tenantId, clock = Date.now) {
         usageCount(usage.cacheReadInputTokens) &&
         usageCount(usage.cacheCreationInputTokens) &&
         (usage.cacheUsageKnown === undefined || typeof usage.cacheUsageKnown === "boolean");
+      const day = utcDay(startedAt);
       add.run(
         tenantId,
-        utcDay(startedAt),
+        day,
         employeeId,
         modelId,
         protocol,
@@ -199,6 +224,21 @@ export function modelUsageStore(file, tenantId, clock = Date.now) {
         confirmed ? (usage.cacheReadInputTokens ?? 0) : 0,
         confirmed ? (usage.cacheCreationInputTokens ?? 0) : 0,
       );
+      if (transports.has(transport)) {
+        addTransport.run(
+          tenantId,
+          day,
+          employeeId,
+          modelId,
+          protocol,
+          transport,
+          1,
+          Number(outcome === "success"),
+          Number(outcome === "failure"),
+          Number(outcome === "cancelled"),
+          durationMs,
+        );
+      }
       return true;
     },
     summary(range = "all", employee) {
@@ -232,6 +272,15 @@ export function modelUsageStore(file, tenantId, clock = Date.now) {
         AND employee IN (${ids.map(() => "?").join(",")}) GROUP BY employee`)
         .all(...args, ...ids);
       return new Map(rows.map(({ employee, ...result }) => [employee, normalizeRow(result)]));
+    },
+    transports(range = "30d", employee) {
+      if (!MODEL_USAGE_RANGES.includes(range)) range = "30d";
+      const scope = window(range, employee);
+      return db
+        .prepare(`SELECT transport, model, protocol, ${transportSums} FROM model_transport_daily
+        WHERE ${scope.where} GROUP BY transport, model, protocol ORDER BY requestCount DESC, transport, model, protocol`)
+        .all(...scope.args)
+        .map(normalizeRow);
     },
     close: () => db.close(),
   };
@@ -331,6 +380,10 @@ export async function openGatewayModelUsage(file, tenantId, options = {}) {
     employees(employeeIds, range = "30d") {
       if (closed) return Promise.reject(closedError());
       return request("employees", { ids: employeeIds ?? [], range });
+    },
+    transports(range = "30d", employee) {
+      if (closed) return Promise.reject(closedError());
+      return request("transports", { range, employee });
     },
     close() {
       // 并发 close 复用同一排空 promise；FIFO 保证 close 在所有已入队指令之后处理。

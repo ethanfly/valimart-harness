@@ -239,3 +239,71 @@ test("chat visibility applies only to the configured CPA and preserves registry 
   );
   assert.equal(visibilityReads, 3);
 });
+
+test("resolveRoute uses stale-while-revalidate across TTL expiry and picks up rotated key files", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const root = await mkdtemp(join(tmpdir(), "huilima-catalog-swr-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const key = join(root, "key");
+  await writeFile(key, "key-v1\n");
+  const registry = modelRegistry(db, "tenant");
+  const defaults = defaultModelStore(db, "tenant");
+  let clock = 0;
+  let listCalls = 0;
+  let releaseSecondList;
+  const secondListStarted = new Promise((resolve) => {
+    releaseSecondList = resolve;
+  });
+  let finishSecondList;
+  const holdSecondList = new Promise((resolve) => {
+    finishSecondList = resolve;
+  });
+  const seenAuth = [];
+  const endpoint = await fixture(t, async (req, res) => {
+    seenAuth.push(req.headers.authorization);
+    if (req.url === "/v1/models") {
+      listCalls++;
+      if (listCalls === 2) {
+        releaseSecondList();
+        await holdSecondList;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "m1" }] }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  registry.putEndpoint({ endpoint, protocols: ["chat-completions"] });
+  const catalog = modelRegistryCatalog({
+    registry,
+    defaultModelStore: defaults,
+    keyFiles: new Map([[endpoint, key]]),
+    ttl: 100,
+    clock: () => clock,
+  });
+
+  const first = await catalog.resolveRoute("m1", "chat-completions");
+  assert.equal(first?.rawId, "m1");
+  assert.equal(listCalls, 1);
+
+  clock = 101;
+  // TTL 过期后路由解析立即返回旧目录并在后台刷新，不阻塞推理请求。
+  const stale = await catalog.resolveRoute("m1", "chat-completions");
+  assert.equal(stale?.rawId, "m1");
+  await secondListStarted;
+  assert.equal(listCalls, 2);
+
+  await writeFile(key, "key-v2-rotated\n");
+  const resp = await catalog.forward(stale, "/v1/chat/completions", {
+    method: "POST",
+    body: JSON.stringify({ model: "m1" }),
+  });
+  assert.equal(resp.status, 200);
+  await resp.text();
+  assert.equal(seenAuth.at(-1), "Bearer key-v2-rotated");
+
+  finishSecondList();
+  await catalog.entries();
+});

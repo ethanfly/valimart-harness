@@ -40,6 +40,9 @@ if (store) {
           // Node structured clone 直接支持 Map，无需转成条目数组。
           value = store.employees(ids, range);
           break;
+        case "transports":
+          value = store.transports(range, employee);
+          break;
         case "close":
           store.close();
           value = "closed";

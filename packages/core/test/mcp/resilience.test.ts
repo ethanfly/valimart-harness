@@ -442,4 +442,57 @@ describe("MCP reconnect", () => {
       expect(server.seen.initializations).toBe(2)
     }),
   )
+
+  it.effect("reconnects when a previously opened standalone SSE stream gets 404 after session expiry", () =>
+    Effect.gen(function* () {
+      const server = yield* serve({ era: "legacy" })
+      const opened = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>()
+      let firstSession: string | undefined
+      let expired = false
+      let expiredGets = 0
+      let expiredDeletes = 0
+      server.intercept((request) => {
+        const session = request.headers.get("mcp-session-id")
+        if (!session) return undefined
+        if (expired && session === firstSession) {
+          if (request.method === "GET") expiredGets++
+          if (request.method === "DELETE") expiredDeletes++
+          return new Response(null, { status: 404 })
+        }
+        if (!firstSession && request.method === "GET" && !request.headers.has("last-event-id")) {
+          firstSession = session
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("retry: 1\n\n"))
+              opened.resolve(controller)
+            },
+          })
+          return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })
+        }
+        return undefined
+      })
+
+      const place = yield* (yield* world).open({
+        servers: { fixture: remote(server.url, { pool: false }) },
+      })
+      yield* place.settled("fixture")
+      yield* until("the prompts listing", place.mcp.prompts(), (prompts) => prompts.length > 0)
+      const controller = yield* Effect.promise(() => opened.promise)
+      expect(server.seen.initializations).toBe(1)
+
+      expired = true
+      yield* server.restart()
+      controller.close()
+
+      yield* until(
+        "the expired session to reconnect",
+        Effect.sync(() => server.seen.initializations),
+        (count) => count === 2,
+      )
+      yield* until("the recovered status", place.status("fixture"), (status) => status?.status === "connected")
+      expect(expiredGets).toBe(1)
+      expect(expiredDeletes).toBe(0)
+      expect((yield* echo(place)).isError).toBe(false)
+    }),
+  )
 })

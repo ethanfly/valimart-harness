@@ -15,6 +15,9 @@ export const AUTO_DEFAULTS = Object.freeze({
   maintain: true,
   intervalHours: 24,
   maintenanceModelId: null,
+  decisionModelId: null,
+  decisionDisableThinking: true,
+  maintenanceDisableThinking: false,
 });
 export function normalizeAutomaticSettings(value, previous = AUTO_DEFAULTS) {
   if (
@@ -26,18 +29,28 @@ export function normalizeAutomaticSettings(value, previous = AUTO_DEFAULTS) {
     throw new AutomaticMemoryFault(400, "自动记忆设置无效。");
   const result = { ...previous, ...value };
   if (
-    ["recall", "decision", "record", "distill", "maintain"].some((key) => typeof result[key] !== "boolean") ||
+    [
+      "recall",
+      "decision",
+      "record",
+      "distill",
+      "maintain",
+      "decisionDisableThinking",
+      "maintenanceDisableThinking",
+    ].some((key) => typeof result[key] !== "boolean") ||
     !Number.isInteger(result.intervalHours) ||
     result.intervalHours < 1 ||
     result.intervalHours > 168
   )
     throw new AutomaticMemoryFault(400, "请选择有效开关及 1 至 168 小时的整理间隔。");
-  const { maintenanceModelId } = result;
+  const { maintenanceModelId, decisionModelId } = result;
   if (
     maintenanceModelId !== null &&
     (typeof maintenanceModelId !== "string" || !maintenanceModelId.trim())
   )
     throw new AutomaticMemoryFault(400, "请选择有效的记忆整理模型。");
+  if (decisionModelId !== null && (typeof decisionModelId !== "string" || !decisionModelId.trim()))
+    throw new AutomaticMemoryFault(400, "请选择有效的检索判定模型。");
   return result;
 }
 export function redactMemory(text) {

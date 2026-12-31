@@ -88,7 +88,22 @@ function excerpt(text, budget) {
   const half = Math.floor((budget - marker.length) / 2);
   return text.slice(0, half) + marker + text.slice(-half);
 }
-function requestPayload(protocol, rawId, system, input, output) {
+function thinkingPayload(protocol, rawId, reasoningLevels, disableThinking) {
+  if (disableThinking === false) return {};
+  if (disableThinking === undefined)
+    // DeepSeek V4 默认思考会耗尽记忆任务的输出预算，未显式指定时保持禁用。
+    return protocol === "chat-completions" && /\bdeepseek-v4\b/i.test(rawId)
+      ? { thinking: { type: "disabled" } }
+      : {};
+  if (protocol === "responses") return { reasoning: { effort: "none" } };
+  if (protocol === "messages") return { thinking: { type: "disabled" } };
+  if (reasoningLevels?.includes("none")) return { reasoning_effort: "none" };
+  if (/\bqwen/i.test(rawId)) return { enable_thinking: false };
+  if (/\b(?:deepseek|glm)/i.test(rawId)) return { thinking: { type: "disabled" } };
+  return { reasoning_effort: "none" };
+}
+function requestPayload(protocol, rawId, system, input, output, reasoningLevels, disableThinking) {
+  const thinking = thinkingPayload(protocol, rawId, reasoningLevels, disableThinking);
   if (protocol === "responses")
     return {
       path: "/v1/responses",
@@ -99,6 +114,7 @@ function requestPayload(protocol, rawId, system, input, output) {
         max_output_tokens: output,
         stream: false,
         store: false,
+        ...thinking,
       },
     };
   if (protocol === "messages")
@@ -110,6 +126,7 @@ function requestPayload(protocol, rawId, system, input, output) {
         messages: [{ role: "user", content: input }],
         max_tokens: output,
         stream: false,
+        ...thinking,
       },
     };
   return {
@@ -124,8 +141,7 @@ function requestPayload(protocol, rawId, system, input, output) {
       stream: false,
       // 记忆任务需要稳定的 JSON；温度 0 减少模型输出格式抖动。
       temperature: 0,
-      // DeepSeek V4 默认思考会耗尽记忆任务的输出预算，导致 HTTP 200 但没有正文。
-      ...(/\bdeepseek-v4\b/i.test(rawId) ? { thinking: { type: "disabled" } } : {}),
+      ...thinking,
     },
   };
 }
@@ -144,8 +160,16 @@ function responseText(protocol, data) {
       .join("");
   return data.choices?.[0]?.message?.content;
 }
-async function forwardText(catalog, model, route, system, input, output, signal) {
-  const { path, payload } = requestPayload(model.protocol, route.rawId, system, input, output);
+async function forwardText(catalog, model, route, system, input, output, signal, disableThinking) {
+  const { path, payload } = requestPayload(
+    model.protocol,
+    route.rawId,
+    system,
+    input,
+    output,
+    model.reasoningLevels,
+    disableThinking,
+  );
   const response = await catalog.forward(route, path, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -175,7 +199,7 @@ async function resolveModel(catalog, signal, maintenanceModelId) {
 }
 export function createMemoryDistiller(catalog) {
   // 第三个参数来自管理台的“记忆整理模型”；未选择时 resolveModel 跟随默认聊天模型。
-  return async (turns, outerSignal, maintenanceModelId) => {
+  return async (turns, outerSignal, maintenanceModelId, { disableThinking } = {}) => {
     const signal = requestSignal(outerSignal);
     const { model, route } = await resolveModel(catalog, signal, maintenanceModelId);
     const output = outputLimit(model);
@@ -189,7 +213,16 @@ export function createMemoryDistiller(catalog) {
         assistant: excerpt(redactMemory(turn.assistant), Math.floor(perTurn * 0.3)),
       })),
     });
-    const text = await forwardText(catalog, model, route, SYSTEM, input, output, signal);
+    const text = await forwardText(
+      catalog,
+      model,
+      route,
+      SYSTEM,
+      input,
+      output,
+      signal,
+      disableThinking,
+    );
     return validateMemoryDigest(
       JSON.parse(
         text.replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, ""),
@@ -204,6 +237,7 @@ export function createMemoryTextModel(catalog) {
     system,
     signal: outerSignal,
     maintenanceModelId,
+    disableThinking,
     maxOutputTokens = Infinity,
   } = {}) => {
     const signal = requestSignal(outerSignal);
@@ -222,7 +256,7 @@ export function createMemoryTextModel(catalog) {
       Math.max(0, budget - systemText.length),
     );
     return redactMemory(
-      await forwardText(catalog, model, route, systemText, input, output, signal),
+      await forwardText(catalog, model, route, systemText, input, output, signal, disableThinking),
     );
   };
 }

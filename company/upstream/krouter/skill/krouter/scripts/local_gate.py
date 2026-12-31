@@ -1,0 +1,1053 @@
+#!/usr/bin/env python3
+"""KRouter v4.0 — 100% offline, zero-API-key `KRouter-Gate-2B` local refusal & recall engine.
+
+Single unified offline gate architecture (`Apache-2.0`):
+- Base model: `google/gemma-4-E2B-it` (`Q4_K_M` GGUF, local loopback `llama-server`)
+- Adapter: `92 MB` F16 LoRA GGUF (`krouter-gate-2b-lora.gguf`, WiSE-FT `--lora-scaled ...:0.65`)
+- Zero cloud API keys, zero outbound data: connects strictly to loopback (`127.0.0.1` / `localhost` / `::1`)
+  unless `KROUTER_GATE_2B_ALLOW_REMOTE=1` is explicitly set.
+- One-command managed setup: `krouter gate enable-2b` / `disable-2b` / `status`.
+- Secret pages never expose their body (`SECRET` placeholder) and all excerpts pass through `recall_index.redact()`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+SWITCH = "KROUTER_LOCAL_GATE"
+
+# KRouter-Gate-2B (Set 73+): google/gemma-4-E2B-it (Apache-2.0) + 92 MB LoRA GGUF (scale 0.65)
+GATE_2B_MODEL_ID = "KRouter-Gate-2B"
+GATE_2B_URL_ENV = "KROUTER_GATE_2B_URL"
+GATE_2B_DEFAULT_PORT = 18080
+GATE_2B_DEFAULT_URL = f"http://127.0.0.1:{GATE_2B_DEFAULT_PORT}"
+GATE_2B_BASE_FILENAME = "gemma-4-E2B-it-Q4_K_M.gguf"
+GATE_2B_BASE_URLS = (
+    "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
+    "https://modelscope.cn/models/unsloth/gemma-4-E2B-it-GGUF/resolve/master/gemma-4-E2B-it-Q4_K_M.gguf",
+)
+GATE_2B_LORA_FILENAME = "krouter-gate-2b-lora.gguf"
+GATE_2B_LORA_URL = (
+    "https://github.com/krouter-memory/KRouter/releases/download/v3.6.0/"
+    "krouter-gate-2b-lora.gguf"
+)
+GATE_2B_LORA_SHA256 = "2f40fa3470dfef823772d37aab680ec65bbf5e330c209d1832a700877ef6c0ce"
+GATE_2B_SCALE = 0.65
+GATE_2B_TIMEOUT = 15.0
+GATE_2B_HOOK_TIMEOUT = 8.0
+GATE_2B_MAX_BODY_CHARS = 440
+
+# Legacy ONNX constants retained solely for backward-compatible test/API imports
+MODEL_ID = "krouter-gate-m3-v2-wise50"
+DEFAULT_ARCHIVE_URL = (
+    "https://github.com/krouter-memory/KRouter/releases/download/v3.5.0/"
+    "krouter-gate-m3-v2-wise50-onnx.tar.gz"
+)
+ARCHIVE_SHA256 = "d57ee0b4670726fd4597d3c7ab84711f2a55132b53b7b601b9f5005a3684a5c6"
+MODEL_SHA256 = "adf5520471121e38d9944d4e9a8a85468bd410e2765dcc48cd92b300cffa9599"
+
+GATE_2B_LISTWISE_PROMPT = """You are a strict memory retrieval judge. Given a User Question and numbered candidate memory notes, pick the SINGLE [active] note that answers or resolves the User Question, or output 0 if none does.
+
+Rules:
+1. Ignore notes marked [superseded].
+2. A note COUNTS AS AN ANSWER (output its number 1..{n}, NOT 0) if it:
+   - Directly states the answer (including a "No / Forbidden / Not allowed" answer to a Yes/No question), OR
+   - Explicitly retires/replaces the older tool or rule asked about, OR
+   - States a range/threshold rule that determines the answer for the asked number/case.
+3. Output 0 if NO [active] note covers the exact entity, scope, environment, or specific detail asked.
+4. Reply with ONLY ONE integer (0..{n}).
+
+User Question: {q}
+
+Candidates:
+{cands}
+
+Answer:"""
+
+GATE_2B_KEYWORD_PROMPT = """You are a memory retrieval judge for keyword/topic lookups. Given User Search Keywords and numbered candidate memory notes, pick the SINGLE best [active] note that documents, tracks, defines, or contains substantive rules/notes for the topic in User Search Keywords, or output 0 ONLY if none is about that topic.
+
+Rules:
+1. Ignore notes marked [superseded].
+2. Output the best matching note number (1..{n}) whenever an [active] note is an index, guide, project page, rule, or log substantively covering the named entity, tool, workflow, or concept in User Search Keywords (even if the keyword query is broad).
+3. Output 0 ONLY if every candidate merely shares an incidental generic word or belongs to a completely different entity/topic.
+4. Reply with ONLY ONE integer (0..{n}).
+
+User Search Keywords: {q}
+
+Candidates:
+{cands}
+
+Answer:"""
+
+GATE_2B_HOOK_PROMPT = """You are a strict subconscious memory hook judge. A user just sent a casual message during a coding/work session. Given the User Message and numbered candidate [active] memory notes (rules, preferences, settled decisions), decide whether the user's message directly touches, invokes, or risks violating ONE specific [active] rule/decision.
+
+Rules:
+1. Ignore notes marked [superseded].
+2. Output the matching note number (1..{n}) ONLY if the user is clearly about to act on, ask about, or discuss the exact subject of that settled rule/decision (e.g. moving a protected folder, picking a tool/branch/format you already settled, or touching a changed rule).
+3. Output 0 if the message is casual small talk, unrelated work, a generic greeting, or only shares an accidental word with a candidate. Staying quiet (0) is much better than interrupting with an irrelevant note.
+4. Reply with ONLY ONE integer (0..{n}).
+
+User Message: {q}
+
+Candidates:
+{cands}
+
+Answer:"""
+
+K = 5
+THRESHOLD = 0.15
+PAGE_THRESHOLD = 0.15
+MAX_BODY_CHARS = 420
+MAX_LENGTH = 512
+SECRET = "(a page marked secret: its text is not shown)"
+
+NOTE = {
+    "picked": "local_gate: {model} scored {n} pages (best={score:.2f}) and kept {kept} relevant page(s)",
+    "none": "local_gate: {model} scored {n} pages (best={score:.2f}) and found none answering the question",
+    "picked_2b": "local_gate: {model} judged {n} active page(s) and kept {kept} relevant page(s)",
+    "none_2b": "local_gate: {model} judged {n} active page(s) and found none answering the question",
+}
+
+_STATE: dict = {}
+_LOCK = threading.Lock()
+_SCORES: dict[str, float] = {}
+_SCORES_MAX = 20_000
+_PROBE_CACHE: dict[str, tuple[float, bool]] = {}
+_PROBE_TTL = 10.0
+
+_EN_QUESTION_WORDS = re.compile(
+    r"^\s*(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|do|does|did|can|could|should|would|will|has|have|had)\b",
+    re.I,
+)
+_ZH_QUESTION_WORDS = re.compile(
+    r"(?:什么|怎么|怎样|如何|为什么|为何|哪儿|哪里|哪个|哪些|是否|能不能|可不可以|要不要|有没有|多少|几|吗|呢|？|\?)"
+)
+_EN_SENTENCE_GLUE = frozenset(
+    {"the", "a", "an", "to", "of", "in", "on", "for", "with", "that", "this", "our", "my", "we", "i"}
+)
+
+
+def is_keyword_query(query: str) -> bool:
+    """Detect terse space-separated keyword lookups (e.g. `krouter beam 1m`, `ffmpeg 竖屏 字幕`).
+
+    Conservative by design: natural-language questions return False so listwise QA prompts remain strict.
+    """
+    q = (query or "").strip()
+    if not q or len(q) > 80:
+        return False
+    if re.search(r"[?？。!！,，;；\n]", q):
+        return False
+    if _EN_QUESTION_WORDS.search(q) or _ZH_QUESTION_WORDS.search(q):
+        return False
+    parts = q.split()
+    if len(parts) == 1:
+        return len(q) <= 32 and not re.search(r"[\u4e00-\u9fff]{7,}", q)
+    if 2 <= len(parts) <= 6 and all(len(p) <= 28 for p in parts):
+        if sum(1 for p in parts if p.lower() in _EN_SENTENCE_GLUE) >= 2:
+            return False
+        return True
+    return False
+
+
+def collect_candidates(res: dict, k: int = K) -> list[dict]:
+    """Merge direct leads, associated pages, remaining hits, and `more`, deduplicated by `rel`, capped at `k`."""
+    hits = list(res.get("hits") or ())
+    assoc = list(res.get("assoc") or ())
+    more = list(res.get("more") or ())
+    ordered = hits[:3] + assoc + hits[3:] + more
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in ordered:
+        rel = item.get("rel")
+        if not rel or rel in seen:
+            continue
+        seen.add(rel)
+        out.append(item)
+        if len(out) >= k:
+            return out
+    return out
+
+
+def state_file() -> Path:
+    base = Path(os.environ.get("KROUTER_STATE_DIR") or Path.home() / ".dsh-krouter")
+    return base / "gate2b.json"
+
+
+def _read_managed_state() -> dict:
+    sf = state_file()
+    if not sf.is_file():
+        return {}
+    try:
+        return json.loads(sf.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _write_managed_state(data: dict) -> None:
+    sf = state_file()
+    sf.parent.mkdir(parents=True, exist_ok=True)
+    sf.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def model_dir() -> Path:
+    env = os.environ.get("KROUTER_LOCAL_GATE_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "krouter" / "models" / MODEL_ID
+
+
+def _model_files(root: Path) -> tuple[Path | None, Path | None]:
+    for cand_dir in (root, root / "onnx"):
+        onnx_f = cand_dir / "model_int8.onnx"
+        if not onnx_f.is_file():
+            onnx_f = cand_dir / "model.onnx"
+        tok_f = cand_dir / "tokenizer.json"
+        if onnx_f.is_file() and tok_f.is_file():
+            return onnx_f, tok_f
+    return None, None
+
+
+def enabled() -> bool:
+    return os.environ.get(SWITCH, "1").strip().lower() not in ("0", "off", "false", "no")
+
+
+def gate_2b_dir() -> Path:
+    env = os.environ.get("KROUTER_GATE_2B_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "krouter" / "models" / "krouter-gate-2b"
+
+
+def _is_loopback_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except Exception:  # noqa: BLE001
+        return False
+    if parsed.scheme not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").strip().lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+def _probe_health(base_url: str, timeout: float = 0.25) -> tuple[bool, float]:
+    """Quick loopback `/health` probe with short in-process TTL cache."""
+    t0 = time.perf_counter()
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        req = urllib.request.Request(f"{base_url.rstrip('/')}/health", method="GET")
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            ok = resp.status == 200 and ("ok" in raw.lower() or "status" in raw.lower() or raw.strip() == "")
+            return ok, (time.perf_counter() - t0) * 1000.0
+    except Exception:  # noqa: BLE001
+        return False, (time.perf_counter() - t0) * 1000.0
+
+
+def gate_2b_health(base_url: str | None = None, *, bypass_cache: bool = False) -> tuple[bool, float]:
+    url = (base_url or gate_2b_url()).strip().rstrip("/")
+    if not url:
+        return False, 0.0
+    now = time.monotonic()
+    if not bypass_cache:
+        cached = _PROBE_CACHE.get(url)
+        if cached and now - cached[0] < _PROBE_TTL:
+            return cached[1], 0.0
+    ok, ms = _probe_health(url)
+    _PROBE_CACHE[url] = (now, ok)
+    return ok, ms
+
+
+def gate_2b_url() -> str:
+    """Return configured or managed loopback URL for local `KRouter-Gate-2B` (`llama-server`), or empty string."""
+    raw = os.environ.get(GATE_2B_URL_ENV, "").strip().rstrip("/")
+    if raw:
+        allow_remote = os.environ.get("KROUTER_GATE_2B_ALLOW_REMOTE", "").strip().lower() in ("1", "true", "on", "yes")
+        if not allow_remote and not _is_loopback_url(raw):
+            return ""
+        return raw
+    # Auto-discover managed daemon recorded by `krouter gate enable-2b`
+    st = _read_managed_state()
+    managed_url = str(st.get("url") or "").strip().rstrip("/")
+    if managed_url and _is_loopback_url(managed_url):
+        ok, _ = gate_2b_health(managed_url)
+        if ok:
+            return managed_url
+    return ""
+
+
+def gate_2b_available() -> bool:
+    return enabled() and bool(gate_2b_url())
+
+
+def onnx_available() -> bool:
+    if not enabled():
+        return False
+    root = model_dir()
+    key = str(root)
+    if _STATE.get("checked_dir") == key and "ok" in _STATE:
+        return bool(_STATE["ok"])
+    onnx_f, tok_f = _model_files(root)
+    ok = onnx_f is not None and tok_f is not None
+    if ok:
+        try:
+            import numpy  # noqa: F401
+            import onnxruntime  # noqa: F401
+            import tokenizers  # noqa: F401
+        except Exception:  # noqa: BLE001
+            ok = False
+    _STATE["checked_dir"] = key
+    _STATE["ok"] = ok
+    return ok
+
+
+def available() -> bool:
+    return gate_2b_available() or onnx_available()
+
+
+def reset_cache() -> None:
+    """Clear lazy session/availability cache (used in tests or after `fetch`)."""
+    with _LOCK:
+        _STATE.clear()
+        _SCORES.clear()
+        _PROBE_CACHE.clear()
+
+
+def _int_env(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return default
+
+
+def _float_env(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(0.0, min(1.0, float(raw)))
+    except ValueError:
+        return default
+
+
+def _sigmoid(x: float) -> float:
+    return 1.0 / (1.0 + math.exp(-x)) if x >= 0 else math.exp(x) / (1.0 + math.exp(x))
+
+
+def _load_engine() -> tuple[object, object, set[str]]:
+    root = model_dir()
+    key = str(root)
+    with _LOCK:
+        if _STATE.get("loaded_dir") == key and "sess" in _STATE:
+            return _STATE["sess"], _STATE["tok"], _STATE["inputs"]
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
+        onnx_f, tok_f = _model_files(root)
+        if onnx_f is None or tok_f is None:
+            raise FileNotFoundError(f"local_gate model files not found in {root}")
+        tok = Tokenizer.from_file(str(tok_f))
+        tok.enable_truncation(max_length=MAX_LENGTH)
+        tok.enable_padding(pad_id=1, pad_token="<pad>")
+
+        opts = ort.SessionOptions()
+        threads = os.environ.get("KROUTER_LOCAL_GATE_THREADS", "").strip()
+        opts.intra_op_num_threads = max(1, int(threads)) if threads.isdigit() else min(4, os.cpu_count() or 2)
+        opts.inter_op_num_threads = 1
+        sess = ort.InferenceSession(str(onnx_f), sess_options=opts, providers=["CPUExecutionProvider"])
+        inputs = {inp.name for inp in sess.get_inputs()}
+        _STATE["loaded_dir"] = key
+        _STATE["sess"] = sess
+        _STATE["tok"] = tok
+        _STATE["inputs"] = inputs
+        return sess, tok, inputs
+
+
+def score_pairs(pairs: list[tuple[str, str]]) -> list[float]:
+    """Legacy ONNX scorer retained for backward compatibility."""
+    if not pairs:
+        return []
+    import numpy as np
+
+    sess, tok, input_names = _load_engine()
+    results: list[float | None] = [None] * len(pairs)
+    todo_idx: list[int] = []
+    todo_pairs: list[tuple[str, str]] = []
+    todo_keys: list[str] = []
+
+    for i, (q, p) in enumerate(pairs):
+        ck = hashlib.blake2b(f"{q}\x00{p}".encode("utf-8", errors="replace"), digest_size=16).hexdigest()
+        hit = _SCORES.get(ck)
+        if hit is not None:
+            results[i] = hit
+        else:
+            todo_idx.append(i)
+            todo_pairs.append((q, p))
+            todo_keys.append(ck)
+
+    if todo_pairs:
+        encs = tok.encode_batch(todo_pairs)
+        input_ids = np.array([e.ids for e in encs], dtype=np.int64)
+        attention_mask = np.array([e.attention_mask for e in encs], dtype=np.int64)
+        feed = {"input_ids": input_ids, "attention_mask": attention_mask}
+        if "token_type_ids" in input_names:
+            feed["token_type_ids"] = np.zeros_like(input_ids, dtype=np.int64)
+        logits = sess.run(None, feed)[0].reshape(-1)
+        for i, ck, z in zip(todo_idx, todo_keys, logits):
+            prob = _sigmoid(float(z))
+            results[i] = prob
+            if len(_SCORES) >= _SCORES_MAX:
+                _SCORES.clear()
+            _SCORES[ck] = prob
+
+    return [float(r) for r in results]
+
+
+def format_passage(vault: Path, rel: str, max_chars: int = MAX_BODY_CHARS) -> tuple[str, bool]:
+    """Format one vault page as `[status] [Date: YYYY-MM-DD] <title>: <body>` (redacted, secret-safe)."""
+    import recall_index as ri
+    import rerank
+    import zones
+
+    raw = (vault / rel).read_text(encoding="utf-8", errors="replace")
+    fm, body = ri.split_frontmatter(raw)
+    status = str(fm.get("status") or "active").strip().lower()
+    is_stale = status in ("superseded", "dead", "archived", "deprecated")
+    title = re.sub(r"\s+", " ", str(fm.get("title") or Path(rel).stem)).strip()
+    page_date = rerank.page_date(rel, raw) or ""
+    if ri.is_secret_page(zones.canon(vault, rel), fm):
+        text = SECRET
+    else:
+        text = " ".join(ri.redact(body.strip()).split())[:max_chars]
+    head = f"[{status}] [Date: {page_date}] {title}: " if page_date else f"[{status}] {title}: "
+    return head + text, is_stale
+
+
+def select_hits(
+    hits: list[dict],
+    scores: list[float],
+    threshold: float = THRESHOLD,
+    page_threshold: float = PAGE_THRESHOLD,
+) -> tuple[float, list[dict]]:
+    """Filter and rank candidates by calibrated local gate probability."""
+    if not hits or not scores:
+        return 0.0, []
+    best = max(scores)
+    if best < threshold:
+        return best, []
+    floor = min(threshold, page_threshold) if page_threshold > 0 else threshold
+    kept = [h for h, s in sorted(zip(hits, scores), key=lambda x: -x[1]) if s >= floor]
+    if not kept:
+        best_i = max(range(len(scores)), key=lambda i: scores[i])
+        kept = [hits[best_i]]
+    return best, kept
+
+
+def parse_gate_2b_choice(text: str, max_n: int) -> int:
+    clean = re.sub(r"<thought>.*?</thought>", "", text or "", flags=re.S).strip()
+    m = re.search(r"\b(\d+)\b", clean)
+    if not m:
+        return 0
+    val = int(m.group(1))
+    return val if 0 <= val <= max_n else 0
+
+
+def call_gate_2b(base_url: str, prompt: str, timeout: float = GATE_2B_TIMEOUT) -> str:
+    """Call a local loopback OpenAI-compatible `llama-server` endpoint hosting `KRouter-Gate-2B`."""
+    payload = {
+        "model": GATE_2B_MODEL_ID,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "max_tokens": 4,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    raw = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/v1/chat/completions",
+        data=raw,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    # Bypass system HTTP proxies for local loopback requests
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if _is_loopback_url(base_url) else urllib.request.build_opener()
+    with opener.open(req, timeout=timeout) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    return (((body.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+
+
+def _decide_gate_2b(vault: Path, query: str, scope: str = "", precomputed_res: dict | None = None) -> dict | None:
+    """Score active top-K candidates in one Listwise pass with local `KRouter-Gate-2B`."""
+    base_url = gate_2b_url()
+    if not base_url:
+        return None
+    import recall_index as ri
+    import rerank
+
+    k = min(10, _int_env("KROUTER_LOCAL_GATE_K", K))
+    try:
+        timeout = max(0.5, float(os.environ.get("KROUTER_GATE_2B_TIMEOUT", "") or GATE_2B_TIMEOUT))
+    except ValueError:
+        timeout = GATE_2B_TIMEOUT
+
+    if precomputed_res is not None:
+        res = precomputed_res
+    else:
+        with rerank.limits(off=True):
+            res = ri.recall(vault, query, scope, limit=max(k, ri.PAGES), gate=False, assoc=True)
+    hits = collect_candidates(res, k)
+
+    live_items: list[tuple[dict, str]] = []
+    for h in hits:
+        rel = h.get("rel")
+        if not rel or not (vault / rel).is_file():
+            continue
+        passage, is_stale = format_passage(vault, rel, max_chars=GATE_2B_MAX_BODY_CHARS)
+        if is_stale:
+            continue
+        live_items.append((h, passage))
+
+    if not live_items:
+        return {
+            **res,
+            "hits": [],
+            "more": [],
+            "assoc": [],
+            "confidence": "none",
+            "judged": "none",
+            "local_gate_backend": GATE_2B_MODEL_ID,
+            "judge_note": NOTE["none_2b"].format(model=GATE_2B_MODEL_ID, n=0),
+        }
+
+    q_clean = ri.redact(query.strip())
+    keyword_mode = is_keyword_query(q_clean)
+    cand_block = "\n".join(f"[{i}] {txt}" for i, (_, txt) in enumerate(live_items, 1))
+    tmpl = GATE_2B_KEYWORD_PROMPT if keyword_mode else GATE_2B_LISTWISE_PROMPT
+    prompt = tmpl.format(n=len(live_items), q=q_clean, cands=cand_block)
+
+    try:
+        raw_out = call_gate_2b(base_url, prompt, timeout=timeout)
+    except Exception:  # noqa: BLE001  服务未启动或超时时静默回退
+        return None
+
+    choice = parse_gate_2b_choice(raw_out, len(live_items))
+    if choice == 0:
+        return {
+            **res,
+            "hits": [],
+            "more": [],
+            "assoc": [],
+            "confidence": "none",
+            "judged": "none",
+            "local_gate_backend": GATE_2B_MODEL_ID,
+            "judge_note": NOTE["none_2b"].format(model=GATE_2B_MODEL_ID, n=len(live_items)),
+        }
+
+    picked = live_items[choice - 1][0]
+    if keyword_mode:
+        selected = [picked] + [h for h, _ in live_items if h is not picked][:2]
+    else:
+        selected = [picked]
+    return {
+        **res,
+        "hits": selected,
+        "more": [],
+        "assoc": [],
+        "conflict": [],
+        "confidence": "high",
+        "judged": "picked",
+        "local_gate_backend": GATE_2B_MODEL_ID,
+        "judge_note": NOTE["picked_2b"].format(model=GATE_2B_MODEL_ID, n=len(live_items), kept=len(selected)),
+    }
+
+
+def decide_hook_2b(vault: Path, text: str, today=None) -> list[dict] | None:
+    """100% offline per-message subconscious hook judge powered by `KRouter-Gate-2B`.
+
+    Returns:
+    - `None` when Gate-2B is disabled, unavailable, or errors out.
+    - `[]` when no active candidates match or Gate-2B judges the message unrelated (stay quiet).
+    - `[hit]` (route `gate_2b`) when an active rule clearly applies to the message.
+    """
+    if not gate_2b_available():
+        return None
+    base_url = gate_2b_url()
+    if not base_url:
+        return None
+    from datetime import date
+    import recall_index as ri
+    import recollect
+
+    today = today or date.today()
+    said = recollect.prose(text)
+    if not said or len(said.strip()) < 4:
+        return []
+    k = min(K, recollect.JUDGE_K)
+    cands = recollect.candidates(vault, said, set(), k, today)
+    if not cands:
+        return []
+
+    live_cands: list[tuple[dict, str]] = []
+    for c in cands:
+        rel = c.get("real") or ""
+        if not rel or not (vault / rel).is_file():
+            continue
+        passage, is_stale = format_passage(vault, rel, max_chars=GATE_2B_MAX_BODY_CHARS)
+        if is_stale:
+            continue
+        live_cands.append((c, passage))
+    if not live_cands:
+        return []
+
+    q_clean = ri.redact(said.strip())
+    cand_block = "\n".join(f"[{i}] {txt}" for i, (_, txt) in enumerate(live_cands, 1))
+    prompt = GATE_2B_HOOK_PROMPT.format(n=len(live_cands), q=q_clean, cands=cand_block)
+    try:
+        timeout = max(0.5, float(os.environ.get("KROUTER_GATE_2B_HOOK_TIMEOUT", "") or GATE_2B_HOOK_TIMEOUT))
+    except ValueError:
+        timeout = GATE_2B_HOOK_TIMEOUT
+
+    t0 = time.perf_counter()
+    error = ""
+    choice = 0
+    try:
+        raw_out = call_gate_2b(base_url, prompt, timeout=timeout)
+        choice = parse_gate_2b_choice(raw_out, len(live_cands))
+    except Exception as exc:  # noqa: BLE001
+        error = type(exc).__name__
+
+    recollect._judge_log(time.perf_counter() - t0, len(live_cands), choice > 0, error, route="hook_gate_2b")
+    if error:
+        return None
+    if choice <= 0:
+        return []
+    chosen = live_cands[choice - 1][0]
+    d = recollect.describe(vault, chosen["real"], "", "", today)
+    d.update(
+        route="gate_2b",
+        word=chosen["title"],
+        sentence=recollect.cut(recollect.redact(recollect.sentence_at(said, 0)), recollect.SENTENCE_MAX),
+        provisional=False,
+    )
+    return [d]
+
+
+def decide(vault: Path, query: str, scope: str = "", precomputed_res: dict | None = None) -> dict | None:
+    """Score top-K candidates with 100%-offline `KRouter-Gate-2B` (primary) or legacy ONNX, else None."""
+    if not enabled():
+        return None
+    if gate_2b_available():
+        out = _decide_gate_2b(vault, query, scope, precomputed_res=precomputed_res)
+        if out is not None:
+            return out
+        if not onnx_available():
+            return None
+    if not available():
+        return None
+    import recall_index as ri
+    import rerank
+
+    k = min(10, _int_env("KROUTER_LOCAL_GATE_K", K))
+    threshold = _float_env("KROUTER_LOCAL_GATE_THRESHOLD", THRESHOLD)
+    page_threshold = _float_env("KROUTER_LOCAL_GATE_PAGE_THRESHOLD", PAGE_THRESHOLD)
+
+    if precomputed_res is not None:
+        res = precomputed_res
+    else:
+        with rerank.limits(off=True):
+            res = ri.recall(vault, query, scope, limit=max(k, ri.PAGES), gate=False, assoc=True)
+    hits = collect_candidates(res, k)
+    if not hits:
+        return None
+
+    formatted: list[tuple[dict, str, bool]] = []
+    for h in hits:
+        rel = h.get("rel")
+        if not rel or not (vault / rel).is_file():
+            continue
+        passage, is_stale = format_passage(vault, rel)
+        formatted.append((h, passage, is_stale))
+    if not formatted:
+        return None
+
+    formatted.sort(key=lambda item: 1 if item[2] else 0)
+    ordered_hits = [item[0] for item in formatted]
+    q_clean = ri.redact(query.strip())
+    pairs = [(q_clean, item[1]) for item in formatted]
+
+    try:
+        scores = score_pairs(pairs)
+    except Exception:  # noqa: BLE001
+        return None
+
+    best, selected = select_hits(ordered_hits, scores, threshold=threshold, page_threshold=page_threshold)
+    if not selected:
+        return {
+            **res,
+            "hits": [],
+            "more": [],
+            "assoc": [],
+            "confidence": "none",
+            "judged": "none",
+            "local_gate_score": round(best, 4),
+            "local_gate_pages": [round(s, 4) for s in scores],
+            "judge_note": NOTE["none"].format(model=MODEL_ID, n=len(ordered_hits), score=best),
+        }
+    return {
+        **res,
+        "hits": selected,
+        "more": [],
+        "assoc": [],
+        "conflict": [],
+        "confidence": "high" if best >= 0.7 else "medium",
+        "judged": "picked",
+        "local_gate_score": round(best, 4),
+        "local_gate_pages": [round(s, 4) for s in scores],
+        "judge_note": NOTE["picked"].format(model=MODEL_ID, n=len(ordered_hits), score=best, kept=len(selected)),
+    }
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(url: str | None = None, dest: Path | None = None, verify_sha: bool = True) -> Path:
+    """Legacy ONNX archive downloader retained for backward compatibility."""
+    target = dest or model_dir()
+    onnx_f, tok_f = _model_files(target)
+    if onnx_f is not None and tok_f is not None:
+        if not verify_sha or _sha256_file(onnx_f) == MODEL_SHA256:
+            print(f"local_gate already ready: {target}")
+            return target
+
+    src_url = (url or os.environ.get("KROUTER_LOCAL_GATE_URL", "").strip() or DEFAULT_ARCHIVE_URL)
+    using_default = src_url == DEFAULT_ARCHIVE_URL
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="krouter-local-gate-") as tmp:
+        tmp_path = Path(tmp)
+        archive = tmp_path / "gate.tar.gz"
+        print(f"Downloading {MODEL_ID} from {src_url} ...", flush=True)
+        t0 = time.monotonic()
+        with urllib.request.urlopen(src_url, timeout=180) as resp, archive.open("wb") as out:
+            shutil.copyfileobj(resp, out, length=1 << 20)
+        mb = archive.stat().st_size / (1024 * 1024)
+        print(f"Downloaded {mb:.1f} MB in {time.monotonic() - t0:.1f}s; verifying SHA-256...", flush=True)
+
+        if verify_sha and using_default:
+            got = _sha256_file(archive)
+            if got != ARCHIVE_SHA256:
+                raise RuntimeError(f"Archive SHA-256 mismatch: expected {ARCHIVE_SHA256}, got {got}")
+
+        extract_dir = tmp_path / "extracted"
+        extract_dir.mkdir()
+        with tarfile.open(archive, "r:gz") as tf:
+            for member in tf.getmembers():
+                member_path = (extract_dir / member.name).resolve()
+                if not str(member_path).startswith(str(extract_dir.resolve())):
+                    raise RuntimeError(f"Unsafe tar member path: {member.name}")
+            tf.extractall(extract_dir)
+
+        src_dir = extract_dir / "onnx" if (extract_dir / "onnx").is_dir() else extract_dir
+        onnx_src = src_dir / "model_int8.onnx"
+        if not onnx_src.is_file():
+            raise RuntimeError("Downloaded archive missing model_int8.onnx")
+        if verify_sha and using_default:
+            got_m = _sha256_file(onnx_src)
+            if got_m != MODEL_SHA256:
+                raise RuntimeError(f"Model SHA-256 mismatch: expected {MODEL_SHA256}, got {got_m}")
+
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(src_dir, target)
+
+    reset_cache()
+    print(f"Installed {MODEL_ID} -> {target}")
+    return target
+
+
+def fetch_2b(url: str | None = None, dest: Path | None = None, verify_sha: bool = True) -> Path:
+    """Download and SHA-256-verify the `92 MB` Apache-2.0 `KRouter-Gate-2B` LoRA GGUF."""
+    target_dir = dest or gate_2b_dir()
+    lora_path = target_dir / GATE_2B_LORA_FILENAME
+    if lora_path.is_file() and (not verify_sha or _sha256_file(lora_path) == GATE_2B_LORA_SHA256):
+        print(f"{GATE_2B_MODEL_ID} LoRA already ready: {lora_path}")
+        return lora_path
+
+    src_url = (url or os.environ.get("KROUTER_GATE_2B_LORA_URL", "").strip() or GATE_2B_LORA_URL)
+    using_default = src_url == GATE_2B_LORA_URL
+    target_dir.mkdir(parents=True, exist_ok=True)
+    tmp_file = target_dir / f".{GATE_2B_LORA_FILENAME}.part"
+    print(f"Downloading {GATE_2B_MODEL_ID} LoRA ({GATE_2B_LORA_FILENAME}) from {src_url} ...", flush=True)
+    t0 = time.monotonic()
+    with urllib.request.urlopen(src_url, timeout=180) as resp, tmp_file.open("wb") as out:
+        shutil.copyfileobj(resp, out, length=1 << 20)
+    mb = tmp_file.stat().st_size / (1024 * 1024)
+    print(f"Downloaded {mb:.1f} MB in {time.monotonic() - t0:.1f}s; verifying SHA-256...", flush=True)
+    if verify_sha and using_default:
+        got = _sha256_file(tmp_file)
+        if got != GATE_2B_LORA_SHA256:
+            tmp_file.unlink(missing_ok=True)
+            raise RuntimeError(f"LoRA SHA-256 mismatch: expected {GATE_2B_LORA_SHA256}, got {got}")
+    tmp_file.replace(lora_path)
+    print(f"Installed {GATE_2B_MODEL_ID} LoRA -> {lora_path}")
+    return lora_path
+
+
+def find_or_fetch_base_2b(base: Path | None = None, dest: Path | None = None, *, download: bool = True) -> Path:
+    """Locate existing `gemma-4-E2B-it-Q4_K_M.gguf` locally or download it into `gate_2b_dir()`."""
+    if base is not None:
+        p = Path(base).expanduser()
+        if not p.is_file():
+            raise FileNotFoundError(f"Base GGUF not found: {p}")
+        return p
+    target_dir = dest or gate_2b_dir()
+    cached = target_dir / GATE_2B_BASE_FILENAME
+    if cached.is_file() and cached.stat().st_size > 1_000_000_000:
+        return cached
+    if not download:
+        raise FileNotFoundError(f"Base GGUF not found in {target_dir}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    custom_url = os.environ.get("KROUTER_GATE_2B_BASE_URL", "").strip()
+    urls = (custom_url,) if custom_url else GATE_2B_BASE_URLS
+    part = target_dir / f".{GATE_2B_BASE_FILENAME}.part"
+    last_err: Exception | None = None
+    for src in urls:
+        try:
+            print(f"Downloading base model ({GATE_2B_BASE_FILENAME}, ~2.9 GB) from {src} ...", flush=True)
+            t0 = time.monotonic()
+            with urllib.request.urlopen(src, timeout=600) as resp, part.open("wb") as out:
+                shutil.copyfileobj(resp, out, length=1 << 20)
+            if part.stat().st_size < 1_000_000_000:
+                raise RuntimeError(f"Downloaded base GGUF too small ({part.stat().st_size} bytes)")
+            part.replace(cached)
+            gb = cached.stat().st_size / (1024 ** 3)
+            print(f"Installed base model ({gb:.2f} GB) in {time.monotonic() - t0:.1f}s -> {cached}", flush=True)
+            return cached
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            part.unlink(missing_ok=True)
+    raise RuntimeError(f"Failed to download {GATE_2B_BASE_FILENAME}: {last_err}")
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def disable_2b() -> int:
+    """Stop the managed `KRouter-Gate-2B` background `llama-server` and remove its state file."""
+    st = _read_managed_state()
+    pid = int(st.get("pid") or 0)
+    if pid and _pid_alive(pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
+            for _ in range(30):
+                if not _pid_alive(pid):
+                    break
+                time.sleep(0.1)
+            if _pid_alive(pid):
+                os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+        print(f"Stopped managed {GATE_2B_MODEL_ID} (pid={pid})")
+    else:
+        print(f"No managed {GATE_2B_MODEL_ID} daemon running.")
+    state_file().unlink(missing_ok=True)
+    reset_cache()
+    return 0
+
+
+def enable_2b(
+    *,
+    base: Path | None = None,
+    lora: Path | None = None,
+    port: int = GATE_2B_DEFAULT_PORT,
+    scale: float = GATE_2B_SCALE,
+    wait_seconds: int = 90,
+) -> int:
+    """One-command setup & managed daemon start for 100%-offline `KRouter-Gate-2B`."""
+    server_bin = shutil.which("llama-server")
+    if not server_bin:
+        print(
+            "ERROR: `llama-server` not found on PATH.\n"
+            "Install llama.cpp first:\n"
+            "  macOS:  brew install llama.cpp\n"
+            "  Linux/Windows: https://github.com/ggml-org/llama.cpp/releases",
+            file=sys.stderr,
+        )
+        return 1
+
+    url = f"http://127.0.0.1:{port}"
+    ok_now, ms_now = gate_2b_health(url, bypass_cache=True)
+    if ok_now:
+        st = _read_managed_state()
+        st.update({"url": url, "port": port, "scale": scale})
+        _write_managed_state(st)
+        reset_cache()
+        print(f"{GATE_2B_MODEL_ID} already online at {url} ({ms_now:.1f} ms)")
+        return 0
+
+    lora_path = Path(lora).expanduser() if lora else fetch_2b()
+    base_path = find_or_fetch_base_2b(base)
+
+    log_dir = state_file().parent
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / "gate2b.log"
+
+    cmd = [
+        server_bin,
+        "-m", str(base_path),
+        "--lora-scaled", f"{lora_path}:{scale}",
+        "-ngl", "99", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
+        "-c", "4096", "--reasoning", "off",
+        "--host", "127.0.0.1", "--port", str(port),
+    ]
+    env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+    with log_path.open("wb") as log_fh:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=log_fh,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            env=env,
+        )
+
+    print(f"Starting managed {GATE_2B_MODEL_ID} (pid={proc.pid}, port={port})...", flush=True)
+    ready = False
+    for _ in range(max(1, wait_seconds)):
+        if proc.poll() is not None:
+            print(f"ERROR: llama-server exited early (code={proc.returncode}). Log: {log_path}", file=sys.stderr)
+            return 1
+        ok, _ = gate_2b_health(url, bypass_cache=True)
+        if ok:
+            ready = True
+            break
+        time.sleep(1.0)
+
+    if not ready:
+        print(f"ERROR: {GATE_2B_MODEL_ID} did not become healthy within {wait_seconds}s. Log: {log_path}", file=sys.stderr)
+        return 1
+
+    _write_managed_state({
+        "model": GATE_2B_MODEL_ID,
+        "pid": proc.pid,
+        "url": url,
+        "port": port,
+        "scale": scale,
+        "base": str(base_path),
+        "lora": str(lora_path),
+        "log": str(log_path),
+    })
+    reset_cache()
+    t0 = time.perf_counter()
+    try:
+        call_gate_2b(url, GATE_2B_LISTWISE_PROMPT.format(n=1, q="health check", cands="[1] [active] Health: ok"), timeout=10.0)
+        infer_ms = (time.perf_counter() - t0) * 1000.0
+        print(f"{GATE_2B_MODEL_ID} ready at {url} (self-test {infer_ms:.0f} ms, log={log_path})")
+    except Exception as exc:  # noqa: BLE001
+        print(f"{GATE_2B_MODEL_ID} online at {url}, self-test warning: {exc}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="krouter gate",
+        description="Manage KRouter v4.0 fully offline local gate (KRouter-Gate-2B)",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_en = sub.add_parser("enable-2b", help="One-command setup & managed daemon start for KRouter-Gate-2B")
+    p_en.add_argument("--base", type=Path, default=None, help="Path to existing gemma-4-E2B-it-Q4_K_M.gguf (auto-downloads if omitted)")
+    p_en.add_argument("--lora", type=Path, default=None, help="Path to krouter-gate-2b-lora.gguf (auto-downloads if omitted)")
+    p_en.add_argument("--port", type=int, default=GATE_2B_DEFAULT_PORT, help="Loopback port (default: 18080)")
+    p_en.add_argument("--scale", type=float, default=GATE_2B_SCALE, help="WiSE-FT LoRA scale (default: 0.65)")
+    sub.add_parser("disable-2b", help="Stop the managed KRouter-Gate-2B daemon")
+    p_fetch2b = sub.add_parser("fetch-2b", help="Download and SHA-256 verify KRouter-Gate-2B LoRA GGUF (92 MB, Apache-2.0)")
+    p_fetch2b.add_argument("--url", default=None, help="Override LoRA download URL")
+    p_fetch2b.add_argument("--dir", type=Path, default=None, help="Override cache directory")
+    p_fetch2b.add_argument("--no-verify", action="store_true", help="Skip SHA-256 verification for custom URLs")
+    p_serve2b = sub.add_parser("serve-2b", help="Run llama-server in the foreground for KRouter-Gate-2B on loopback")
+    p_serve2b.add_argument("--base", type=Path, default=None, help="Path to gemma-4-E2B-it Q4_K_M GGUF (default: cache)")
+    p_serve2b.add_argument("--lora", type=Path, default=None, help="Path to krouter-gate-2b-lora.gguf (default: cache)")
+    p_serve2b.add_argument("--port", type=int, default=GATE_2B_DEFAULT_PORT, help="Loopback port (default: 18080)")
+    p_serve2b.add_argument("--scale", type=float, default=GATE_2B_SCALE, help="WiSE-FT LoRA scale (default: 0.65)")
+    sub.add_parser("status", help="Show KRouter-Gate-2B health, model files, and endpoint")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "enable-2b":
+        return enable_2b(base=args.base, lora=args.lora, port=args.port, scale=args.scale)
+    if args.cmd == "disable-2b":
+        return disable_2b()
+    if args.cmd == "fetch-2b":
+        fetch_2b(url=args.url, dest=args.dir, verify_sha=not args.no_verify)
+        return 0
+    if args.cmd == "serve-2b":
+        lora = args.lora or (gate_2b_dir() / GATE_2B_LORA_FILENAME)
+        if not lora.is_file():
+            raise SystemExit(f"LoRA not found: {lora} (run `krouter gate fetch-2b` first)")
+        base = args.base or (gate_2b_dir() / GATE_2B_BASE_FILENAME)
+        if not base.is_file():
+            raise SystemExit(f"Base GGUF not found: {base} (run `krouter gate enable-2b` or pass --base)")
+        cmd = [
+            "llama-server",
+            "-m", str(base),
+            "--lora-scaled", f"{lora}:{args.scale}",
+            "-ngl", "99", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
+            "-c", "4096", "--reasoning", "off",
+            "--host", "127.0.0.1", "--port", str(args.port),
+        ]
+        print("Starting:", " ".join(cmd), flush=True)
+        print(f"Set KROUTER_GATE_2B_URL=http://127.0.0.1:{args.port}", flush=True)
+        return subprocess.call(cmd)
+    if args.cmd == "status":
+        lora_2b = gate_2b_dir() / GATE_2B_LORA_FILENAME
+        base_2b = gate_2b_dir() / GATE_2B_BASE_FILENAME
+        url = gate_2b_url()
+        online, ms = gate_2b_health(url, bypass_cache=True) if url else (False, 0.0)
+        st = _read_managed_state()
+        print(f"enabled: {enabled()}")
+        print(f"gate_2b_model: {GATE_2B_MODEL_ID}")
+        print(f"gate_2b_url: {url or '(not running)'}")
+        print(f"gate_2b_online: {online}" + (f" ({ms:.1f} ms)" if online else ""))
+        print(f"gate_2b_managed_pid: {st.get('pid') or '(none)'}")
+        print(f"gate_2b_lora_present: {lora_2b.is_file()} ({lora_2b})")
+        print(f"gate_2b_base_present: {base_2b.is_file()} ({base_2b})")
+        print(f"llama_server_bin: {shutil.which('llama-server') or '(missing)'}")
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

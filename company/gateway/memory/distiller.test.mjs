@@ -293,6 +293,74 @@ test("session distillation follows the configured maintenance model and falls ba
   assert.deepEqual(seen.splice(0), ["chat-default", "chat-default"]);
 });
 
+test("disableThinking maps per protocol, reasoningLevels, and model family while false leaves upstream default", async () => {
+  const cases = [
+    [
+      { id: "nemochonk-ultra", protocol: "chat-completions", reasoningLevels: ["default", "none"] },
+      true,
+      { reasoning_effort: "none" },
+    ],
+    [{ id: "qwen3.5-flash", protocol: "chat-completions" }, true, { enable_thinking: false }],
+    [
+      { id: "qwen3.5-flash", protocol: "chat-completions", reasoningLevels: ["default", "none"] },
+      true,
+      { reasoning_effort: "none" },
+    ],
+    [
+      { id: "glm-4.7-flash", protocol: "chat-completions" },
+      true,
+      { thinking: { type: "disabled" } },
+    ],
+    [
+      { id: "deepseek-v4.1-flash", protocol: "chat-completions" },
+      true,
+      { thinking: { type: "disabled" } },
+    ],
+    [
+      { id: "custom-fast", protocol: "chat-completions" },
+      true,
+      { reasoning_effort: "none" },
+    ],
+    [
+      { id: "deepseek-v4.1-flash", protocol: "responses" },
+      true,
+      { reasoning: { effort: "none" } },
+    ],
+    [
+      { id: "claude-fast", protocol: "messages" },
+      true,
+      { thinking: { type: "disabled" } },
+    ],
+    [{ id: "deepseek-v4.1-flash", protocol: "chat-completions" }, false, null],
+  ];
+  for (const [model, disableThinking, expected] of cases) {
+    let body;
+    const catalog = {
+      entries: async () => ({ default: model.id, models: [model] }),
+      resolveRoute: async () => ({ rawId: model.id }),
+      forward: async (_route, _path, init) => {
+        body = JSON.parse(init.body);
+        return Response.json(
+          model.protocol === "messages"
+            ? { content: [{ type: "text", text: JSON.stringify(digest) }] }
+            : model.protocol === "responses"
+              ? { output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(digest) }] }] }
+              : { choices: [{ message: { content: JSON.stringify(digest) } }] },
+        );
+      },
+    };
+    await createMemoryDistiller(catalog)([], undefined, model.id, { disableThinking });
+    if (expected === null) {
+      assert.equal(Object.hasOwn(body, "thinking"), false);
+      assert.equal(Object.hasOwn(body, "enable_thinking"), false);
+      assert.equal(Object.hasOwn(body, "reasoning_effort"), false);
+      assert.equal(Object.hasOwn(body, "reasoning"), false);
+    } else {
+      for (const [key, value] of Object.entries(expected)) assert.deepEqual(body[key], value);
+    }
+  }
+});
+
 test("memory text callback propagates cancellation and supports an omitted signal", async () => {
   let observedSignal;
   const catalog = {

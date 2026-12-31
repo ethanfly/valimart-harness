@@ -585,6 +585,27 @@ test("production owner methods settle immediately after close", async (t) => {
   await assert.rejects(() => owner.summary("all"), /closed/);
   await assert.rejects(() => owner.query("all"), /closed/);
   await assert.rejects(() => owner.employees(["alice"], "all"), /closed/);
+  await assert.rejects(() => owner.transports("all"), /closed/);
+});
+
+test("records bounded per-transport stats separately without altering model_usage_daily", async (t) => {
+  const { store } = await makeStore(t);
+  record(store, { employeeId: "alice", modelId: "m1", protocol: "responses", transport: "websocket", durationMs: 12 });
+  record(store, { employeeId: "alice", modelId: "m1", protocol: "responses", transport: "http-fallback", outcome: "failure", durationMs: 8 });
+  record(store, { employeeId: "bob", modelId: "m1", protocol: "responses", transport: "http", durationMs: 5 });
+  record(store, { employeeId: "alice", modelId: "m2", protocol: "responses", transport: "bogus-transport", durationMs: 3 });
+
+  assert.equal(store.query("all").totals.requestCount, 4);
+  const rows = store.transports("all");
+  assert.deepEqual(rows, [
+    { transport: "http", model: "m1", protocol: "responses", requestCount: 1, successCount: 1, failureCount: 0, cancelledCount: 0, durationMs: 5 },
+    { transport: "http-fallback", model: "m1", protocol: "responses", requestCount: 1, successCount: 0, failureCount: 1, cancelledCount: 0, durationMs: 8 },
+    { transport: "websocket", model: "m1", protocol: "responses", requestCount: 1, successCount: 1, failureCount: 0, cancelledCount: 0, durationMs: 12 },
+  ]);
+  assert.deepEqual(
+    store.transports("all", "alice").map((row) => row.transport),
+    ["http-fallback", "websocket"],
+  );
 });
 
 test("production owner degrades when the ledger cannot be initialized", async (t) => {
