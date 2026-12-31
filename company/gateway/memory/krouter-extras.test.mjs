@@ -126,6 +126,46 @@ else: raise AssertionError("stale enhancement blocked a new query")
   },
 );
 
+test("embedded reranking favors successor rules and preserves history and unscored slots", async () => {
+  await promisify(execFile)(
+    python,
+    [
+      "-I", "-B", "-X", "utf8", "-c",
+      String.raw`
+import os, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import recall_index as ri, rerank, valimart_recall
+os.environ.update(VALIMART_INDEX_READY="1", KROUTER_SEMANTIC="0", KROUTER_RERANK="1")
+# Force the stale passage to win on relevance alone, without downloading a model.
+rerank.available = lambda: True
+rerank.score = lambda query, docs, deadline: [0.99 if "coffee" in d else 0.5 for d in docs]
+with tempfile.TemporaryDirectory() as temp:
+    os.environ["KROUTER_CACHE_DIR"] = str(Path(temp) / "cache")
+    vault = Path(temp) / "vault"
+    vault.mkdir()
+    for status, drink in [("active", "tea"), ("superseded", "coffee")]:
+        (vault / (status + ".md")).write_text(
+            f"---\nstatus: {status}\n---\nDrink policy 饮品规定: {drink}.", encoding="utf-8")
+    assert valimart_recall.index_ready(vault, 3)
+    for query, expected in [("什么取代了旧版饮品规定？", "active"), ("以前的饮品规定是什么？", "superseded"),
+                            ("Which drink policy replaced the previous one?", "active"),
+                            ("What was the previous drink policy?", "superseded")]:
+        hits = ri.recall(vault, query, gate=False, assoc=False)["hits"]
+        assert len(hits) == 2 and all("rr" in h for h in hits), hits
+        assert hits[0]["status"] == expected, (query, hits)
+for status in ri.DEAD_STATUS:
+    hits = [{"status": status, "rr": 0.98}, {"rr": 0.95}, {"status": "provisional", "rr": 0.8},
+            {"status": "retired", "rr": 0.7}, {"status": "active", "rr": 0.6}, {"status": "active"}]
+    assert ri.demote_dead_after_rerank("What rule applies?", hits) == [hits[i] for i in (2, 1, 4, 0, 3, 5)]
+    assert ri.demote_dead_after_rerank("Show past decisions", hits) == hits
+`,
+      scripts,
+    ],
+    { windowsHide: true, timeout: 10000 },
+  );
+});
+
 test("embedded index applies trigger additions and removals only to affected live pages", async () => {
   await promisify(execFile)(
     python,
